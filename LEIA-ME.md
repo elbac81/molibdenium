@@ -20,6 +20,8 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
   Microsoft (já vem no Windows 11 e nos 10 atualizados); até se abrir o separador não gasta nada. O som da track sai pelo Windows, não pelo
   motor do Tonedraw: não fica nas gravações, e com ASIO é a placa que tem de juntar os dois. Testes: `--youtube-aba`, `node Testes/youtube.js` e, com a
   página verdadeira num Windows do GitHub, o fluxo «YouTube».
+- **Phaser e Univibe a tempo** (`phaser_sync`, `univibe_sync`): um ciclo por figura, de 1/8 a 4 compassos, com o andamento do Tap, da DAW ou do
+  metrónomo, como o Tremolo, o Delay e o Slicer. De origem em Livre: os patches soam como soavam.
 - **Slicer que começa contigo**. O padrão andava sempre sozinho: depois de uma pausa, a primeira palhetada caía muitas vezes num passo calado e não se
   ouvia. Agora recomeça o padrão (depois de 0,3 s de guitarra calada), e com a DAW a tocar ou o metrónomo ligado fica preso ao compasso (antes só usava o
   andamento). Botão novo **Recomeça ao tocar** (`slicer_ao_tocar`, ligado de origem): desligado, o padrão anda seguido, como antes.

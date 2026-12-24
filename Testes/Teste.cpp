@@ -7611,6 +7611,75 @@ int main (int argc, char** argv)
             verifica (std::abs (livre - 7.0f) < 0.01f && std::abs (colcheia - 4.0f) < 0.01f && std::abs (seminima - 100.0f / 60.0f) < 0.05f,
                       "tremolo a tempo: Livre usa a Velocidade; a tempo segue o metrónomo e o Tap (um ciclo por figura)");
         }
+        // v1.08, o Phaser e o Univibe a tempo: a 120 BPM, a velocidade de cada figura, e o som a repetir-se a cada ciclo (um tom puro: a
+        // envolvente de um ciclo contra a do seguinte, e contra a de meio ciclo depois).
+        {
+            bool bem = true;
+            for (const juce::String q : { "phaser", "univibe" })
+            {
+                BactoneProcessor p;
+                p.setPlayConfigDetails (1, 2, sr, bloco);
+                p.prepareToPlay (sr, bloco);
+                liga (p, "amp", 0.0f);
+                liga (p, "gate_on", 0.0f);
+                liga (p, (q + "_on").toRawUTF8(), 1.0f);
+                liga (p, (q + "_rate").toRawUTF8(), 0.7f);
+                liga (p, "met_bpm", 120.0f);
+                auto hz = [&] { return q == "phaser" ? p.getPhaserHz() : p.getUnivibeHz(); };
+                double fase = 0.0;
+                auto passa = [&] (double segundos)
+                {
+                    std::vector<double> env;   // o valor eficaz de cada 10 ms
+                    juce::MidiBuffer m;
+                    double soma = 0.0;
+                    int k = 0;
+                    for (int pos = 0; pos < (int) (segundos * sr); pos += bloco)
+                    {
+                        juce::AudioBuffer<float> b (2, bloco);
+                        for (int i = 0; i < bloco; ++i)
+                        {
+                            b.setSample (0, i, 0.1f * (float) std::sin (fase));
+                            b.setSample (1, i, 0.0f);
+                            fase += juce::MathConstants<double>::twoPi * 700.0 / sr;
+                        }
+                        p.processBlock (b, m);
+                        for (int i = 0; i < bloco; ++i)
+                        {
+                            soma += (double) b.getSample (0, i) * b.getSample (0, i);
+                            if (++k == (int) (0.01 * sr))
+                            {
+                                env.push_back (std::sqrt (soma / k));
+                                soma = 0.0;
+                                k = 0;
+                            }
+                        }
+                    }
+                    return env;
+                };
+                passa (0.05);
+                const bool livre = std::abs (hz() - 0.7f) < 0.001f;
+                bool figuras = true;
+                const float certas[] = { 4.0f, 2.0f, 1.0f, 0.5f, 0.25f, 0.125f };
+                for (int f = 1; f <= 6; ++f)
+                {
+                    liga (p, (q + "_sync").toRawUTF8(), (float) f);
+                    passa (0.02);
+                    figuras = figuras && std::abs (hz() - certas[f - 1]) < 0.001f;
+                }
+                liga (p, (q + "_sync").toRawUTF8(), 3.0f);   // 1/2: um ciclo por segundo
+                passa (1.0);
+                const auto e = passa (2.0);
+                double igual = 0.0, meio = 0.0;
+                for (size_t i = 0; i < 100; ++i)
+                {
+                    igual += std::abs (e[i + 100] - e[i]);
+                    meio += std::abs (e[i + 50] - e[i]);
+                }
+                std::printf ("      %s a tempo (1/2 a 120 BPM, %.3f Hz): um ciclo contra o seguinte %.4f, contra meio ciclo depois %.4f\n", q.toRawUTF8(), hz(), igual / 100.0, meio / 100.0);
+                bem = bem && livre && figuras && igual < 0.1 * meio;
+            }
+            verifica (bem, "phaser e univibe a tempo: um ciclo por figura (1/8 a 4 compassos), e em Livre a Velocidade");
+        }
         const double soDireto = volumeDe ([] (BactoneProcessor& p) { liga (p, "amp", 0.0f); liga (p, "oct_on", 1.0f); liga (p, "oct_level", 0.0f); liga (p, "oct_dry", 100.0f); });
         const double soOitava = volumeDe ([] (BactoneProcessor& p) { liga (p, "amp", 0.0f); liga (p, "oct_on", 1.0f); liga (p, "oct_level", 100.0f); liga (p, "oct_dry", 0.0f); });
         std::printf ("      Octaver só direto: %.1f; só oitava: %.1f (sem pedal %.1f)\n", soDireto, soOitava, canais[0]);
@@ -9073,7 +9142,7 @@ int main (int argc, char** argv)
                                      "od_diode", "gate_range", "gate_ratio", "gate_hold",
                                      "gate_release", "oct_mode",
                                      "reverb_predelay", "delay_lowcut", "delay_highcut",
-                                     "delay_duck", "delay_fb", "flanger_rate", "flanger_fb", "flanger_delay", "flanger_sync",
+                                     "delay_duck", "delay_fb", "flanger_rate", "flanger_fb", "flanger_delay", "flanger_sync", "phaser_sync", "univibe_sync",
                                      "awah_sens", "awah_freq", "awah_q", "awah_type", "awah_dir", "pitch_semi", "pitch_cents", "pitch_mix",
                                      "slicer_div", "slicer_pattern", "slicer_smooth" };
             for (int b = 0; b < 1500; ++b)
@@ -17011,7 +17080,7 @@ int main (int argc, char** argv)
             liga (p, id, 1.0f);
         liga (p, "peq_mid_gain", 3.0f);   // o EQ paramétrico com ganhos (o detalhe deixa de ser "plano")
         for (const char* id : { "oct_mode", "delay_sync", "delay_mode", "reverb_type", "synth_wave", "trem_sync", "trem_wave",
-                                "tuner_tuning", "geq_bands", "univibe_mode", "flanger_sync", "awah_dir", "awah_type", "slicer_div",
+                                "tuner_tuning", "geq_bands", "univibe_mode", "flanger_sync", "phaser_sync", "univibe_sync", "awah_dir", "awah_type", "slicer_div",
                                 "slicer_pattern" })
             if (auto* c = dynamic_cast<juce::AudioParameterChoice*> (p.params.getParameter (id)))
                 for (int i = 0; i < c->choices.size(); ++i)

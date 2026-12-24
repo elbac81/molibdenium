@@ -51,9 +51,9 @@ namespace
                              "NAM Pedal: a real pedal, captured as a NAM model. Pick the model in the box or with ‹ ›; "
                              "it can play together with the Overdrive if you turn both on." } },
             { "PHASER", { "Phaser de 4 andares, como os pedais dos anos 70: dois vales no som que sobem e descem devagar e dão aquele «whoosh». "
-                          "Fica à frente do amp.",
+                          "Com a Sincronia segue o andamento.",
                           "4-stage phaser, like the 70s pedals: two notches in the sound that sweep up and down and give that \"whoosh\". "
-                          "It sits before the amp." } },
+                          "With Sync it follows the tempo." } },
             { "UNIVIBE", { "Univibe: o «vibrato de lâmpada» dos anos 60, um pulsar mais largo e irregular do que o do phaser. "
                            "Em Chorus mistura o som direto com o tratado; em Vibrato só se ouve o tratado, e a nota oscila de altura.",
                            "Univibe: the 60s \"lamp vibrato\", a wider and less regular pulse than a phaser. "
@@ -254,6 +254,7 @@ namespace
 
             // Phaser e Univibe
             { "phaser_on", { "Liga e desliga o phaser.", "Turns the phaser on and off." } },
+            { "phaser_sync", { "Livre usa a Velocidade; as figuras (1/8 a 4 compassos) põem um ciclo nesse tempo do Tap, da DAW ou do metrónomo.", "Free uses Speed; the note values (1/8 to 4 bars) put one cycle in that much of the Tap, DAW or metronome tempo." } },
             { "phaser_rate", { "A velocidade a que os vales sobem e descem.", "How fast the notches sweep." } },
             { "phaser_depth", { "Quanto varrem os vales.", "How far the notches sweep." } },
             { "phaser_fb", { "Afia os vales: mais Ressonância, efeito mais marcado.", "Sharpens the notches: more Resonance, a stronger effect." } },
@@ -261,6 +262,7 @@ namespace
             { "phaser_centro", { "Onde fica o meio do varrimento: mais baixo, um phaser mais escuro e grave; mais alto, mais brilhante.", "Where the middle of the sweep sits: lower for a darker, deeper phaser; higher for a brighter one." } },
             { "univibe_on", { "Liga e desliga o univibe.", "Turns the univibe on and off." } },
             { "univibe_mode", { "Chorus (pulsar, com o som direto) ou Vibrato (a altura da nota oscila).", "Chorus (pulsing, with the dry sound) or Vibrato (the pitch wobbles)." } },
+            { "univibe_sync", { "Livre usa a Velocidade; as figuras (1/8 a 4 compassos) põem um ciclo nesse tempo do Tap, da DAW ou do metrónomo.", "Free uses Speed; the note values (1/8 to 4 bars) put one cycle in that much of the Tap, DAW or metronome tempo." } },
             { "univibe_rate", { "A velocidade do pulsar.", "How fast it pulses." } },
             { "univibe_depth", { "Quanto mexe o efeito.", "How strong the movement is." } },
             { "univibe_level", { "O volume (a 5, igual ao som direto).", "Volume (at 5, the same as the dry sound)." } },
