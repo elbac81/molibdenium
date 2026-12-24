@@ -157,6 +157,7 @@ namespace arp
         // Uma batida de Tap neste bloco, na amostra 'offsetInBlock'. Chamar antes de process(),
         // por ordem. Duas ou mais batidas seguidas dão o andamento; depois basta tocar o acorde uma vez.
         void tap (int offsetInBlock);
+        void poeBpm (double bpm) { bpmPedido = (float) bpm; }   // (v1.10) o andamento escrito à mão vale como um Tap (qualquer thread)
 
         // in: a guitarra (mono). out/outDir: o sintetizador é SOMADO aqui (outDir nulo: mono, a média
         // dos dois lados). midiOut: recebe as notas.
@@ -264,6 +265,7 @@ namespace arp
 
         // Para a interface.
         std::atomic<int> uiState { 0 }, uiAttacks { 0 }, uiAttacksNeeded { 3 }, uiSource { 0 }, uiRoot { -1 }, uiType { -1 }, uiBass { -1 }, uiNumNotes { 0 };
+        std::atomic<float> bpmPedido { 0.0f };
         std::atomic<float> uiBpm { 0.0f };
         std::atomic<int> uiTaps { 0 }, uiPasso { -1 };
         std::array<std::atomic<int>, 8> uiNotes {};

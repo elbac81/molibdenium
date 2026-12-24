@@ -8129,7 +8129,7 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
 
     // Tap: o andamento do arpejador (ou do metrónomo, se estiver ligado), a piscar ao tempo.
     const auto arpStatus = proc.getArpStatus();
-    float bpm = arpStatus.bpm;
+    float bpm = arpStatus.bpm > 0.0f ? arpStatus.bpm : proc.getTapFixo();
     if (bpm <= 0.0f && isOn ("met_on"))
         bpm = value ("met_bpm");
     bool beat = false;

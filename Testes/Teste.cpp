@@ -13329,6 +13329,20 @@ int main (int argc, char** argv)
         passa (0.1);
         verifica (outro && divisoes(), "tap: as divisões contam a partir do Tap, e desligar o arpejador não esquece o andamento");
 
+        // Um patch com outro BPM guardado não mexe no Tap, mesmo depois de ligar e desligar o arpejador; rodar o BPM à mão, sim.
+        {
+            auto* bpm = p.params.getParameter ("met_bpm");
+            bpm->setValueNotifyingHost (bpm->convertTo0to1 (100.0f));   // (sem gesto: como um patch)
+            passa (0.05);
+            const bool fica = divisoes();
+            bpm->beginChangeGesture();
+            bpm->setValueNotifyingHost (bpm->convertTo0to1 (120.0f));
+            bpm->endChangeGesture();
+            passa (0.05);
+            verifica (fica && perto (p.getDelayMs(), 375.0f) && perto (p.getTremoloHz(), 4.0f) && std::abs (p.getTempoAgora() - 120.0f) < 0.5f,
+                      "tap: fica ao mudar de patch, e rodar o BPM à mão vale como um Tap");
+        }
+
         // As mesmas divisões em todos: cada uma dá o tempo que o nome diz, e veem-se pela mesma ordem.
         {
             const std::map<juce::String, float> tempos { { "1/16", 0.25f }, { "1/8 terc.", 1.0f / 3.0f }, { "1/8", 0.5f }, { "1/8 pont.", 0.75f }, { "1/4 terc.", 2.0f / 3.0f }, { "1/4", 1.0f },

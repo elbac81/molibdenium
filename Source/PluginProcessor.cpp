@@ -237,6 +237,14 @@ BactoneProcessor::BactoneProcessor()
     pLoop1Btn    = raw ("loop_1btn");
     indiceBotaoLooper = paramIndex ("loop_btn");
     indiceTap = paramIndex ("tap_btn");
+    // Rodar o BPM à mão vale como um Tap: senão, depois de um Tap não fazia nada.
+    rodaBpm.rodou = [this]
+    {
+        tapFixo = pMetBpm->load();
+        arpeggiator.poeBpm (tapFixo.load());
+    };
+    if (auto* p = params.getParameter ("met_bpm"))
+        p->addListener (&rodaBpm);
     for (int i = 0; i < numEfeitosATempo; ++i)
         if (auto* p = params.getParameter (efeitosATempo[i].velocidade))
         {
@@ -338,6 +346,8 @@ BactoneProcessor::~BactoneProcessor()
     for (int i = 0; i < numEfeitosATempo; ++i)
         if (auto* p = params.getParameter (efeitosATempo[i].velocidade))
             p->removeListener (&rodaVelocidade[(size_t) i]);
+    if (auto* p = params.getParameter ("met_bpm"))
+        p->removeListener (&rodaBpm);
     params.removeParameterListener ("amp", this);
     params.removeParameterListener ("od_quality", this);
     params.removeParameterListener ("fuzz_quality", this);
@@ -3361,7 +3371,8 @@ void BactoneProcessor::aplicaTap (double bpm)
 {
     if (bpm < 30.0)
         return;
-    // O andamento fica escrito no metrónomo: é o que os efeitos seguem se o arpejador esquecer o Tap (ao desligar-se), e vai com o patch.
+    // O andamento fica, e escrito no metrónomo (vai com o patch, e é por onde se começa quando ainda não se bateu nenhum Tap).
+    tapFixo = (float) bpm;
     if (auto* p = params.getParameter ("met_bpm"))
         if (const float n = p->convertTo0to1 ((float) bpm); std::abs (n - p->getValue()) > 1.0e-4f)
             p->setValueNotifyingHost (n);
@@ -3377,9 +3388,11 @@ void BactoneProcessor::aplicaTap (double bpm)
 
 double BactoneProcessor::tempoBpm (double hostBpm) const
 {
-    // O andamento vem do arpejador (Tap, ataques ou DAW, se o souber); senão, da DAW; senão, o BPM
+    // O andamento vem do arpejador (Tap, ataques ou DAW, se o souber); senão, do último Tap; senão, da DAW; senão, o BPM
     // do metrónomo.
     double bpm = arpeggiator.getStatus().bpm;
+    if (bpm <= 0.0)
+        bpm = tapFixo.load();   // (v1.10) o arpejador esquece o Tap ao desligar-se; os efeitos não
     if (bpm <= 0.0)
         bpm = hostBpm;
     if (bpm <= 0.0)
@@ -4570,7 +4583,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     // Entra depois do limitador (para não ficar gravado): limita-se outra vez. O som de teste também.
     somDeTeste (buffer, numOut, numSamples);
     {
-        const float arpBpm = arpeggiator.getStatus().bpm;
+        const float arpBpm = arpeggiator.getStatus().bpm > 0.0f ? arpeggiator.getStatus().bpm : tapFixo.load();
         metronome.process (buffer, numSamples, pMetOn->load() > 0.5f,
                            arpBpm > 0.0f ? (double) arpBpm : (double) pMetBpm->load(), dbGain (pMetLevel->load()) * saidaMet);
         limit();
@@ -5409,11 +5422,7 @@ void BactoneProcessor::sendMidiOut (juce::MidiBuffer& midi, int numSamples)
         }
         return;
     }
-    double bpm = arpeggiator.getStatus().bpm;
-    if (bpm <= 0.0)
-        bpm = hostBpmNow;
-    if (bpm <= 0.0)
-        bpm = pMetBpm->load();
+    const double bpm = tempoBpm (hostBpmNow);
     const double perClock = 60.0 * currentSampleRate / (juce::jlimit (20.0, 400.0, bpm) * 24.0);
     if (! clockRunning)
     {

@@ -277,6 +277,7 @@ public:
     static const juce::StringArray arpPatternNames, arpDivisionNames, arpAttackNames, arpVozNames, arpOitavaNames, arpNumPassosNames, arpPassoNames, arpPosNames, arpEuHitsNames, arpEuRodarNames;   // arp_attacks: escolha 0 = 2 ataques
     arp::Arpeggiator::Status getArpStatus() const { return arpeggiator.getStatus(); }
     int getArpPasso() const { return arpeggiator.getPassoAtual(); }   // (v0.76) o passo do sequenciador a soar (-1 parado)
+    float getTapFixo() const { return tapFixo.load(); }         // o último Tap (ou o BPM escrito à mão); 0: ainda nenhum
     float getTempoAgora() const { return tempoAgora.load(); }   // o andamento que os efeitos seguem (BPM)
     void tapTempo() { ++uiTaps; }   // botão Tap da interface (qualquer thread)
     void applyPendingNow() { handleUpdateNowIfNeeded(); }   // para os testes: o que espera pela thread da interface
@@ -594,6 +595,9 @@ private:
     std::array<int, (size_t) numEfeitosATempo> indiceVelocidade {};   // os índices dos parâmetros da velocidade
     int indiceTap = -1;
     std::atomic<float> tempoAgora { 0.0f };
+    // O último Tap fica, mude-se de patch ou ligue-se e desligue-se o arpejador, até outro Tap ou até se rodar o BPM.
+    std::atomic<float> tapFixo { 0.0f };
+    RodaVelocidade rodaBpm;
     int lastTaps = 0;
     std::atomic<float> outputPeak { 0.0f }, inputPeak { 0.0f }, outputPeakL { 0.0f }, outputPeakR { 0.0f };
     std::atomic<int> inputClips { 0 };
