@@ -8,6 +8,8 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
   delay, por batida; o TAP escreve-a no botão Velocidade ou Tempo, que se pode afinar a seguir. As divisões (Delay, Tremolo, Chorus — novo, `chorus_sync`
   —, Phaser e Univibe) contam a partir do mesmo TAP, e veem-se todas em botões. Rodar a velocidade à mão ou por MIDI tira a divisão; com uma
   divisão, o botão fica esbatido. Antes, o TAP só mexia no Delay e em quem já tivesse divisão.
+- **As mesmas divisões em todos**: 4, 2 e 1 compassos, 1/2, 1/4 e 1/8 (com pontuada e tercina) e 1/16; o Delay fica sem os compassos, que não cabem nos 2 s
+  dele. Os números guardados são os de antes, com as novas no fim (`BactoneProcessor::getOrdemSync` dá a ordem de as mostrar, que o MIDI também segue).
 - O andamento do TAP fica escrito no metrónomo (`met_bpm`): vai com o patch, e desligar o arpejador já não o esquece. O mosaico TAP mostra
   sempre o andamento que os efeitos seguem, e aprende um pedal MIDI (`tap_btn`, botão direito).
 - Chorus a tempo: a voz da direita anda a metade da velocidade (também cai no compasso) em vez de 1,13 vezes.

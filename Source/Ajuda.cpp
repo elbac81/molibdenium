@@ -257,7 +257,7 @@ namespace
 
             // Phaser e Univibe
             { "phaser_on", { "Liga e desliga o phaser.", "Turns the phaser on and off." } },
-            { "phaser_sync", { "Do TAP: um ciclo por batida (a Velocidade afina-o); as figuras (1/8 a 4 compassos) põem um ciclo nesse tempo do Tap, da DAW ou do metrónomo.", "From tap: one cycle per tap (Rate fine-tunes it); the note values (1/8 to 4 bars) put one cycle in that much of the Tap, DAW or metronome tempo." } },
+            { "phaser_sync", { "Do TAP: um ciclo por batida (a Velocidade afina-o); as figuras (1/16 a 4 compassos) põem um ciclo nesse tempo do Tap, da DAW ou do metrónomo.", "From tap: one cycle per tap (Rate fine-tunes it); the note values (1/16 to 4 bars) put one cycle in that much of the Tap, DAW or metronome tempo." } },
             { "phaser_rate", { "A velocidade a que os vales sobem e descem.", "How fast the notches sweep." } },
             { "phaser_depth", { "Quanto varrem os vales.", "How far the notches sweep." } },
             { "phaser_fb", { "Afia os vales: mais Ressonância, efeito mais marcado.", "Sharpens the notches: more Resonance, a stronger effect." } },
@@ -265,7 +265,7 @@ namespace
             { "phaser_centro", { "Onde fica o meio do varrimento: mais baixo, um phaser mais escuro e grave; mais alto, mais brilhante.", "Where the middle of the sweep sits: lower for a darker, deeper phaser; higher for a brighter one." } },
             { "univibe_on", { "Liga e desliga o univibe.", "Turns the univibe on and off." } },
             { "univibe_mode", { "Chorus (pulsar, com o som direto) ou Vibrato (a altura da nota oscila).", "Chorus (pulsing, with the dry sound) or Vibrato (the pitch wobbles)." } },
-            { "univibe_sync", { "Do TAP: um ciclo por batida (a Velocidade afina-o); as figuras (1/8 a 4 compassos) põem um ciclo nesse tempo do Tap, da DAW ou do metrónomo.", "From tap: one cycle per tap (Rate fine-tunes it); the note values (1/8 to 4 bars) put one cycle in that much of the Tap, DAW or metronome tempo." } },
+            { "univibe_sync", { "Do TAP: um ciclo por batida (a Velocidade afina-o); as figuras (1/16 a 4 compassos) põem um ciclo nesse tempo do Tap, da DAW ou do metrónomo.", "From tap: one cycle per tap (Rate fine-tunes it); the note values (1/16 to 4 bars) put one cycle in that much of the Tap, DAW or metronome tempo." } },
             { "univibe_rate", { "A velocidade do pulsar.", "How fast it pulses." } },
             { "univibe_depth", { "Quanto mexe o efeito.", "How strong the movement is." } },
             { "univibe_level", { "O volume (a 5, igual ao som direto).", "Volume (at 5, the same as the dry sound)." } },
@@ -368,7 +368,7 @@ namespace
 
             // Chorus
             { "chorus_on", { "Liga e desliga o chorus.", "Turns the chorus on and off." } },
-            { "chorus_sync", { "Do TAP: um ciclo por batida (a Velocidade afina-o); as figuras (1/8 a 4 compassos) põem um ciclo nesse tempo do Tap, da DAW ou do metrónomo.", "From tap: one cycle per tap (Rate fine-tunes it); the note values (1/8 to 4 bars) put one cycle in that much of the Tap, DAW or metronome tempo." } },
+            { "chorus_sync", { "Do TAP: um ciclo por batida (a Velocidade afina-o); as figuras (1/16 a 4 compassos) põem um ciclo nesse tempo do Tap, da DAW ou do metrónomo.", "From tap: one cycle per tap (Rate fine-tunes it); the note values (1/16 to 4 bars) put one cycle in that much of the Tap, DAW or metronome tempo." } },
             { "tap_btn", { "Marca o tempo a bater. O Delay, o Tremolo, o Chorus, o Phaser, o Univibe, o Slicer, o Auto-wah e o arpejador seguem-no; em Do TAP, um ciclo por batida; numa divisão, a figura escolhida.", "Tap the tempo. Delay, Tremolo, Chorus, Phaser, Univibe, Slicer, Auto-wah and the arpeggiator follow it; on From tap, one cycle per tap; on a note value, that value." } },
             { "chorus_rate", { "A velocidade da oscilação.", "How fast it moves." } },
             { "chorus_depth", { "Quanto desafina a cópia.", "How much the copy is detuned." } },

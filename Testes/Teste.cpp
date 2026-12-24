@@ -13329,6 +13329,42 @@ int main (int argc, char** argv)
         passa (0.1);
         verifica (outro && divisoes(), "tap: as divisões contam a partir do Tap, e desligar o arpejador não esquece o andamento");
 
+        // As mesmas divisões em todos: cada uma dá o tempo que o nome diz, e veem-se pela mesma ordem.
+        {
+            const std::map<juce::String, float> tempos { { "1/16", 0.25f }, { "1/8 terc.", 1.0f / 3.0f }, { "1/8", 0.5f }, { "1/8 pont.", 0.75f }, { "1/4 terc.", 2.0f / 3.0f }, { "1/4", 1.0f },
+                                                         { "1/4 pont.", 1.5f }, { "1/2", 2.0f }, { "1 compasso", 4.0f }, { "2 compassos", 8.0f }, { "4 compassos", 16.0f } };
+            const float beat = 60.0f / p.getTempoAgora();
+            juce::String mal;
+            for (const char* id : { "delay_sync", "trem_sync", "chorus_sync", "phaser_sync", "univibe_sync" })
+            {
+                const juce::String q (id);
+                auto* c = dynamic_cast<juce::AudioParameterChoice*> (p.params.getParameter (id));
+                const auto& ordem = BactoneProcessor::getOrdemSync (id);
+                juce::StringArray vistas;
+                if (c == nullptr || ordem.size() != (size_t) c->choices.size() || ordem.front() != 0 || c->choices.size() != (q == "delay_sync" ? 9 : 12))
+                    mal << q << " ";
+                else
+                    for (const int i : ordem)
+                        if (i != 0)
+                        {
+                            liga (p, id, (float) i);
+                            passa (0.03);
+                            const float certo = tempos.at (c->choices[i]);
+                            const float s = q == "delay_sync" ? p.getDelayMs() * 0.001f : 1.0f / (q == "trem_sync" ? p.getTremoloHz() : q == "chorus_sync" ? p.getChorusHz() : q == "phaser_sync" ? p.getPhaserHz() : p.getUnivibeHz());
+                            if (! perto (s, certo * beat))
+                                mal << q << "=" << c->choices[i] << " " << s << "s ";
+                            vistas.add (c->choices[i]);
+                        }
+                if (vistas.joinIntoString (",") != juce::String (q == "delay_sync" ? "" : "4 compassos,2 compassos,1 compasso,") + "1/2,1/4 pont.,1/4,1/4 terc.,1/8 pont.,1/8,1/8 terc.,1/16")
+                    mal << q << " fora de ordem ";
+            }
+            std::printf ("      Divisões que não batem certo: %s\n", mal.isEmpty() ? "nenhuma" : mal.toRawUTF8());
+            verifica (mal.isEmpty(), "tap: as mesmas divisões em todos os efeitos, cada uma com o tempo que o nome diz");
+            for (const char* id : { "delay_sync", "trem_sync", "univibe_sync" })
+                liga (p, id, 2.0f);
+            passa (0.05);
+        }
+
         // Rodar a velocidade à mão (com o gesto do rato) tira a divisão; mudá-la sem gesto (um patch, a DAW) não.
         auto* vel = p.params.getParameter ("univibe_rate");
         vel->setValueNotifyingHost (vel->convertTo0to1 (3.0f));
@@ -16902,7 +16938,7 @@ int main (int argc, char** argv)
         lingua::fixa (Lingua::en);
         const bool opcoesEn = tipo->getText (0.0f, 50) == "Room" && tipo->getValueForText ("room") < 0.01f
                               && tipo->getValueForText ("Sala") < 0.01f
-                              && portugues.params.getParameter ("delay_sync")->getText (1.0f, 50) == "1/16"
+                              && portugues.params.getParameter ("delay_sync")->getText (0.625f, 50) == "1/16"
                               && portugues.params.getParameter ("tuner_ref")->getText (portugues.params.getParameter ("tuner_ref")->convertTo0to1 (10.0f), 50) == "A = 440 Hz";
         juce::StringArray opcoesPorTraduzir;
         for (auto* param : portugues.getParameters())
@@ -16983,17 +17019,17 @@ int main (int argc, char** argv)
         std::printf ("      Nomes EN: vozes %s, titulo %s, onde %s, ligar %s, tirar %s\n", vozes().joinIntoString ("/").toRawUTF8(),
                      prop.getTituloMostrado().toRawUTF8(), prop.getOnde().toRawUTF8(), prop.getLigar().mostrado().toRawUTF8(), prop.getTirar().mostrado().toRawUTF8());
         const bool nomesEn = true
-                             && vozes().size() == 6 && vozes()[0] == "From tap" && vozes()[2] == "Dotted 1/8" && vozes()[4] == "1/8 triplet"
+                             && vozes().size() == 9 && vozes()[0] == "From tap" && vozes()[2] == "1/8 dot" && vozes()[4] == "1/8 trip"
                              && prop.getTituloMostrado() == "DELAY"
-                             && prop.getOnde().startsWith (juce::String::fromUTF8 ("Dotted 1/8 · ")) && prop.getOnde().endsWith ("desligado")
+                             && prop.getOnde().startsWith (juce::String::fromUTF8 ("1/8 dot · ")) && prop.getOnde().endsWith ("desligado")
                              && prop.getLigar().mostrado() == "DESLIGADO";
         stage->abrePropriedades ("LOOPER");
         const bool looperEn = prop.getAcao (0) != nullptr && prop.getAcao (0)->mostrado() == juce::String::fromUTF8 ("½ SPEED")
                               && prop.getEstadoLooper() == "VAZIO";
         const bool anfitriaoEn = BactoneProcessor::parameterName ("delay_mix") == "Delay Mix" && delayNoAnfitriao() == "Delay Mix"
                                  && BactoneProcessor::parameterName ("delay_age") == "Delay Tape" && BactoneProcessor::parameterName ("delay_pingpong") == "Delay Width"
-                                 && p.params.getParameter ("delay_sync")->getText (0.4f, 50) == "Dotted 1/8"
-                                 && std::abs (p.params.getParameter ("delay_sync")->getValueForText ("1/8 pontuada") - 0.4f) < 0.01f;
+                                 && p.params.getParameter ("delay_sync")->getText (0.25f, 50) == "1/8 dot"
+                                 && std::abs (p.params.getParameter ("delay_sync")->getValueForText ("1/8 pont.") - 0.25f) < 0.01f;
 
         // Todos os pedais e painéis: nenhum nome sem inglês (contam nas faltas) e nenhum com acentos.
         juce::StringArray comAcentos;
@@ -17047,11 +17083,11 @@ int main (int argc, char** argv)
         juce::ignoreUnused (bPt);
         const bool nomesPt = lingua::nomesEmPortugues() && marcada (stage->styleMenu().menu, texto)
                              
-                             && vozes().size() == 6 && vozes()[0] == "Do TAP" && vozes()[2] == juce::String::fromUTF8 ("1/8 pontuada")
-                             && prop.getOnde().startsWith (juce::String::fromUTF8 ("1/8 pontuada · ")) && prop.getLigar().mostrado() == "DESLIGADO";
+                             && vozes().size() == 9 && vozes()[0] == "Do TAP" && vozes()[2] == "1/8 pont."
+                             && prop.getOnde().startsWith (juce::String::fromUTF8 ("1/8 pont. · ")) && prop.getLigar().mostrado() == "DESLIGADO";
         const bool anfitriaoPt = BactoneProcessor::parameterName ("delay_mix") == "Delay Mistura" && delayNoAnfitriao() == "Delay Mistura"
                                  && BactoneProcessor::parameterName ("delay_age") == "Delay Fita" && BactoneProcessor::parameterName ("delay_pingpong") == "Delay Largura"
-                                 && p.params.getParameter ("delay_sync")->getText (0.4f, 50) == "1/8 pontuada";
+                                 && p.params.getParameter ("delay_sync")->getText (0.25f, 50) == "1/8 pont.";
         p.getStateInformation (depois);
         const bool foraDoEstado = antes == depois && ! depois.toString().contains ("nomes");
 

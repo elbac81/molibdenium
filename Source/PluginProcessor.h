@@ -494,6 +494,7 @@ public:
     static constexpr int numPedaisLoop = (int) std::tuple_size<std::remove_const_t<decltype (pedaisLoop)>>::value;
     static constexpr int numPedaisMoveis = numPedaisFrente + numPedaisLoop;   // índice: os da frente, depois os do loop
     static const juce::StringArray flangerSyncNames, slicerDivNames, slicerPatternNames;   // v0.34
+    static const std::vector<int>& getOrdemSync (const juce::String& paramId);   // (v1.10) as divisões pela ordem de se mostrarem; vazia nos outros
     static const juce::StringArray movimentoSyncNames;   // v1.08: o Phaser e o Univibe
     // 0: em frente, 1: no loop. Os ids da lista passam para essa cadeia (saem da outra); os que
     // faltam ficam onde estavam, e os que eram dela e não vêm na lista voltam ao fim da sua cadeia
@@ -589,6 +590,7 @@ private:
     };
     static constexpr int numEfeitosATempo = 5;
     std::array<RodaVelocidade, (size_t) numEfeitosATempo> rodaVelocidade;
+    std::array<int, (size_t) numEfeitosATempo> indiceSincronia {};
     std::array<int, (size_t) numEfeitosATempo> indiceVelocidade {};   // os índices dos parâmetros da velocidade
     int indiceTap = -1;
     std::atomic<float> tempoAgora { 0.0f };

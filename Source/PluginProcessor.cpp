@@ -121,20 +121,30 @@ const std::array<const char*, 10> BactoneProcessor::pedaisFrente { "COMPRESSOR",
 const std::array<const char*, 7> BactoneProcessor::pedaisLoop { "PARAM EQ", "PHASER", "UNIVIBE", "CHORUS", "FLANGER", "TREMOLO", "SLICER" };
 // v0.34: as figuras do Flanger (um ciclo do LFO), as Divisões e os Padrões do Slicer.
 const juce::StringArray BactoneProcessor::flangerSyncNames { "Do TAP", "1/4", "1/2", "1 compasso", "2 compassos", "4 compassos" };
-const juce::StringArray BactoneProcessor::movimentoSyncNames { "Do TAP", "1/8", "1/4", "1/2", "1 compasso", "2 compassos", "4 compassos" };
-const juce::StringArray BactoneProcessor::slicerDivNames { "1/4", juce::String::fromUTF8 ("1/8 pontuada"), "1/8", juce::String::fromUTF8 ("1/8 tercina"),
-                                                           "1/16", juce::String::fromUTF8 ("1/16 tercina") };
+const juce::StringArray BactoneProcessor::movimentoSyncNames { "Do TAP", "1/8", "1/4", "1/2", "1 compasso", "2 compassos", "4 compassos",
+                                                                "1/4 pont.", "1/4 terc.", "1/8 pont.", "1/8 terc.", "1/16" };
+const juce::StringArray BactoneProcessor::slicerDivNames { "1/4", "1/8 pont.", "1/8", "1/8 terc.",
+                                                           "1/16", "1/16 terc." };
 const juce::StringArray BactoneProcessor::slicerPatternNames { "Alternado", "Galope", "Clave", "Sincopado", juce::String::fromUTF8 ("Três e pausa"), "Pulsos" };
 // Os nomes dos tipos de boost em inglês nas duas línguas (pedido do utilizador, v0.30).
 const juce::StringArray BactoneProcessor::boostTypeNames { "Clean", "Standout Mid", "Standout Hi", "Chubby", "Cozy",
                                                            "Germanium Hi", "Tight", "Transparent", "Tape Pre" };   // os 4 últimos: v0.48
 const std::array<const char*, 5> BactoneProcessor::channelKnobIds { "gain", "bass", "mid", "treble", "master" };
 
-// As figuras das sincronias (delay e tremolo), em tempos: do TAP, 1/4, 1/8 pontuada, 1/8,
-// 1/8 tercina, 1/16.
-static constexpr float syncBeats[] = { 0.0f, 1.0f, 0.75f, 0.5f, 1.0f / 3.0f, 0.25f };
-// E as do Chorus, do Phaser e do Univibe: do TAP, 1/8, 1/4, 1/2, 1, 2 e 4 compassos de 4 tempos.
-static constexpr float movimentoBeats[] = { 0.0f, 0.5f, 1.0f, 2.0f, 4.0f, 8.0f, 16.0f };
+// As divisões, em tempos. A ordem é a que os parâmetros já tinham (os estados guardados trazem o número), com as da v1.10 no fim: assim todos
+// os efeitos têm as mesmas. Quem as mostra põe-nas por outra ordem (ver getOrdemSync).
+// O tremolo e o delay (que fica sem os compassos): do TAP, 1/4, 1/8 pont., 1/8, 1/8 terc., 1/16; 1/2, 1/4 pont., 1/4 terc., 1, 2 e 4 compassos.
+static constexpr float syncBeats[] = { 0.0f, 1.0f, 0.75f, 0.5f, 1.0f / 3.0f, 0.25f, 2.0f, 1.5f, 2.0f / 3.0f, 4.0f, 8.0f, 16.0f };
+// O Chorus, o Phaser e o Univibe: do TAP, 1/8, 1/4, 1/2, 1, 2 e 4 compassos; 1/4 pont., 1/4 terc., 1/8 pont., 1/8 terc., 1/16.
+static constexpr float movimentoBeats[] = { 0.0f, 0.5f, 1.0f, 2.0f, 4.0f, 8.0f, 16.0f, 1.5f, 2.0f / 3.0f, 0.75f, 1.0f / 3.0f, 0.25f };
+
+const std::vector<int>& BactoneProcessor::getOrdemSync (const juce::String& id)
+{
+    // Do TAP; 4, 2 e 1 compassos, 1/2; e cada figura com a pontuada antes e a tercina depois: 1/4 pont., 1/4, 1/4 terc., 1/8 pont., 1/8, 1/8 terc., 1/16.
+    static const std::vector<int> delay { 0, 6, 7, 1, 8, 2, 3, 4, 5 }, tremolo { 0, 11, 10, 9, 6, 7, 1, 8, 2, 3, 4, 5 }, movimento { 0, 6, 5, 4, 3, 7, 2, 8, 9, 1, 10, 11 };
+    static const std::vector<int> nenhuma;
+    return id == "delay_sync" ? delay : id == "trem_sync" ? tremolo : id == "chorus_sync" || id == "phaser_sync" || id == "univibe_sync" ? movimento : nenhuma;
+}
 
 // (v1.10) Os efeitos que podem ter a velocidade do TAP (ou do botão) ou uma divisão do andamento (o Slicer, o arpejador e o LFO do Auto-wah estão sempre a tempo).
 struct EfeitoATempo { const char *sincronia, *velocidade; bool eDelay; };
@@ -231,6 +241,7 @@ BactoneProcessor::BactoneProcessor()
         if (auto* p = params.getParameter (efeitosATempo[i].velocidade))
         {
             indiceVelocidade[(size_t) i] = p->getParameterIndex();
+            indiceSincronia[(size_t) i] = paramIndex (efeitosATempo[i].sincronia);
             auto& roda = rodaVelocidade[(size_t) i];
             roda.rodou = [this, i] { poeLivre (i); };
             p->addListener (&roda);
@@ -545,7 +556,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // Sincronia como a do delay (um ciclo por figura) e a forma da onda. Por omissão: Livre e
     // Suave, o tremolo de antes (os presets antigos soam igual).
     layout.add (choice ("trem_sync", "Tremolo Sincronia",
-                                                        StringArray { "Do TAP", "1/4", String::fromUTF8 ("1/8 pontuada"), "1/8", String::fromUTF8 ("1/8 tercina"), "1/16" }, 0));
+                                                        StringArray { "Do TAP", "1/4", "1/8 pont.", "1/8", "1/8 terc.", "1/16", "1/2", "1/4 pont.", "1/4 terc.", "1 compasso", "2 compassos", "4 compassos" }, 0));
     layout.add (choice ("trem_wave", "Tremolo Onda",
                                                         StringArray { "Suave", "Triangular", "Quadrada" }, 0));
     // v0.96: o modo (Normal, de sempre; Panorâmico, a esquerda e a direita; Harmónico, graves e agudos).
@@ -628,7 +639,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("delay_mix",   "Delay Mistura", { 0.0f, 100.0f, 0.1f }, 25.0f, "%"));
     layout.add (choice ("delay_mode", "Delay Modo", StringArray { "Mono", "Ping-pong" }, 0));
     layout.add (choice ("delay_sync", "Delay Sincronia",
-                                                        StringArray { "Do TAP", "1/4", String::fromUTF8 ("1/8 pontuada"), "1/8", String::fromUTF8 ("1/8 tercina"), "1/16" }, 0));
+                                                        StringArray { "Do TAP", "1/4", "1/8 pont.", "1/8", "1/8 terc.", "1/16", "1/2", "1/4 pont.", "1/4 terc." }, 0));   // (os compassos não cabem nos 2 s da linha de atraso)
     layout.add (toggle ("reverb_on",   "Reverb", false));
     layout.add (ranged ("reverb_size", "Reverb Sala", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     layout.add (ranged ("reverb_mix",  "Reverb Mistura", { 0.0f, 100.0f, 0.1f }, 20.0f, "%"));
@@ -2913,6 +2924,13 @@ bool BactoneProcessor::applyLearnedMidi (bool isNote, int number, int value)
     const bool isBool = dynamic_cast<juce::AudioParameterBool*> (p) != nullptr;
     const int steps = p->getNumSteps();
     const bool isChoice = ! isBool && dynamic_cast<juce::AudioParameterChoice*> (p) != nullptr;
+    // As divisões andam pela ordem em que se veem (ver getOrdemSync), e não pela dos números guardados.
+    const std::vector<int>* ordem = nullptr;
+    for (int i = 0; i < numEfeitosATempo; ++i)
+        if (target == indiceSincronia[(size_t) i])
+            ordem = &getOrdemSync (efeitosATempo[i].sincronia);
+    const auto lugar = [ordem] (int indice) { return ordem == nullptr ? indice : (int) (std::find (ordem->begin(), ordem->end(), indice) - ordem->begin()); };
+    const auto indiceDe = [ordem] (int lugarNaLista) { return ordem == nullptr ? lugarNaLista : (*ordem)[(size_t) juce::jlimit (0, (int) ordem->size() - 1, lugarNaLista)]; };
     auto toggle = [p] { p->setValueNotifyingHost (p->getValue() > 0.5f ? 0.0f : 1.0f); };
 
     // O modo e os limites da ligação (v0.80). Os modos fixos funcionam com qualquer tipo de parâmetro:
@@ -2927,8 +2945,8 @@ bool BactoneProcessor::applyLearnedMidi (bool isNote, int number, int value)
         const int degraus = juce::jmax (2, steps);
         const int lo = juce::roundToInt (juce::jmin (mn, mx) * (float) (degraus - 1));
         const int hi = juce::roundToInt (juce::jmax (mn, mx) * (float) (degraus - 1));
-        const int atual = juce::roundToInt (p->getValue() * (float) (degraus - 1));
-        define ((float) juce::jlimit (lo, hi, atual + dir) / (float) (degraus - 1));
+        const int atual = lugar (juce::roundToInt (p->getValue() * (float) (degraus - 1)));
+        define ((float) indiceDe (juce::jlimit (lo, hi, atual + dir)) / (float) (degraus - 1));
     };
     if (modo != midiAuto)
     {
@@ -2968,8 +2986,8 @@ bool BactoneProcessor::applyLearnedMidi (bool isNote, int number, int value)
             toggle();
         else if (isChoice && steps > 1)
         {
-            const int current = juce::roundToInt (p->getValue() * (float) (steps - 1));
-            p->setValueNotifyingHost ((float) ((current + 1) % steps) / (float) (steps - 1));
+            const int current = lugar (juce::roundToInt (p->getValue() * (float) (steps - 1)));
+            p->setValueNotifyingHost ((float) indiceDe ((current + 1) % steps) / (float) (steps - 1));
         }
         return true;
     }
@@ -2998,7 +3016,7 @@ bool BactoneProcessor::applyLearnedMidi (bool isNote, int number, int value)
             f = 1.0f - f;
         const float v = mn + (mx - mn) * f;
         if (isChoice && steps > 1)
-            define ((float) juce::roundToInt (v * (float) (steps - 1)) / (float) (steps - 1));
+            define ((float) indiceDe (juce::roundToInt (v * (float) (steps - 1))) / (float) (steps - 1));
         else
             define (v);
     }
@@ -3372,19 +3390,23 @@ double BactoneProcessor::tempoBpm (double hostBpm) const
 float BactoneProcessor::delayTimeMs (double hostBpm) const
 {
     // Sincronia: uma figura do andamento. "Do TAP": o botão Tempo, em ms.
-    const int sync = juce::jlimit (0, 5, (int) rawParam ("delay_sync")->load());
+    const int sync = juce::jlimit (0, 8, (int) rawParam ("delay_sync")->load());
     if (sync == 0)
         return pDelayTime->load();
-    return juce::jlimit (20.0f, (float) (maxDelaySeconds * 1000.0) - 10.0f, (float) (60000.0 / tempoBpm (hostBpm)) * syncBeats[sync]);
+    // Uma figura que não caiba na linha de atraso (1/2 muito devagar) fica com metade: continua a tempo.
+    float ms = (float) (60000.0 / tempoBpm (hostBpm)) * syncBeats[sync];
+    while (ms > (float) (maxDelaySeconds * 1000.0) - 10.0f)
+        ms *= 0.5f;
+    return juce::jmax (20.0f, ms);
 }
 
 float BactoneProcessor::tremoloHz (double hostBpm) const
 {
     // Sincronia: um ciclo (uma descida) por figura do andamento. "Do TAP": o botão Velocidade.
-    const int sync = juce::jlimit (0, 5, (int) rawParam ("trem_sync")->load());
+    const int sync = juce::jlimit (0, 11, (int) rawParam ("trem_sync")->load());
     if (sync == 0)
         return rawParam ("trem_rate")->load();
-    return juce::jlimit (0.1f, 20.0f, (float) (tempoBpm (hostBpm) / 60.0) / syncBeats[sync]);
+    return juce::jlimit (0.03f, 20.0f, (float) (tempoBpm (hostBpm) / 60.0) / syncBeats[sync]);
 }
 
 float BactoneProcessor::autoWahHz (double hostBpm) const
@@ -3407,11 +3429,11 @@ float BactoneProcessor::flangerHz (double hostBpm) const
 
 float BactoneProcessor::movimentoHz (const char* sincronia, const char* velocidade, double hostBpm) const
 {
-    // v1.08, o Phaser e o Univibe (v1.10: e o Chorus): um ciclo por figura (de 1/8 a 4 compassos de 4 tempos).
-    const int sync = juce::jlimit (0, 6, (int) rawParam (sincronia)->load());
+    // v1.08, o Phaser e o Univibe (v1.10: e o Chorus): um ciclo por figura (de 1/16 a 4 compassos de 4 tempos).
+    const int sync = juce::jlimit (0, 11, (int) rawParam (sincronia)->load());
     if (sync == 0)
         return rawParam (velocidade)->load();
-    return juce::jlimit (0.05f, 10.0f, (float) (tempoBpm (hostBpm) / 60.0) / movimentoBeats[sync]);
+    return juce::jlimit (0.03f, 16.0f, (float) (tempoBpm (hostBpm) / 60.0) / movimentoBeats[sync]);
 }
 
 double BactoneProcessor::slicerPassoHz (double hostBpm) const
