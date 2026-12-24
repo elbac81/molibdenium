@@ -20,6 +20,11 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
   Microsoft (já vem no Windows 11 e nos 10 atualizados); até se abrir o separador não gasta nada. O som da track sai pelo Windows, não pelo
   motor do Tonedraw: não fica nas gravações, e com ASIO é a placa que tem de juntar os dois. Testes: `--youtube-aba`, `node Testes/youtube.js` e, com a
   página verdadeira num Windows do GitHub, o fluxo «YouTube».
+- **Pitch e oitava acima do Octaver com acordes menores** (24/12/2026). O motor dos acordes salta para onde o som se repete, e num acorde menor as notas só
+  se repetem juntas ao fim de ~90 ms (ele procura até 35): Lá e Ré menores saíam com o lixo a −5 a −8 dB. Agora, 70 ms depois do ataque, um segundo
+  motor (`VozDoAcorde`, vocoder de fase por picos) toca a parte sustentada: −17 a −28 dB nos menores, no Sol e no Lá com sétima. O ataque continua a ser
+  do primeiro, com a mesma rapidez, e as notas soltas nunca passam para o segundo (soam iguais e não gastam mais). A análise faz-se em três partes
+  para não pesar toda no mesmo bloco.
 - **Phaser e Univibe a tempo** (`phaser_sync`, `univibe_sync`): um ciclo por figura, de 1/8 a 4 compassos, com o andamento do Tap, da DAW ou do
   metrónomo, como o Tremolo, o Delay e o Slicer. De origem em Livre: os patches soam como soavam.
 - **Slicer que começa contigo**. O padrão andava sempre sozinho: depois de uma pausa, a primeira palhetada caía muitas vezes num passo calado e não se

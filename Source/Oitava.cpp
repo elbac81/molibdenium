@@ -2,9 +2,161 @@
 
 namespace fx
 {
+// --- A voz do acorde (v1.08) ---
+
+void VozDoAcorde::prepare (double sampleRate, bool meioPassoDepois)
+{
+    desfasada = meioPassoDepois;
+    int ordem = 8;
+    while ((1 << (ordem + 1)) <= (int) (0.1 * sampleRate))
+        ++ordem;
+    tamanho = 1 << ordem;
+    // O dobro dos pontos (o resto a zeros), para cada pico cair no sítio certo. Acima de 16384 a FFT do JUCE ia buscar memória.
+    if (ordem < 14)
+        ++ordem;
+    pontos = 1 << ordem;
+    passo = tamanho / sobreposicao;
+    entre = tamanho / 32;
+    fft = std::make_unique<juce::dsp::FFT> (ordem);
+    janelaHann.resize ((size_t) tamanho);
+    for (int i = 0; i < tamanho; ++i)
+        janelaHann[(size_t) i] = 0.5f - 0.5f * (float) std::cos (juce::MathConstants<double>::twoPi * (i + 0.5) / tamanho);
+    norma = 1.0f / (0.375f * (float) sobreposicao);   // a soma das janelas ao quadrado
+    const auto meio = (size_t) pontos / 2 + 1;
+    entra.assign ((size_t) pontos * 2, 0.0f);
+    sai.assign ((size_t) pontos * 2, 0.0f);
+    fila.assign ((size_t) tamanho, 0.0f);
+    for (auto* v : { &forca, &fase, &faseNova, &antesRe, &antesIm })
+        v->assign (meio, 0.0f);
+    picos.reserve (meio);
+    reset();
+}
+
+void VozDoAcorde::reset()
+{
+    for (auto* v : { &fila, &fase, &faseNova, &antesRe, &antesIm })
+        std::fill (v->begin(), v->end(), 0.0f);
+    falta = desfasada ? passo / 2 : passo;
+    parte = seguidos = ler = 0;
+}
+
+float VozDoAcorde::process (const float* x, bool ouve, bool segue, double ratio, double atraso)
+{
+    const float y = fila[(size_t) ler];
+    fila[(size_t) ler] = 0.0f;
+    ler = (ler + 1) % tamanho;
+    if (--falta <= 0)
+    {
+        falta = passo;
+        if (ouve)
+        {
+            analisa (x);
+            segueAgora = segue || seguidos == 0;
+            atrasoAgora = atraso;
+            parte = 1;
+        }
+        else
+            seguidos = 0;
+    }
+    else if (parte == 1 && falta == passo - entre)
+    {
+        desloca (segueAgora, ratio, atrasoAgora);
+        parte = 2;
+    }
+    else if (parte == 2 && falta == passo - 2 * entre)
+    {
+        junta();
+        parte = 0;
+        seguidos = juce::jmin (seguidos + 1, sobreposicao);
+    }
+    return y;
+}
+
+void VozDoAcorde::analisa (const float* x)
+{
+    // A fase zero no meio da janela.
+    const int meia = tamanho / 2;
+    std::fill (entra.begin(), entra.end(), 0.0f);
+    for (int i = 0; i < tamanho; ++i)
+        entra[(size_t) ((i - meia + pontos) & (pontos - 1))] = x[i] * janelaHann[(size_t) i];
+    fft->performRealOnlyForwardTransform (entra.data(), true);
+}
+
+void VozDoAcorde::desloca (bool segue, double ratio, double atraso)
+{
+    const int m = pontos / 2;
+    float topo = 0.0f;
+    for (int k = 0; k <= m; ++k)
+    {
+        const float re = entra[(size_t) (2 * k)], im = entra[(size_t) (2 * k + 1)];
+        forca[(size_t) k] = re * re + im * im;
+        topo = juce::jmax (topo, forca[(size_t) k]);
+    }
+    picos.clear();
+    const int perto = juce::jmax (1, pontos / tamanho);
+    const float chao = juce::jmax (1.0e-12f, topo * 1.0e-9f);
+    for (int k = 2; k < m - perto; ++k)
+    {
+        const float f = forca[(size_t) k];
+        bool pico = f > chao;
+        for (int j = 1; j <= perto && pico; ++j)
+            pico = f >= forca[(size_t) juce::jmax (0, k - j)] && f > forca[(size_t) (k + j)];
+        if (pico)
+            picos.push_back (k);
+    }
+
+    std::fill (sai.begin(), sai.end(), 0.0f);
+    std::copy (fase.begin(), fase.end(), faseNova.begin());
+    constexpr double volta = juce::MathConstants<double>::twoPi;
+    const auto vale = [&] (int a, int b)   // o ponto mais fraco entre dois picos: onde acaba a zona de um e começa a do outro
+    {
+        return a + (int) (std::min_element (forca.begin() + a, forca.begin() + b + 1) - (forca.begin() + a));
+    };
+    int de = 0;
+    for (size_t i = 0; i < picos.size(); ++i)
+    {
+        const int k = picos[i], ate = i + 1 < picos.size() ? vale (k, picos[i + 1]) : m;
+        // A frequência certa do pico, pelo que a fase andou desde a janela anterior.
+        const double re = entra[(size_t) (2 * k)], im = entra[(size_t) (2 * k + 1)], ar = antesRe[(size_t) k], ai = antesIm[(size_t) k];
+        double anda = std::atan2 (im * ar - re * ai, re * ar + im * ai) - volta * k * passo / pontos;
+        anda -= volta * std::round (anda / volta);
+        const double w = volta * k / pontos + anda / passo;
+        // Quanto roda: o que a altura nova andou a mais, ou (enquanto não se ouve) o que falta para ficar com a fase da outra leitura.
+        const double f = std::remainder (segue ? w * (0.5 * tamanho * (1.0 + ratio) + 2.0 * entre * ratio - atraso) : fase[(size_t) k] + (ratio - 1.0) * w * passo, volta);
+        const int salto = (int) std::lround ((ratio - 1.0) * w * pontos / volta);
+        const float gr = (float) std::cos (f), gi = (float) std::sin (f);
+        for (int j = de; j < ate; ++j)
+        {
+            faseNova[(size_t) j] = (float) f;
+            const int t = j + salto;
+            if (t > 0 && t < m)
+            {
+                const float a = entra[(size_t) (2 * j)], b = entra[(size_t) (2 * j + 1)];
+                sai[(size_t) (2 * t)] += a * gr - b * gi;
+                sai[(size_t) (2 * t + 1)] += a * gi + b * gr;
+            }
+        }
+        de = ate;
+    }
+    fase.swap (faseNova);
+    for (int k = 0; k <= m; ++k)
+    {
+        antesRe[(size_t) k] = entra[(size_t) (2 * k)];
+        antesIm[(size_t) k] = entra[(size_t) (2 * k + 1)];
+    }
+}
+
+void VozDoAcorde::junta()
+{
+    const int meia = tamanho / 2;
+    fft->performRealOnlyInverseTransform (sai.data());
+    for (int i = 0; i < tamanho; ++i)
+        fila[(size_t) ((ler + i) % tamanho)] += norma * janelaHann[(size_t) i] * sai[(size_t) ((i - meia + pontos) & (pontos - 1))];
+}
+
 // --- A leitura para acordes (v1.08) ---
 
-void LeituraAcordes::prepare (double sampleRate, double r)
+void LeituraAcordes::prepare (double sampleRate, double r, bool segunda)
 {
     rate = sampleRate;
     setRatio (r);
@@ -21,6 +173,8 @@ void LeituraAcordes::prepare (double sampleRate, double r)
     kLenta = (float) (1.0 - std::exp (-1.0 / (0.03 * sampleRate)));
     kRatio = 1.0 - std::exp (-1.0 / (0.0025 * sampleRate));
     minimo = juce::jmax (32.0, 0.002 * sampleRate);
+    voz.prepare (sampleRate, segunda);
+    kForca = (float) (1.0 - std::exp (-1.0 / (0.02 * sampleRate)));
     reset();
 }
 
@@ -40,6 +194,11 @@ void LeituraAcordes::reset()
     semelhanca = 1.0f;
     transicao = falta = espera = 0;
     haAtaque = false;
+    voz.reset();
+    mexeuEm = 0;
+    sujoEm = -1;
+    sujos = 0;
+    mistura = forcaSaltos = forcaVoz = 0.0f;
 }
 
 double LeituraAcordes::le (double atrasado) const
@@ -231,6 +390,13 @@ void LeituraAcordes::procura()
     atrasoNovo = atraso - sentido * (fino + fracao);
     semelhanca = juce::jlimit (0.0f, 1.0f, m);
     transicao = falta = duracao;
+    // Um acorde: dois encaixes maus depois do mesmo ataque.
+    if (escritas - mexeuEm > (juce::int64) (0.03 * rate))
+    {
+        sujos = juce::jlimit (0, 2, sujos + (semelhanca < encaixeSujo ? 1 : -1));
+        if (semelhanca < encaixeSujo && sujos == 2)
+            sujoEm = escritas;
+    }
 }
 
 float LeituraAcordes::process (float x)
@@ -264,6 +430,12 @@ float LeituraAcordes::process (float x)
             falta = juce::jmin (transicao, juce::jmax (8, resta));
         }
     }
+    // Um ataque mais fraco, ou as cordas a calarem-se: a VozDoAcorde sai já, que só os dava tarde.
+    if (ataqueEm == escritas || (escritas - mexeuEm > (juce::int64) (0.03 * rate) && (envRapida > 1.8f * envLenta + 0.002f || envRapida < 0.4f * envLenta)))
+    {
+        mexeuEm = escritas;
+        sujos = 0;
+    }
     // Nos primeiros 30 ms não há «antes» com que comparar: ligar a meio de uma nota não é um ataque.
     if (escritas < (juce::int64) (0.03 * rate))
         envLenta = envRapida;
@@ -282,6 +454,24 @@ float LeituraAcordes::process (float x)
     if (falta == 0 && ratio != 1.0 && --espera <= 0)
         procura();
 
+    const float y = salta();
+    // A VozDoAcorde só analisa quando houve um acorde há menos de 2 s: com notas soltas não gasta nada.
+    const float v = voz.process (som.data() + ((escritas - 1) % tamanho) + tamanho - voz.janela() + 1, sujoEm >= 0 && escritas - sujoEm < (juce::int64) (2.0 * rate),
+                                 mistura <= 0.0f, ratio, falta > 0 ? atrasoNovo : atraso);
+    const bool quer = escritas - mexeuEm > (juce::int64) (depoisDoAtaqueAcorde * rate) && voz.cheia() && (mistura > 0.0f || sujos == 2);
+    mistura = juce::jlimit (0.0f, 1.0f, mistura + (quer ? 1.0f / (float) (entraEm * rate) : -1.0f / (float) (saiEm * rate)));
+    forcaSaltos += kForca * (y * y - forcaSaltos);
+    forcaVoz += kForca * (v * v - forcaVoz);
+    if (mistura <= 0.0f)
+        return y;
+    // A VozDoAcorde ouve 85 ms de cada vez: quando o acorde se cala, a cauda dela ficava. Passado 1 dB acima da outra leitura, desce com ela.
+    const float cauda = forcaVoz > 1.26f * forcaSaltos ? std::sqrt (1.26f * forcaSaltos / forcaVoz) : 1.0f;
+    const float g = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::pi * mistura);
+    return y + g * (cauda * v - y);
+}
+
+float LeituraAcordes::salta()
+{
     double y = le (atraso);
     if (falta > 0)
     {

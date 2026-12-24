@@ -3592,7 +3592,7 @@ void PitchShifter::prepare (double sampleRate)
     rate = sampleRate;
     bypass.prepare (sampleRate);
     motor.prepare (sampleRate, 2.0);
-    motor2.prepare (sampleRate, 2.0);
+    motor2.prepare (sampleRate, 2.0, true);
     peso2.reset (sampleRate, 0.03);
     peso2.setCurrentAndTargetValue (0.0f);
     mixNow.reset (sampleRate, 0.05);

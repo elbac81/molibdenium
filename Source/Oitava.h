@@ -9,6 +9,36 @@
 // pelo Octaver.
 namespace fx
 {
+    // A segunda leitura do LeituraAcordes, para a parte sustentada dos acordes (v1.08): um vocoder de fase por picos (Laroche e Dolson, 1999).
+    // Cada corda (um pico do espetro, com a zona à volta) passa inteira para a altura nova, com a fase a andar o que tem de andar: não precisa
+    // de que as notas se repitam juntas, e os acordes menores saem tão limpos como os maiores. Janela de 85 ms (senão não separa as cordas
+    // graves): é lento a apanhar um ataque, e por isso nunca toca ataques.
+    class VozDoAcorde
+    {
+    public:
+        void prepare (double sampleRate, bool meioPassoDepois = false);   // duas vozes ao lado uma da outra não analisam no mesmo bloco
+        void reset();
+        int janela() const { return tamanho; }
+        bool cheia() const { return seguidos >= sobreposicao; }   // já há janelas que cheguem para soar inteira
+        // 'x' são as últimas janela() amostras da guitarra, seguidas. ouve: analisar (senão não gasta nada). atraso: o da outra leitura, para
+        // acertar as fases por ela enquanto não se ouve esta (segue), e a passagem de uma para a outra não fazer buraco.
+        float process (const float* x, bool ouve, bool segue, double ratio, double atraso);
+
+    private:
+        static constexpr int sobreposicao = 4;
+        // Cada janela faz-se em três partes, com 'entre' amostras de intervalo (2,7 ms), para não pesar toda no mesmo bloco.
+        void analisa (const float* x);
+        void desloca (bool segue, double ratio, double atraso);
+        void junta();
+        int tamanho = 4096, pontos = 8192, passo = 1024, entre = 128, falta = 1024, parte = 0, seguidos = 0, ler = 0;
+        bool segueAgora = true, desfasada = false;
+        double atrasoAgora = 0.0;
+        std::unique_ptr<juce::dsp::FFT> fft;
+        std::vector<float> janelaHann, entra, sai, fila, forca, fase, faseNova, antesRe, antesIm;
+        std::vector<int> picos;
+        float norma = 1.0f;
+    };
+
     // A voz transposta do Pitch e a oitava acima do Octaver (v1.08): a guitarra lida a outra velocidade numa linha de atraso,
     // com saltos para a leitura não fugir. Até à v1.07 o salto era um período da nota que o detetor ouvia (o NaturalOctave, no
     // histórico do Git), e num acorde esse período não serve às outras cordas: saía tanto lixo como som. Aqui procura-se, no próprio som, onde ele mais se repete (correlação normalizada dos últimos 15 ms, primeiro a
@@ -18,21 +48,28 @@ namespace fx
     //     para a frente, para a nota sair a tempo.
     //   - Acima de 1 só se salta quando a leitura vai apanhar a escrita, e não para trás do último ataque se couber (não o repete).
     //   - A transição compensa a parecença dos dois troços (nem buraco nem inchaço), e lê-se com um cúbico.
+    //   - Num acorde menor as notas só se repetem juntas ao fim de ~90 ms: os saltos encaixam mal. Com dois encaixes maus seguidos passa, 70 ms
+    //     depois do ataque, para a VozDoAcorde, e volta no ataque seguinte (ou se as cordas se calarem). Uma nota só nunca lá chega.
     class LeituraAcordes
     {
     public:
-        void prepare (double sampleRate, double ratio);
+        void prepare (double sampleRate, double ratio, bool segunda = false);
         void reset();
         // A tocar, a velocidade desliza para a nova em ~10 ms (de repente fazia um canto na onda: um estalo pequeno); com o
         // reset() fica logo.
         void setRatio (double r) { alvo = juce::jlimit (0.2, 4.5, r); }
         float process (float x);
         float atrasoMs() const { return (float) (1000.0 * atraso / rate); }
+        float parteDoAcorde() const { return mistura; }   // 0: a leitura com saltos; 1: a VozDoAcorde
 
     private:
         // Logo a seguir a um ataque, acima de 1: a transição curta (s) e o som que tem de haver depois dele para se saltar (s).
         static constexpr double transicaoCurta = 0.002, depoisDoAtaque = 0.0;
+        // A passagem para a VozDoAcorde: o encaixe que já se ouve sujo, o tempo depois do ataque, e as passagens (s).
+        static constexpr float encaixeSujo = 0.97f;
+        static constexpr double depoisDoAtaqueAcorde = 0.07, entraEm = 0.04, saiEm = 0.004;
         double le (double atrasado) const;
+        float salta();   // a leitura com saltos
         void procura();
         // Parecença entre os n pontos que acabam em 'a' e em 'b' (posições nas memórias duplicadas).
         static float parecenca (const float* a, const float* b, int n);
@@ -48,6 +85,11 @@ namespace fx
         float semelhanca = 1.0f;
         int transicao = 0, falta = 0, espera = 0;
         bool haAtaque = false;
+
+        VozDoAcorde voz;
+        juce::int64 mexeuEm = 0, sujoEm = -1;   // o último ataque (mais sensível do que o outro: aqui um a mais não faz mal) e o último encaixe mau
+        int sujos = 0;
+        float mistura = 0.0f, forcaSaltos = 0.0f, forcaVoz = 0.0f, kForca = 0.0f;   // a potência de cada leitura (20 ms)
     };
 
     // Oitava abaixo do modo Moderno (v0.31): um divisor "limpo", monofónico, sem atraso de análise.
