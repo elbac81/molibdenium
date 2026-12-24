@@ -9,6 +9,9 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
   `track_vel`), funcionam do RIG e no Live mode, e os patches não lhes mexem. Uma linha por baixo do nome mostra onde vai a track e o bocado marcado.
   Quem salta é a própria página (`guardaNaPagina`, em `Source/PaginaYoutube.cpp`), para ser certo com o separador escondido; noutro vídeo o bocado
   esquece-se, e nos anúncios não se mexe. Testes: `--youtube-aba` e `node Testes/youtube.js` (com um som a tocar).
+- **A zona certa nos medidores** (24/12/2026; o utilizador perguntou onde devem bater os máximos): de −12 a −6 dB, marcada a verde no IN e no OUT
+  (`MedidorVertical::zonaDe`/`zonaAte`). O número em cima fica verde com o pico lá dentro, amarelo acima de −6 e vermelho acima de −3; a barra, que
+  passava a amarelo aos −12, só passa aos −6. `--niveis IN OUT` nas capturas.
 - **Afinador com setas** (pedido do utilizador, 24/12/2026: «tighten e loosen no afinador para umas setinhas elegantes»): em vez de «aperta» e «alivia», setas finas
   do lado em que se está, a apontar para a nota certa: uma até 10 cents, duas até 25, três daí para cima. No mosaico e no ecrã inteiro (onde
   substituem os triângulos cheios). `--captura … --afinador --cents N [--so-mosaico]` mostra-as.
