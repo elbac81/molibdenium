@@ -240,8 +240,12 @@ BactoneProcessor::BactoneProcessor()
     // Rodar o BPM à mão vale como um Tap: senão, depois de um Tap não fazia nada.
     rodaBpm.rodou = [this]
     {
-        tapFixo = pMetBpm->load();
-        arpeggiator.poeBpm (tapFixo.load());
+        // (o valor do próprio parâmetro: o pMetBpm só se escreve depois de este aviso chegar)
+        if (auto* p = params.getParameter ("met_bpm"))
+        {
+            tapFixo = p->convertFrom0to1 (p->getValue());
+            arpeggiator.poeBpm (tapFixo.load());
+        }
     };
     if (auto* p = params.getParameter ("met_bpm"))
         p->addListener (&rodaBpm);

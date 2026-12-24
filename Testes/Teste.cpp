@@ -15402,7 +15402,7 @@ int main (int argc, char** argv)
         stage->abrePropriedades ("DELAY");
         stage->refresh ({}, {}, {}, {});
         const auto ids = prop.getKnobIds();
-        const bool delay = prop.getNumVozes() == 6 && prop.getVoz (1) != nullptr && prop.getVoz (1)->texto == "1/4"
+        const bool delay = prop.getNumVozes() == 9 && prop.getVoz (1) != nullptr && prop.getVoz (1)->texto == "1/4"
                            && ids.contains ("delay_time") && ids.contains ("delay_duck") && ids.contains ("delay_diffusion")
                            && ! prop.isCompacto() && ! stage->getPedalDesenhado().isVisible()
                            && prop.getOnde().contains ("no loop") && ! prop.getTirar().isVisible() && prop.getLigar().isVisible();
