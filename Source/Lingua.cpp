@@ -224,7 +224,7 @@ namespace
         { "Sustain", "Sustain" }, { "Nível", "Level" }, { "Modo", "Mode" }, { "Oitava abaixo", "Octave down" },
         { "Oitava acima", "Octave up" }, { "Direto", "Dry" }, { "Tecla abaixo", "Down key" }, { "Tecla acima", "Up key" },
         { "Tom", "Tone" }, { "Velocidade", "Rate" }, { "Profundidade", "Depth" }, { "Ressonância", "Resonance" }, { "Andares", "Stages" }, { "Centro", "Center" }, { "Forma", "Shape" }, { "Estéreo", "Stereo" }, { "Corte", "Cut" },
-        { "Onda", "Wave" }, { "Sincronia", "Sync" }, { "Controlo", "Control" }, { "Velocidade (livre)", "Rate (free)" }, { "Tempo (livre)", "Time (free)" },
+        { "Onda", "Wave" }, { "Sincronia", "Sync" }, { "Controlo", "Control" }, { "Velocidade (livre)", "Rate (free)" }, { "Tempo (livre)", "Time (free)" }, { "Tempo", "Time" }, { "Alcance", "Range" }, { "Q", "Q" },
         { "Repetições", "Feedback" }, { "Mistura", "Mix" }, { "Difusão", "Diffusion" }, { "Tipo", "Type" }, { "Tamanho", "Size" },
         { "Posição", "Position" }, { "Filtro", "Filter" }, { "Envelope", "Envelope" }, { "Ataque", "Attack" },
         { "Padrão", "Pattern" }, { "Divisão", "Division" }, { "Ataques", "Attacks" }, { "Tempo da DAW", "DAW tempo" },

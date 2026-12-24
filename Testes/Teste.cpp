@@ -17294,6 +17294,8 @@ int main (int argc, char** argv)
                     for (const auto& id : ecra->getIds())
                     {
                         ecra->escolhe (id);
+                        textosDosMenus.add (ecra->getJuntar().getButtonText());
+                        textosDosMenus.add (ecra->aviso());
                         for (const int f : { 0, 1 })
                         {
                             ecra->setFila (f);
@@ -17405,7 +17407,7 @@ int main (int argc, char** argv)
         const bool naLista = opcao (estilo.menu, juce::String::fromUTF8 ("Português")) == 0 && opcao (estilo.menu, "English") == 0;
         const auto emIngles = textosDosMenus.joinIntoString ("\n");
         const bool menusEmIngles = emIngles.contains ("No model (dry sound)") && emIngles.contains ("Cabinet off (all three channels)")
-                                   && emIngles.contains ("CPU saver (laptops)") && emIngles.contains ("FUZZ");
+                                   && emIngles.contains ("CPU saver (laptops)") && emIngles.contains ("Open Fuzz") && emIngles.contains ("Add Phaser");
         juce::StringArray comAcentos;
         for (const auto& t : textosDosMenus)
             if (t.containsAnyOf (juce::String::fromUTF8 ("áàâãçéêíóôõúÁÀÂÃÇÉÊÍÓÔÕÚ"))
