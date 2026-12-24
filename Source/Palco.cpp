@@ -3133,10 +3133,33 @@ std::array<int, 6> TunerTile::visto() const
     return { reading.valid ? reading.midiNote : -1, juce::roundToInt (shownCents), px, cor, on ? 1 : 0, pressed ? 1 : 0 };
 }
 
+namespace
+{
+    // As setas dos afinadores (v1.09, pedido do utilizador, no lugar de «aperta» e «alivia»): finas, a apontar para a nota certa. Uma quando falta
+    // pouco, três quando falta muito; as de trás mais apagadas. xPonta: a ponta da que vai à frente; dir: 1 para a direita, -1 para a esquerda.
+    int quantasSetas (float cents) { return cents <= 10.0f ? 1 : cents <= 25.0f ? 2 : 3; }
+    float larguraDasSetas (int n, float altura) { return altura * (0.5f + 0.36f * (float) (n - 1)); }
+    void desenhaSetas (juce::Graphics& g, float xPonta, float cy, float dir, int n, float altura, juce::Colour cor)
+    {
+        const float passo = altura < 20.0f ? 0.48f : 0.36f;   // pequenas, mais afastadas: juntas pareciam uma mancha
+        const float grossura = juce::jmax (1.5f, altura * 0.08f);
+        for (int i = 0; i < n; ++i)
+        {
+            const float x = xPonta - dir * (grossura * 0.5f + altura * passo * (float) i), w = altura * 0.5f - grossura * 0.5f, h = (altura - grossura) * 0.5f;
+            juce::Path p;
+            p.startNewSubPath (x - dir * w, cy - h);
+            p.lineTo (x, cy);
+            p.lineTo (x - dir * w, cy + h);
+            g.setColour (cor.withMultipliedAlpha (i == 0 ? 1.0f : i == 1 ? 0.6f : 0.3f));
+            g.strokePath (p, juce::PathStrokeType (grossura, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+    }
+}
+
 void TunerTile::paint (juce::Graphics& g)
 {
     // (v0.88, o Grafite) Numa linha: «AFINADOR», a barra e a nota à direita. Com uma nota, por baixo da
-    // barra vai o que fazer («+5 cents · alivia») na cor dela.
+    // barra vão os cents e, do lado em que se está, as setas para o meio (v1.09).
     const auto r = getLocalBounds().toFloat();
     const float k = juce::jlimit (0.7f, 1.2f, r.getHeight() / 64.0f);
     cartaoFerramenta (g, r, false, on ? ac : (pressed ? tx : borda));
@@ -3175,11 +3198,16 @@ void TunerTile::paint (juce::Graphics& g)
         g.setColour (corNota);
         g.fillRoundedRectangle (juce::Rectangle<float> (6.0f * k, barra.getHeight() + 12.0f * k).withCentre ({ xDe (shownCents), barra.getCentreY() }), 2.0f * k);
         const auto dica = a <= 3.0f ? T ("AFINADO")
-                                    : juce::String (shownCents >= 0.0f ? "+" : "") + juce::String (juce::roundToInt (shownCents)) + " cents"
-                                          + juce::String::fromUTF8 (" · ") + (shownCents < 0.0f ? T ("APERTA") : T ("ALIVIA"));
+                                    : juce::String (shownCents >= 0.0f ? "+" : "") + juce::String (juce::roundToInt (shownCents)) + " cents";
+        const auto linha = juce::Rectangle<float> (barra.getX(), barra.getBottom() + 8.0f * k, barra.getWidth(), 13.0f * k);
         g.setFont (fEtiqueta);
-        g.drawFittedText (dica, juce::Rectangle<float> (barra.getX(), barra.getBottom() + 8.0f * k, barra.getWidth(), 13.0f * k).toNearestInt(),
-                          juce::Justification::centred, 1, 0.8f);
+        g.drawFittedText (dica, linha.toNearestInt(), juce::Justification::centred, 1, 0.8f);
+        if (a > 3.0f)
+        {
+            // Encostadas aos cents, do lado do marcador (baixo à esquerda, alto à direita), a apontar para o meio.
+            const float dir = shownCents < 0.0f ? 1.0f : -1.0f, longe = 0.5f * juce::GlyphArrangement::getStringWidth (fEtiqueta, dica) + 10.0f * k;
+            desenhaSetas (g, linha.getCentreX() - dir * longe, linha.getCentreY(), dir, quantasSetas (a), 11.0f * k, corNota);
+        }
     }
 }
 
@@ -3395,20 +3423,16 @@ void TunerOverlay::paint (juce::Graphics& g)
         grafite::escreve (g, arp::noteName (reading.midiNote, false), middle, middle.getHeight() * 1.1f, 600, juce::Justification::centred);
         // v0.49 (o utilizador: «não se percebe bem»): uma seta grande de cada lado da nota, a apontar
         // para ela; acende a do lado em que se está (baixo à esquerda, alto à direita), as duas a
-        // verde quando está afinado.
+        // verde quando está afinado. v1.09: finas, e mais do que uma quando falta muito.
         {
             const float t = juce::jmin (middle.getHeight() * 0.32f, middle.getWidth() * 0.16f);
             const float cy = middle.getCentreY();
-            auto seta = [&] (float xPonta, float dir, bool acesa)
-            {
-                juce::Path p;
-                p.addTriangle (xPonta, cy, xPonta - dir * t * 0.8f, cy - t * 0.55f, xPonta - dir * t * 0.8f, cy + t * 0.55f);
-                g.setColour (acesa ? colour : surface2);
-                g.fillPath (p);
-            };
             const bool afinado = a <= 3.0f;
-            seta (middle.getX() + middle.getWidth() * 0.06f + t * 0.8f, 1.0f, afinado || c < 0.0f);
-            seta (middle.getRight() - middle.getWidth() * 0.06f - t * 0.8f, -1.0f, afinado || c > 0.0f);
+            const int n = afinado ? 1 : quantasSetas (a);
+            auto seta = [&] (float xPonta, float dir, bool acesa) { desenhaSetas (g, xPonta, cy, dir, acesa ? n : 1, t, acesa ? colour : surface2); };
+            const float fora = middle.getWidth() * 0.05f + larguraDasSetas (3, t);   // a ponta fica sempre no mesmo sítio
+            seta (middle.getX() + fora, 1.0f, afinado || c < 0.0f);
+            seta (middle.getRight() - fora, -1.0f, afinado || c > 0.0f);
         }
         juce::String cText;
         // Perto da nota, com uma casa decimal (o estroboscópio é para os últimos cents).
@@ -3423,8 +3447,6 @@ void TunerOverlay::paint (juce::Graphics& g)
         if (reading.string > 0)
             line (T ("{n}.ª CORDA").replace ("{n}", juce::String (reading.string)), h, fg);
         line (a <= 3.0f ? T ("AFINADO") : cText, h, colour);
-        if (a > 3.0f)
-            line (c < 0.0f ? T ("BAIXO: APERTA A CORDA") : T ("ALTO: ALIVIA A CORDA"), h * 0.62f, colour);
         if (a <= 3.0f)
             line (cText, h * 0.6f, colour);
         line (T ("ALVO {nota} · {hz} HZ").replace ("{nota}", arp::noteName (reading.midiNote, true))
