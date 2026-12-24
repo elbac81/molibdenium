@@ -552,6 +552,62 @@ static void testaPedaisNovos (double sr, int bloco)
             std::printf ("      Pitch com acordes (impureza, o pior de três): %s\n", txt.toRawUTF8());
             verifica (pior < -18.0, "pitch: os acordes também saem limpos (impureza abaixo de -18 dB, de -12 a +12)");
         }
+        // Os menores (e um com a sétima) só se repetem ao fim de ~90 ms: é a VozDoAcorde que os toca, depois do ataque. Cada um com três fases à
+        // sorte, porque uma só engana. E uma nota solta nunca lá chega.
+        {
+            struct { const char* nome; std::vector<double> f; } const acordes[] {
+                { "Mi m", { 82.41, 123.47, 164.81, 196.0, 246.94, 329.63 } }, { "Lá m", { 110.0, 164.81, 220.0, 261.63, 329.63 } },
+                { "Ré m", { 146.83, 220.0, 293.66, 349.23 } }, { "Sol", { 98.0, 123.47, 146.83, 196.0, 246.94, 392.0 } }, { "Lá 7", { 110.0, 164.81, 196.0, 277.18, 329.63 } } };
+            double pior = -200.0;
+            juce::String txt;
+            for (const auto& ac : acordes)
+            {
+                txt << juce::String::fromUTF8 (ac.nome) << " ";
+                for (int st : { -12, 7, 12 })
+                {
+                    double media = 0.0;
+                    for (int semente = 1; semente <= 3; ++semente)
+                    {
+                        std::mt19937 fases ((unsigned) semente);
+                        const auto s = testeOitava::dedilhada (sr, ac.f, 1.6, 0.6, 0.3, 0.4, &fases);
+                        std::vector<double> alvos;
+                        for (double f : ac.f)
+                            alvos.push_back (f * std::pow (2.0, st / 12.0));
+                        media += testeOitava::impureza (corre (s.x, true, (float) st, 0.0f, 1.0f), s.inicio, sr, alvos) / 3.0;
+                    }
+                    txt << juce::String (media, 1) << " ";
+                    pior = juce::jmax (pior, media);
+                }
+            }
+            std::printf ("      Pitch com acordes menores (impureza a -12, +7 e +12): %s\n", txt.toRawUTF8());
+            verifica (pior < -13.0, "pitch: os acordes menores também saem limpos (impureza abaixo de -13 dB)");
+
+            double parte = 0.0, parteAcorde = 1.0, maisLonga = 0.0, maisLongaNota = 0.0;
+            for (double f : { 82.41, 110.0, 164.81, 220.0, 329.63, 659.26, 0.0 })   // 0: o Lá menor
+                for (double razao : { 0.5, 1.5, 2.0 })
+                {
+                    std::mt19937 fases (2);
+                    const auto s = f > 0.0 ? testeOitava::dedilhada (sr, { f }, 1.6) : testeOitava::dedilhada (sr, acordes[1].f, 1.6, 0.6, 0.3, 0.4, &fases);
+                    fx::LeituraAcordes l;
+                    l.prepare (sr, razao);
+                    float maior = 0.0f;
+                    for (size_t i = 0; i < s.x.size(); i += 64)
+                    {
+                        const auto t0 = juce::Time::getHighResolutionTicks();
+                        for (size_t j = i; j < juce::jmin (i + 64, s.x.size()); ++j)
+                            l.process (s.x[j]);
+                        auto& longa = f == 0.0 ? maisLonga : maisLongaNota;
+                        longa = juce::jmax (longa, 1000.0 * juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - t0));
+                        maior = juce::jmax (maior, l.parteDoAcorde());
+                    }
+                    if (f > 0.0)
+                        parte = juce::jmax (parte, (double) maior);
+                    else
+                        parteAcorde = juce::jmin (parteAcorde, (double) maior);
+                }
+            std::printf ("      Pitch, a voz do acorde: nas notas soltas %.2f, no Lá menor %.2f; o bloco de 64 mais demorado: %.2f ms (numa nota, %.2f)\n", parte, parteAcorde, maisLonga, maisLongaNota);
+            verifica (parte <= 0.0 && parteAcorde > 0.99, "pitch: as notas soltas ficam na leitura rápida, e os acordes menores passam para a voz do acorde");
+        }
         verifica (std::abs (f7 - certo7) < 0.5 && std::abs (fMais - certoMais) < 0.15 && std::abs (fMenos - certoMenos) < 0.15,
                   "pitch: a nota sai certa (+7 semitons, e ±10 cents na afinação fina)");
         // v0.95: a 2.ª voz (harmonizador). Um seno de 220 Hz com +7 e +12: sai o 329,6 e o 440 Hz, a potência fica

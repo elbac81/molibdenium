@@ -19,6 +19,24 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "1.08", {
+                { "Separador YOUTUBE (F2): toca por cima de uma backing track sem sair do programa. Em baixo tens o volume da guitarra e o da track.",
+                  "YOUTUBE tab (F2): play over a backing track without leaving the program. The guitar and track volumes are at the bottom." },
+                { "Pitch, e a oitava acima do Octaver, agora também com acordes, dos maiores aos menores.",
+                  "Pitch, and the Octaver's octave up, now also work with chords, major and minor." },
+                { "Compressor: já não suja as cordas graves nem baixa o som, e mostra quanto está a comprimir.",
+                  "Compressor: it no longer muddies the low strings or drops the volume, and it shows how much it is compressing." },
+                { "Shimmer: a oitava ouve-se a sério, e tem um botão só para ela.",
+                  "Shimmer: the octave is now clearly heard, and has its own knob." },
+                { "O Auto-wah abre igual com qualquer guitarra, o Synth apanha as notas mais depressa e o Slicer recomeça quando tocas.",
+                  "Auto-wah opens the same with any guitar, Synth catches notes faster and Slicer restarts when you play." },
+                { "O Phaser e o Univibe podem seguir o andamento (Sincronia), e o Tremolo já não baixa o som.",
+                  "Phaser and Univibe can follow the tempo (Sync), and Tremolo no longer drops the volume." },
+                { "Se mexeres num patch, o quadrado dele mostra «Gravar»: um toque grava por cima, com «Desfazer».",
+                  "If you change a patch, its button shows \"Save\": one tap saves over it, with \"Undo\"." },
+                { "Há mais botões à vista no Reverb, no Tremolo, no Boost e no Arpeggiator.",
+                  "More knobs are in view on Reverb, Tremolo, Boost and Arpeggiator." },
+            } },
             { "1.07", {
                 { "Volume dos patches: nas Opções, mede os teus patches e deixa-os ao mesmo volume com um toque. Tira o visto a um solo que queiras mais alto.",
                   "Patch volumes: in Options, measure your patches and set them to the same volume with one tap. Untick a solo you want louder." },
