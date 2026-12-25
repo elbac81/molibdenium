@@ -406,6 +406,8 @@ namespace
         { "Procurar um modelo...", "Search for a model..." },
         { "Tirar dos favoritos: {nome}", "Remove from favorites: {nome}" },
         { "Juntar aos favoritos: {nome}", "Add to favorites: {nome}" },
+        { "Só as melhores capturas (ótimas e boas)", "Only the best captures (excellent and good)" },
+        { "Escondidos: {n} (capturas mais fracas ou sem nota)", "Hidden: {n} (weaker captures or no rating)" },
         { "MODELOS NAM", "NAM MODELS" },
         { "AMP · MODELO NAM", "AMP · NAM MODEL" },   // v0.88: por cima do nome do modelo, na caixa do amp
         { "(noutra pasta)", "(in another folder)" },

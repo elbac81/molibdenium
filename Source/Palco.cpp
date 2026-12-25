@@ -12592,9 +12592,27 @@ StageView::Menu StageView::ampMenu (int amp, bool soOpcoes)
             menu.addItem (13, (favoritos.contains (atual) ? T ("Tirar dos favoritos: {nome}") : T ("Juntar aos favoritos: {nome}")).replace ("{nome}", nomeDe (atual)));
         menu.addSeparator();
         menu.addSectionHeader (T ("MODELOS NAM"));
+        // (v1.12) «Só as melhores capturas»: ficam as ótimas e as boas (ESR abaixo de 0,035) e o modelo que está a tocar. A escolha fica
+        // guardada na pasta dos modelos (um ficheiro vazio, como as listas dos favoritos).
+        const bool soMelhores = namFolder.getChildFile (".so-melhores").existsAsFile();
+        int comNota = 0, escondidos = 0;
+        for (const auto& m : modelos)
+            comNota += biblioteca::notaCaptura (m.esr) >= 0 ? 1 : 0;
+        if (comNota > 0)
+            menu.addItem (16, T ("Só as melhores capturas (ótimas e boas)"), true, soMelhores);
         Arvore arvore;
         for (size_t k = 0; k < modelos.size(); ++k)
+        {
+            const int nota = biblioteca::notaCaptura (modelos[k].esr);
+            if (soMelhores && comNota > 0 && (nota < 0 || nota > 1) && modelos[k].ficheiro != atual)
+            {
+                ++escondidos;
+                continue;
+            }
             arvore.junta (modelos[k].pastas, (int) k);
+        }
+        if (escondidos > 0)
+            menu.addItem (17, T ("Escondidos: {n} (capturas mais fracas ou sem nota)").replace ("{n}", juce::String (escondidos)), false, false);
         const bool atualNaLista = arvore.enche (menu, 100,
             [&] (int k)
             {
@@ -12708,6 +12726,15 @@ StageView::Menu StageView::ampMenu (int amp, bool soOpcoes)
         else if (escolha == 12)
         {
             showSearch (amp);
+            return;
+        }
+        else if (escolha == 16)
+        {
+            const auto marca = namFolder.getChildFile (".so-melhores");
+            if (marca.existsAsFile())
+                marca.deleteFile();
+            else
+                marca.replaceWithText ({});
             return;
         }
         else if (escolha == 13 && atual != juce::File())
