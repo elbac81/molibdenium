@@ -296,7 +296,7 @@ namespace
         { "Suave", "Smooth" }, { "Analógico", "Analog" }, { "Digital", "Digital" }, { "Reverso", "Reverse" }, { "Circuito", "Circuit" }, { "Original", "Original" }, { "Triangular", "Triangle" },
         { "5 bandas", "5 bands" }, { "FRENTE", "FRONT" }, { "Frente do amp", "Front of amp" }, { "10 bandas", "10 bands" }, { "7 bandas", "7 bands" },
         { "Mono", "Mono" }, { "Ping-pong", "Ping-pong" },
-        { "Sala", "Room" }, { "Plate", "Plate" }, { "Hall", "Hall" }, { "Mola", "Spring" }, { "Ambiente", "Ambient" }, { "Shimmer", "Shimmer" },
+        { "Sala", "Room" }, { "Plate", "Plate" }, { "Hall", "Hall" }, { "Mola", "Spring" }, { "Catedral", "Cathedral" }, { "Cortada", "Gated" }, { "Ambiente", "Ambient" }, { "Shimmer", "Shimmer" },
 
         // --- v0.25: Univibe, EQ paramétrico, reverb de mola, compressor ---
         { "Chorus", "Chorus" }, { "Vibrato", "Vibrato" }, { "Intensidade", "Intensity" },

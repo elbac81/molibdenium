@@ -18,7 +18,7 @@ namespace
 
     // O comprimento das linhas em cada modo (x o do Hall) e o volume (acertado com ruído: cada modo sai
     // ao volume do Hall com o Tamanho a meio).
-    constexpr std::array<float, 6> escalaLinhas { 1.0f, 0.33f, 1.25f, 1.0f, 1.0f, 1.0f };
+    constexpr std::array<float, 8> escalaLinhas { 1.0f, 0.33f, 1.25f, 1.0f, 1.0f, 1.0f, 1.25f, 0.33f };
     // As duas molas (v0.86): o tempo de viagem (ms) de cada uma.
     constexpr std::array<float, 2> molaMs { 33.7f, 41.3f };
     // As primeiras reflexões da Sala (ms com o Tamanho a meio; ganho com sinal), um padrão em cada lado.
@@ -63,6 +63,7 @@ namespace
 }
 
 float ReverbAlgoritmico::ganhoPlate = 0.60f, ReverbAlgoritmico::ganhoShimmer = 0.95f;
+float ReverbAlgoritmico::ganhoCatedral = 0.80f, ReverbAlgoritmico::ganhoCortada = 1.27f;
 float ReverbAlgoritmico::shimmerEntrada = 1.5f, ReverbAlgoritmico::shimmerRealim = 0.7f;
 float ReverbAlgoritmico::ganhoMola = 0.42f;   // medido: a Mola saía ~7,5 dB acima do Hall a meio do Tamanho
 
@@ -119,6 +120,10 @@ float ReverbAlgoritmico::t60Modo (int modo, float tamanho)
         return t60For (plate, s);   // de 1,1 a 4,4 s
     if (modo == modoShimmer)
         return 1.2f * t60For (hall, s);
+    if (modo == modoCatedral)
+        return 3.0f + 9.0f * s;
+    if (modo == modoCortada)
+        return 0.18f;   // só o que alisa o bloco; a duração é a das tomadas
     return t60For (hall, s);
 }
 
@@ -236,8 +241,8 @@ void ReverbAlgoritmico::aplicaModo (int modo, bool limpar)
     modoAtual = modoPedido = juce::jlimit (0, numModos - 1, modo);
     for (int i = 0; i < N; ++i)
         comprimento[(size_t) i] = (float) (linhasHall[(size_t) i] * 0.001 * rate * escalaLinhas[(size_t) modoAtual]);
-    excursao = excursaoBase * (modoAtual == modoAmbiente ? 3.0f : 1.0f);
-    razaoModo = modoAtual == modoSala ? 0.5f : modoAtual == modoAmbiente ? 0.3f : razaoAgudos;
+    excursao = excursaoBase * (modoAtual == modoAmbiente ? 3.0f : modoAtual == modoCatedral ? 2.0f : 1.0f);
+    razaoModo = modoAtual == modoSala || modoAtual == modoCortada ? 0.5f : modoAtual == modoAmbiente || modoAtual == modoCatedral ? 0.3f : razaoAgudos;
     if (limpar)
         limpa();
     t60Atual = -1.0f;
@@ -257,9 +262,9 @@ void ReverbAlgoritmico::atrasosDoTamanho (float tamanho)
         refDir[k] = juce::jmax (1, (int) (refMsDir[k] * er * ms));
     }
     // O volume: a Sala, com a cauda curta, sobe com o Tamanho (medido com a guitarra sintética contra o Hall).
-    ganhoModo = modoAtual == modoSala ? ganhoSala * std::pow (10.0f, (0.8f + 6.4f * juce::jmax (0.0f, tamanho - 0.5f)) / 20.0f)
+    ganhoModo = modoAtual == modoCatedral ? ganhoCatedral : modoAtual == modoCortada ? ganhoCortada : modoAtual == modoSala ? ganhoSala * std::pow (10.0f, (0.8f + 6.4f * juce::jmax (0.0f, tamanho - 0.5f)) / 20.0f)
               : modoAtual == modoAmbiente ? ganhoAmbiente : modoAtual == modoPlate ? ganhoPlate * std::pow (10.0f, (tamanho <= 0.5f ? -7.1f + 1.8f * tamanho : -6.2f + 4.8f * (tamanho - 0.5f)) / 20.0f) : modoAtual == modoShimmer ? ganhoShimmer : modoAtual == modoMola ? ganhoMola * std::pow (10.0f, 6.6f * juce::jmax (0.0f, tamanho - 0.5f) / 20.0f) : 1.0f;
-    const double subida = 0.25 + 0.45 * tamanho;   // s
+    const double subida = modoAtual == modoCortada ? (double) duracaoCortada (tamanho) : 0.25 + 0.45 * tamanho;   // s
     for (size_t k = 0; k < (size_t) numTomadas; ++k)
         tomadas[k] = juce::jmax (1, (int) (tomadaFr[k] * subida * rate));
     tamanhoFeito = tamanho;
@@ -436,6 +441,15 @@ void ReverbAlgoritmico::processaBloco (const float* inL, const float* inR, float
             outL[i] = tt * pl;
             outR[i] = tt * pr;
             continue;
+        }
+        if (modoAtual == modoCortada)
+        {
+            // Todas as tomadas com a mesma força: um bloco que não decai, e depois nada.
+            float acc = 0.0f;
+            for (size_t k = 0; k < (size_t) numTomadas; ++k)
+                acc += tomadaSinal[k] * nuvem.ler (tomadas[k]);
+            x = acc * 0.25f;
+            xL = xR = x;
         }
         if (modoAtual == modoAmbiente)
         {

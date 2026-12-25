@@ -87,8 +87,12 @@ namespace fx
         // Os tipos de antes (só para converter os presets: v0.50).
         enum TipoAntigo { sala = 0, plate = 1, hall = 2 };
 
-        enum Modo { modoHall = 0, modoSala = 1, modoAmbiente = 2, modoMola = 3, modoPlate = 4, modoShimmer = 5 };
-        static constexpr int numModos = 6;
+        // (v1.12) Catedral: o Hall com as linhas mais compridas, a cauda de 3 a 12 s e mais escura. Cortada: o reverb «gated» dos anos 80 — um
+        // bloco denso de reflexões todas com a mesma força (de 0,1 a 0,5 s, pelo Tamanho) que acaba de repente, sem cauda.
+        enum Modo { modoHall = 0, modoSala = 1, modoAmbiente = 2, modoMola = 3, modoPlate = 4, modoShimmer = 5, modoCatedral = 6, modoCortada = 7 };
+        static constexpr int numModos = 8;
+        static float ganhoCatedral, ganhoCortada;   // o volume contra o Hall (medidos com ruído, o Tamanho a meio)
+        static float duracaoCortada (float tamanho) { return 0.10f + 0.40f * juce::jlimit (0.0f, 1.0f, tamanho); }   // s
 
         struct Ajustes
         {
