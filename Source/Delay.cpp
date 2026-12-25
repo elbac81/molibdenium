@@ -127,7 +127,8 @@ void Delay::reset()
 void Delay::ajusta (const Ajustes& a)
 {
     aj = a;
-    aj.fita = juce::jlimit (0.0f, 1.0f, a.fita);
+    aj.fita = a.tipo == tipoDigital ? 0.0f : juce::jlimit (0.0f, 1.0f, a.fita);
+    analogAlvo = a.tipo == tipoAnalogico ? 1.0f : 0.0f;
     aj.mistura = juce::jlimit (0.0f, 1.0f, a.mistura);
     aj.repeticoes = juce::jlimit (0.0f, 1.1f, a.repeticoes);
     aj.ducking = juce::jlimit (0.0f, 1.0f, a.ducking);
@@ -162,7 +163,7 @@ void Delay::ajusta (const Ajustes& a)
     // depende da Fita e da velocidade a que a fita vai.
     comAgudos = a.corteAgudos < agudoDesligado;
     poloD = poloAgudos (a.corteAgudos, rate);
-    poloF = poloAgudos ((float) cortePerda (aj.fita, tempoAgora, rate), rate);
+    poloF = poloAgudos ((float) (a.tipo == tipoAnalogico ? corteAnalogico (tempoAgora) : cortePerda (aj.fita, tempoAgora, rate)), rate);
 
     // O realce dos graves da cabeça de leitura: um passa-banda (Q 0,9) somado ao som que sai.
     {
@@ -171,7 +172,7 @@ void Delay::ajusta (const Ajustes& a)
         bpK = (float) k;
         bpA1 = (float) (1.0 / (1.0 + g * (g + k)));
         bpA2 = (float) (g / (1.0 + g * (g + k)));
-        realceAlvo = juce::Decibels::decibelsToGain (realceDb (aj.fita)) - 1.0f;
+        realceAlvo = a.tipo == tipoAnalogico ? 0.0f : juce::Decibels::decibelsToGain (realceDb (aj.fita)) - 1.0f;
     }
 
     // Graves: o botão (no mínimo, desligado); a fita corta abaixo dos 40 Hz; e acima de 90 % de
@@ -301,7 +302,7 @@ float Delay::filtra (Pista& p, float lido)
     // A perda das cabeças (com a Fita a 0 não entra), o corte de agudos e o de graves.
     p.lp1 += poloF * (lido - p.lp1);
     p.lp2 += poloF * (p.lp1 - p.lp2);
-    float y = lido + juce::jmin (1.0f, fitaAgora * 20.0f) * (p.lp2 - lido);
+    float y = lido + juce::jmax (analogAgora, juce::jmin (1.0f, fitaAgora * 20.0f)) * (p.lp2 - lido);
     if (comAgudos)
     {
         p.lpD += poloD * (y - p.lpD);
@@ -357,6 +358,7 @@ void Delay::processa (float* esq, float* dir, int numAmostras)
     {
         const float seco = estereo ? 0.5f * (esq[i] + dir[i]) : esq[i];
         fitaAgora += kSuave * (aj.fita - fitaAgora);
+        analogAgora += kSuave * (analogAlvo - analogAgora);
         misturaAgora += kSuave * (aj.mistura - misturaAgora);
         fbAgora += kSuave * (fbAlvo - fbAgora);
         entraAgora += kSuave * (entraAlvo - entraAgora);
@@ -384,10 +386,12 @@ void Delay::processa (float* esq, float* dir, int numAmostras)
             const double s2 = 2.0 * sn * c, c2 = c * c - sn * sn;
             const double s3 = sn * (3.0 - 4.0 * sn * sn), c3 = c * (4.0 * c * c - 3.0);
             const double flutter = -flutNorma * (flutA1 * sn + flutA2 * (s2 * flutC2 + c2 * flutS2) + flutA3 * (s3 * flutC3 + c3 * flutS3));
-            oscila = fitaAgora * (wowFundo * (float) std::sin (faseWow) + flutterFundo * (float) flutter
-                                  + derivaFundo * ruidoDeriva * normRuido);
+            // (o Analógico não tem fita a oscilar)
+            const float quanto = fitaAgora * (1.0f - analogAgora);
+            oscila = quanto * (wowFundo * (float) std::sin (faseWow) + flutterFundo * (float) flutter
+                               + derivaFundo * ruidoDeriva * normRuido);
             if (estereo)
-                lados = fitaAgora * aj.largura * ladosFundo * ruidoLados * normRuidoLento;
+                lados = quanto * aj.largura * ladosFundo * ruidoLados * normRuidoLento;
         }
 
         const double vel0 = (double) velMotor * (1.0 + (double) (oscila + lados));
@@ -423,6 +427,104 @@ void Delay::processa (float* esq, float* dir, int numAmostras)
     }
     // A cauda acabou (silêncio durante mais do que o tempo mais longo): fica a dormir.
     if (silencio > (juce::int64) (rate * (maxSegundos + 0.5)))
+        dormir = true;
+}
+
+// --- O delay ao contrário (v1.12) ---
+
+void DelayReverso::prepare (double sampleRate)
+{
+    rate = sampleRate;
+    juce::uint32 tamanho = 1024;
+    while (tamanho < (juce::uint32) (rate * maxBocado * 2.2) + 64u)
+        tamanho <<= 1;
+    mascara = tamanho - 1;
+    for (auto& b : som)
+        b.assign ((size_t) tamanho, 0.0f);
+    kSuave = (float) (1.0 - std::exp (-1.0 / (0.02 * rate)));
+    nAgora = nAlvo = (float) (0.38 * rate);
+    reset();
+}
+
+void DelayReverso::reset()
+{
+    for (auto& b : som)
+        std::fill (b.begin(), b.end(), 0.0f);
+    lp.fill (0.0f);
+    fase = 0.0;
+    escreve = 0;
+    silencio = 0;
+    fbAgora = fbAlvo;
+    misturaAgora = misturaAlvo;
+    entraAgora = 0.0f;
+    dormir = true;
+}
+
+void DelayReverso::ajusta (float tempoMs, float repeticoes, float mistura, float corteAgudos, bool entra)
+{
+    // Um bocado mais comprido do que cabe fica com metade (continua a tempo).
+    double n = juce::jmax (0.03, (double) tempoMs * 0.001);
+    while (n > maxBocado)
+        n *= 0.5;
+    nAlvo = (float) (n * rate);
+    fbAlvo = juce::jlimit (0.0f, 0.95f, repeticoes);
+    misturaAlvo = juce::jlimit (0.0f, 1.0f, mistura);
+    polo = corteAgudos < 19999.0f ? 1.0f - std::exp (-juce::MathConstants<float>::twoPi * corteAgudos / (float) rate) : 1.0f;
+    entraAlvo = entra ? 1.0f : 0.0f;
+    if (entra && dormir)
+    {
+        reset();
+        nAgora = nAlvo;
+        dormir = false;
+    }
+}
+
+void DelayReverso::processa (float* esq, float* dir, int numAmostras)
+{
+    if (dormir)
+        return;
+    const int canais = dir != nullptr ? 2 : 1;
+    float* io[2] { esq, dir };
+    for (int i = 0; i < numAmostras; ++i)
+    {
+        nAgora += kSuave * (nAlvo - nAgora);
+        fbAgora += kSuave * (fbAlvo - fbAgora);
+        misturaAgora += kSuave * (misturaAlvo - misturaAgora);
+        entraAgora += kSuave * (entraAlvo - entraAgora);
+        fase += 1.0 / (double) nAgora;
+        if (fase >= 1.0)
+            fase -= 1.0;
+        float soma = 0.0f;
+        for (int c = 0; c < canais; ++c)
+        {
+            auto& b = som[(size_t) c];
+            float lido = 0.0f;
+            for (int cabeca = 0; cabeca < 2; ++cabeca)
+            {
+                // A cabeça anda para trás: o atraso cresce de 0 a dois bocados enquanto a fase vai de 0 a 1.
+                double p = fase + 0.5 * cabeca;
+                if (p >= 1.0)
+                    p -= 1.0;
+                const double atraso = 2.0 * (double) nAgora * p;
+                const auto inteiro = (juce::uint32) atraso;
+                const float frac = (float) (atraso - (double) inteiro);
+                const float a = b[(size_t) ((escreve - 1u - inteiro) & mascara)], a2 = b[(size_t) ((escreve - 2u - inteiro) & mascara)];
+                const float janela = (float) std::sin (juce::MathConstants<double>::pi * p);
+                lido += janela * janela * (a + frac * (a2 - a));
+            }
+            lp[(size_t) c] += polo * (lido - lp[(size_t) c]);
+            const float volta = lp[(size_t) c];
+            b[(size_t) (escreve & mascara)] = juce::jlimit (-2.0f, 2.0f, io[c][i] * entraAgora + volta * fbAgora);
+            io[c][i] += misturaAgora * volta;
+            soma += std::abs (volta);
+        }
+        ++escreve;
+        if (entraAlvo <= 0.0f && entraAgora < 1.0e-4f && soma < 1.0e-6f)
+            ++silencio;
+        else
+            silencio = 0;
+    }
+    if (silencio > (juce::int64) (rate * (2.0 * maxBocado + 0.5)))
         dormir = true;
 }
 

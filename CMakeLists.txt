@@ -280,9 +280,10 @@ target_compile_definitions(BactoneTeste PRIVATE $<TARGET_PROPERTY:Bactone,COMPIL
 # lugar para todos de uma vez: com a pilha por omissão (1 MB no Windows) rebentava. 16 MB.
 if(MSVC)
     target_compile_options(BactoneTeste PRIVATE /utf-8)
-    target_link_options(BactoneTeste PRIVATE /STACK:16777216)
+    # (v1.12: 64 MB; com 16 MB a função dos testes, com mais de 220 processadores em variáveis locais, rebentou a pilha no Windows)
+    target_link_options(BactoneTeste PRIVATE /STACK:67108864)
 elseif(APPLE)
-    target_link_options(BactoneTeste PRIVATE -Wl,-stack_size,0x1000000)
+    target_link_options(BactoneTeste PRIVATE -Wl,-stack_size,0x4000000)
 endif()
 if(TARGET nam_avx2)
     add_custom_command(TARGET BactoneTeste POST_BUILD

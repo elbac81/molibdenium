@@ -415,6 +415,8 @@ namespace
 
             // Looper e metrónomo
             { "loop_level", { "O volume do loop.", "The loop volume." } },
+            { "delay_tipo", { "A máquina. Fita: a de sempre, com as oscilações e a saturação da fita. Analógico: as repetições escurecem com o Tempo, como num pedal analógico, e o botão Fita passa a ser a saturação. Digital: repetições limpas. Reverso: o que tocaste volta de trás para a frente.", "The machine. Tape: the original, with tape wobble and saturation. Analog: repeats get darker with Time, like an analogue pedal, and the Tape knob becomes its saturation. Digital: clean repeats. Reverse: what you played comes back backwards." } },
+            { "loop_quant", { "Acertar ao compasso: o loop fica com um número inteiro de compassos do andamento (o do TAP ou do metrónomo). Se fechares cedo, continua a gravar até ao compasso; se fechares tarde, corta.", "Snap to bar: the loop gets a whole number of bars at the current tempo (TAP or metronome). Close early and it keeps recording up to the bar; close late and it trims." } },
             { "loop_half", { "Meia velocidade: o loop toca uma oitava abaixo e com o dobro da duração.", "Half speed: the loop plays an octave lower and twice as long." } },
             { "loop_1btn", { "Um só botão MIDI: o pedal aprendido (clique direito em GRAVAR) faz tudo. Toque: gravar, tocar, sobrepor. "
                              "Dois toques seguidos: parar. Segurar 1 s: desfazer a última camada; 2 s: apagar o loop (só com pedais que mandam o largar).",

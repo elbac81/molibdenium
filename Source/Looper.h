@@ -5,7 +5,7 @@
 #include <vector>
 #include <memory>
 
-// Looper mono, como um pedal de loop com um só botão:
+// Looper, como um pedal de loop com um só botão (v1.12: em estéreo, com o fecho acertado ao compasso e refazer):
 //   vazio -> (botão) a gravar -> (botão) a tocar -> (botão) a sobrepor -> (botão) a tocar -> ...
 //   Parar: o loop fica guardado e em silêncio; o botão volta a tocá-lo do início.
 //   Apagar: esvazia o loop.
@@ -23,15 +23,24 @@ namespace loop
         void stop()  { pending.fetch_or (stopCmd); }
         void clear() { pending.fetch_or (clearCmd); }
         // Desfaz a última camada sobreposta (só a última, como nos pedais de loop).
+        // (v1.12) Carregar outra vez refaz a camada desfeita, enquanto não se sobrepuser outra.
         void undo()  { pending.fetch_or (undoCmd); }
         bool canUndo() const { return uiCanUndo.load(); }
+        bool canRedo() const { return uiCanRedo.load(); }
+        // (v1.12) O andamento, para o fecho do loop cair no compasso (0: fecha onde se carregou). Com ele, a primeira gravação fica com um
+        // número inteiro de compassos de 4 tempos (ou de tempos, se for mais curta do que um compasso): acabada cedo, continua a gravar
+        // até lá; acabada tarde, corta. Chama-se na thread de áudio, antes do process.
+        void setTempo (double bpm) { bpmAcerto = bpm; }
+        int fechoAcertado (int amostras) const;   // (pública para os testes)
         // Meia velocidade: o loop toca uma oitava abaixo e com o dobro da duração. O que se
         // sobrepuser a meia velocidade fica uma oitava acima quando voltar à velocidade normal.
         void setHalfSpeed (bool half) { halfSpeed = half; }
         bool isHalfSpeed() const { return halfSpeed.load(); }
 
         // io: o som que entra no looper; o loop é SOMADO aqui. level: volume do loop (ganho).
-        void process (float* io, int numSamples, float level);
+        void process (float* io, int numSamples, float level) { process (io, nullptr, numSamples, level); }
+        // Em estéreo: meio e lado (L = meio + lado, R = meio − lado), como o resto da cadeia; side pode ser nullptr.
+        void process (float* mid, float* side, int numSamples, float level);
 
         State getState() const { return (State) uiState.load(); }
         // As camadas que o loop tem (a primeira gravação conta 1; cada sobreposição mais 1).
@@ -52,11 +61,15 @@ namespace loop
         static constexpr int passoPico = 1024;     // amostras por pico (~21 ms a 48 kHz)
 
         double rate = 48000.0;
-        std::vector<float> buffer, undoBuffer;
+        std::vector<float> buffer, undoBuffer, lado, undoLado;
+        double bpmAcerto = 0.0;
+        int fechaEm = 0;          // a gravar para lá do toque, até ao compasso (0: não)
+        bool desfeito = false;    // a última camada está desfeita (pode refazer-se)
+        void fechaGravacao (int comprimento);
         int length = 0, position = 0, fade = 240;   // position: onde se grava a primeira passagem
         double playPos = 0.0;                        // onde se toca (fracionário a meia velocidade)
         int undoStart = 0, undoCovered = 0, lastUndoIndex = -1;
-        std::atomic<bool> halfSpeed { false }, uiCanUndo { false };
+        std::atomic<bool> halfSpeed { false }, uiCanUndo { false }, uiCanRedo { false };
         State state = State::empty;
         int layers = 0;
         juce::SmoothedValue<float> playGain;

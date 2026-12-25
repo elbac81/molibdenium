@@ -5800,7 +5800,7 @@ namespace
     }
     else if (key == "TREMOLO")      e = { "trem_on", { { "trem_modo", "Modo" }, { "trem_wave", "Onda" }, { "trem_sync", "Sincronia" },
                                                                        { "trem_rate", "Velocidade (livre)" }, { "trem_depth", "Profundidade" } } };
-    else if (key == "DELAY")        e = { "delay_on", { { "delay_sync", "Sincronia" }, { "delay_time", "Tempo (livre)" }, { "delay_fb", "Repetições" },
+    else if (key == "DELAY")        e = { "delay_on", { { "delay_sync", "Sincronia" }, { "delay_tipo", "Tipo" }, { "delay_time", "Tempo (livre)" }, { "delay_fb", "Repetições" },
                                                                         { "delay_mix", "Mistura" }, { "delay_age", "Fita" },
                                                                         { "delay_lowcut", "Corte de graves" }, { "delay_highcut", "Corte de agudos" },
                                                                         { "delay_pingpong", "Largura" }, { "delay_diffusion", "Difusão" }, { "delay_duck", "Ducking" } } };
@@ -5829,7 +5829,7 @@ namespace
                          { "master", "Master" }, { "saida", "Output" }, { "input", "Entrada" }, { "nam_tight", "Aperto" }, { "per_channel", "Botões por canal" },
                          { "cab", "Cabine ligada" }, { "loop_antes_cab", "Loop antes da coluna" } } };
     else if (key == "LOOPER")
-        e = { nullptr, { { "loop_level", "Nível do loop" }, { "loop_half", "Meia velocidade" }, { "loop_1btn", "Um só botão MIDI" },
+        e = { nullptr, { { "loop_level", "Nível do loop" }, { "loop_half", "Meia velocidade" }, { "loop_quant", "Acertar ao compasso" }, { "loop_1btn", "Um só botão MIDI" },
                          { "met_on", "Metrónomo" }, { "met_bpm", "BPM" }, { "met_level", "Nível do metrónomo" } } };
     else if (key == "GATE")
     {
@@ -6345,7 +6345,7 @@ void PainelPropriedades::mostra (const juce::String& novo)
         // O pedal MIDI do Looper aprende-se no GRAVAR (clique direito).
         botoesLooper[0]->onRightClick = [this] (juce::Component* c) { if (midiMenu != nullptr) midiMenu ("loop_btn", c); };
         // A meia velocidade e o modo de um só botão (para um pedal MIDI): pílulas que se ligam.
-        for (const auto& [texto, pid] : { std::pair<const char*, const char*> { "½ VELOCIDADE", "loop_half" }, { "MIDI: UM BOTÃO", "loop_1btn" } })
+        for (const auto& [texto, pid] : { std::pair<const char*, const char*> { "AO COMPASSO", "loop_quant" }, { "½ VELOCIDADE", "loop_half" }, { "MIDI: UM BOTÃO", "loop_1btn" } })
         {
             auto b = std::make_unique<PilulaTexto> (juce::String::fromUTF8 (texto));
             b->peso = 800;
@@ -6814,7 +6814,8 @@ void PainelPropriedades::refrescaLooper (const juce::String& learningId, const j
         const bool soa = estado == Estado::playing || sobrepondo || estado == Estado::recording;
         botoesLooper[1]->set (soa ? Icone::parar : Icone::tocar, juce::String::fromUTF8 (vazio ? "sem loop" : soa ? "parar" : "tocar do início"),
                               juce::Colour (0xff34d07f), estado == Estado::playing || sobrepondo, ! vazio);
-        botoesLooper[2]->set (Icone::desfazer, juce::String::fromUTF8 ("última camada"), juce::Colour (0xff5b8cff), false, proc.looper.canUndo() || sobrepondo);
+        botoesLooper[2]->set (Icone::desfazer, juce::String::fromUTF8 (proc.looper.canRedo() ? "refazer a camada" : "última camada"), juce::Colour (0xff5b8cff), proc.looper.canRedo(),
+                              proc.looper.canUndo() || proc.looper.canRedo() || sobrepondo);
         botoesLooper[3]->set (Icone::apagar, juce::String::fromUTF8 ("começar de novo"), juce::Colour (0xffb4b9c2), false, ! vazio);
         const bool aprender = learningId == "loop_btn", aprendido = learnedIds.contains ("loop_btn");
         if (botoesLooper[0]->learning != aprender || botoesLooper[0]->learned != aprendido || aprender)
@@ -6910,7 +6911,9 @@ void PainelPropriedades::resized()
             }
         divisoria = juce::jmax (divisoria, juce::jmin (precisa, juce::roundToInt ((float) r.getWidth() * 0.45f)));
         // (13/12/2026) Com dois seletores lado a lado, a coluna alarga para os nomes caberem.
-        if (seletor2 != nullptr || visorNam != nullptr)
+        // (v1.12) Com muitos botões (os nove do Delay) os dois seletores ficam um por cima do outro e a coluna não alarga: os botões
+        // não podem encolher abaixo dos 44 px.
+        if ((seletor2 != nullptr && ! seletoresEmpilhados()) || visorNam != nullptr)
             divisoria = juce::jmax (divisoria, juce::jmin (juce::roundToInt (500.0f * k), juce::roundToInt ((float) r.getWidth() * 0.4f)));
     }
     int direitaDoNome = divisoria - x0;
@@ -6998,7 +7001,15 @@ void PainelPropriedades::resized()
         const int yS = juce::roundToInt (60.0f * k);
         const int hS = r.getHeight() - yS - juce::roundToInt (10.0f * k);
         const int wLivre = juce::jmax (40, largura - (wBotoes > 0 ? wBotoes + juce::roundToInt (8.0f * k) : 0));
-        if (seletor2 != nullptr)
+        if (seletor2 != nullptr && seletoresEmpilhados())
+        {
+            // (v1.12) Um por cima do outro: o primeiro com duas filas, o segundo com uma.
+            seletor2->k = k;
+            const int gapS = juce::roundToInt (6.0f * k), hBaixo = (hS - gapS) / 3;
+            seletor->setBounds (x0, yS, wLivre, hS - gapS - hBaixo);
+            seletor2->setBounds (x0, yS + hS - hBaixo, wLivre, hBaixo);
+        }
+        else if (seletor2 != nullptr)
         {
             // Dois seletores lado a lado (o modo e a 2.ª lista), cada um com metade.
             seletor2->k = k;
@@ -7080,7 +7091,7 @@ void PainelPropriedades::resized()
         a.removeFromRight (gap);
         colPilulas.removeFromTop (juce::jmax (0, todosArea.getBottom() + juce::roundToInt (8.0f * k) - colPilulas.getY()));
         {
-            const int hP = juce::jmin (juce::roundToInt (32.0f * k), (colPilulas.getHeight() - gap) / 2);
+            const int hP = juce::jmin (juce::roundToInt (32.0f * k), (colPilulas.getHeight() - gap) / juce::jmax (2, (int) acoes.size()));
             auto y = colPilulas.getBottom() - (int) acoes.size() * hP - ((int) acoes.size() - 1) * juce::roundToInt (8.0f * k);
             for (auto& b : acoes)
             {

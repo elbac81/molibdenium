@@ -18,6 +18,10 @@ void Looper::prepare (double sampleRate, double maxSeconds)
     rate = sampleRate;
     buffer.assign ((size_t) (sampleRate * maxSeconds), 0.0f);
     undoBuffer.assign (buffer.size(), 0.0f);
+    lado.assign (buffer.size(), 0.0f);
+    undoLado.assign (buffer.size(), 0.0f);
+    fechaEm = 0;
+    desfeito = false;
     numPicos = (int) buffer.size() / passoPico + 1;
     picosGuardados.reset (new std::atomic<float>[(size_t) numPicos]);
     for (int i = 0; i < numPicos; ++i)
@@ -35,13 +39,35 @@ void Looper::prepare (double sampleRate, double maxSeconds)
 
 void Looper::restoreUndo()
 {
-    // Repõe o que estava antes da última sobreposição, nas amostras por onde ela passou.
+    // Troca o loop com o que estava antes da última sobreposição, nas amostras por onde ela passou: desfaz, e outra vez refaz.
     for (int k = 0; k < undoCovered; ++k)
     {
         const int i = (undoStart + k) % length;
-        buffer[(size_t) i] = undoBuffer[(size_t) i];
+        std::swap (buffer[(size_t) i], undoBuffer[(size_t) i]);
+        std::swap (lado[(size_t) i], undoLado[(size_t) i]);
     }
-    undoCovered = 0;
+}
+
+int Looper::fechoAcertado (int amostras) const
+{
+    if (bpmAcerto <= 0.0 || amostras <= 0)
+        return amostras;
+    const double tempo = 60.0 * rate / bpmAcerto, compasso = 4.0 * tempo;
+    const double unidade = (double) amostras >= 0.75 * compasso ? compasso : tempo;
+    double alvo = juce::jmax (1.0, std::round ((double) amostras / unidade)) * unidade;
+    while (alvo > (double) buffer.size() && alvo > unidade)   // não cabe na memória: o compasso de antes
+        alvo -= unidade;
+    return alvo > (double) buffer.size() ? amostras : juce::roundToInt (alvo);
+}
+
+void Looper::fechaGravacao (int comprimento)
+{
+    length = juce::jlimit (0, (int) buffer.size(), comprimento);
+    position = 0;
+    playPos = 0.0;
+    fechaEm = 0;
+    state = length > 0 ? State::playing : State::empty;
+    layers = length > 0 ? 1 : 0;
 }
 
 void Looper::handleCommands()
@@ -57,13 +83,24 @@ void Looper::handleCommands()
         playPos = 0.0;
         undoCovered = 0;
         layers = 0;
+        fechaEm = 0;
+        desfeito = false;
         return;
     }
-    if ((cmd & undoCmd) != 0 && length > 0 && (undoCovered > 0 || state == State::overdubbing))
+    if ((cmd & undoCmd) != 0 && length > 0 && desfeito && state != State::recording)
+    {
+        // (v1.12) Refazer: a camada desfeita volta.
+        restoreUndo();
+        refazPicos();
+        desfeito = false;
+        ++layers;
+    }
+    else if ((cmd & undoCmd) != 0 && length > 0 && (undoCovered > 0 || state == State::overdubbing))
     {
         // (a sobrepor sem nada escrito ainda: a camada acabada de abrir sai na mesma)
         restoreUndo();
         refazPicos();
+        desfeito = undoCovered > 0;
         layers = juce::jmax (1, layers - 1);
         if (state == State::overdubbing)
             state = State::playing;
@@ -72,8 +109,11 @@ void Looper::handleCommands()
     {
         if (state == State::recording)
         {
-            length = position;
+            // A parar não se espera pelo compasso: fica o que cabe até aqui (ou tudo, se nem um coube).
+            const int alvo = fechoAcertado (position);
+            length = alvo <= position ? alvo : position;
             layers = length > 0 ? 1 : 0;
+            fechaEm = 0;
         }
         if (state != State::empty && length > 0)
             state = State::stopped;
@@ -91,21 +131,25 @@ void Looper::handleCommands()
                 state = State::recording;
                 length = position = 0;
                 undoCovered = 0;
+                fechaEm = 0;
+                desfeito = false;
                 for (int b = 0; b < numPicos; ++b)
                     picosGuardados[(size_t) b].store (0.0f, std::memory_order_relaxed);
                 break;
             case State::recording:
-                length = position;
-                position = 0;
-                playPos = 0.0;
-                state = length > 0 ? State::playing : State::empty;
-                layers = length > 0 ? 1 : 0;
+                if (fechaEm > 0)
+                    break;   // já está à espera do compasso
+                if (const int alvo = fechoAcertado (position); alvo > position)
+                    fechaEm = alvo;   // continua a gravar até lá
+                else
+                    fechaGravacao (alvo);
                 break;
             case State::playing:
                 // Camada nova: a anterior deixa de se poder desfazer.
                 state = State::overdubbing;
                 undoStart = juce::jlimit (0, juce::jmax (0, length - 1), (int) playPos);
                 undoCovered = 0;
+                desfeito = false;
                 lastUndoIndex = -1;
                 ++layers;
                 break;
@@ -156,7 +200,7 @@ float Looper::boundaryGain (int i) const
     return juce::jmin (1.0f, (float) i / (float) fade, (float) (length - i) / (float) fade);
 }
 
-void Looper::process (float* io, int n, float level)
+void Looper::process (float* io, float* side, int n, float level)
 {
     handleCommands();
     playGain.setTargetValue (state == State::playing || state == State::overdubbing ? 1.0f : 0.0f);
@@ -164,20 +208,15 @@ void Looper::process (float* io, int n, float level)
 
     for (int i = 0; i < n; ++i)
     {
-        const float in = io[i];
+        const float in = io[i], sideIn = side != nullptr ? side[i] : 0.0f;
         if (state == State::recording)
         {
             notaPico (position, in);
+            lado[(size_t) position] = side != nullptr ? side[i] : 0.0f;
             buffer[(size_t) position++] = in;
-            if (position >= (int) buffer.size())
-            {
-                // Chegou ao fim da memória (60 s): o loop fecha e começa a tocar.
-                length = position;
-                position = 0;
-                playPos = 0.0;
-                state = State::playing;
-                layers = 1;
-            }
+            // Chegou ao compasso por que esperava, ou ao fim da memória: o loop fecha e começa a tocar.
+            if ((fechaEm > 0 && position >= fechaEm) || position >= (int) buffer.size())
+                fechaGravacao (position);
             continue;
         }
 
@@ -192,16 +231,21 @@ void Looper::process (float* io, int n, float level)
         {
             const float sample = buffer[(size_t) index] + frac * (buffer[(size_t) next] - buffer[(size_t) index]);
             io[i] += level * g * sample * boundaryGain (index);
+            if (side != nullptr)
+                side[i] += level * g * (lado[(size_t) index] + frac * (lado[(size_t) next] - lado[(size_t) index])) * boundaryGain (index);
         }
         if (state == State::overdubbing)
         {
             if (index != lastUndoIndex && undoCovered < length)
             {
                 undoBuffer[(size_t) index] = buffer[(size_t) index];   // guarda antes de sobrepor
+                undoLado[(size_t) index] = lado[(size_t) index];
                 ++undoCovered;
                 lastUndoIndex = index;
             }
             buffer[(size_t) index] += in * (float) speed;   // a meia velocidade, cada amostra é escrita duas vezes
+            if (side != nullptr)
+                lado[(size_t) index] += sideIn * (float) speed;
             notaPico (index, buffer[(size_t) index]);
         }
         if (state == State::playing || state == State::overdubbing || g > 0.0f)
@@ -215,7 +259,8 @@ void Looper::process (float* io, int n, float level)
     uiState = (int) state;
     uiLength = state == State::recording ? position : length;
     uiPosition = state == State::recording ? position : (int) playPos;
-    uiCanUndo = undoCovered > 0 && length > 0;
+    uiCanUndo = undoCovered > 0 && length > 0 && ! desfeito;
+    uiCanRedo = desfeito && length > 0;
     uiLayers = state == State::empty ? 0 : layers;
 }
 

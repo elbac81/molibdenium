@@ -194,6 +194,7 @@ juce::StringArray PedalDesenhado::paramsNaCara (const juce::String& id)
     if (id == "COMPRESSOR") l.add ("comp_filtro");   // (v1.08: sem «Todos os ajustes ›» não se chegava a ele)
     if (id == "TREMOLO")   l.addArray ({ "trem_wave", "trem_sync", "trem_modo" });
     // (v1.08, pedido do utilizador: «põe à vista») Existiam desde as v0.95 a v0.97 e só o «Todos os ajustes ›», que saiu, os mostrava.
+    if (id == "DELAY")     l.addArray ({ "delay_sync", "delay_tipo" });   // (v1.12: a Sincronia primeiro, nas pílulas; o Tipo no 2.º seletor)
     if (id == "CHORUS")    l.addArray ({ "chorus_cor", "chorus_modo", "chorus_sync" });   // (v1.10 e v1.11)
     if (id == "REVERB")    l.addArray ({ "reverb_tom", "reverb_duck", "reverb_width", "reverb_tensao", "reverb_oitava", "reverb_hold" });
     if (id == "BOOST")     l.insert (1, "boost_graves");
