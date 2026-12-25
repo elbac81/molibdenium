@@ -63,7 +63,7 @@ namespace
 }
 
 float ReverbAlgoritmico::ganhoPlate = 0.60f, ReverbAlgoritmico::ganhoShimmer = 0.95f;
-float ReverbAlgoritmico::ganhoCatedral = 0.80f, ReverbAlgoritmico::ganhoCortada = 1.27f;
+float ReverbAlgoritmico::ganhoCatedral = 1.03f, ReverbAlgoritmico::ganhoCortada = 1.27f;
 float ReverbAlgoritmico::shimmerEntrada = 1.5f, ReverbAlgoritmico::shimmerRealim = 0.7f;
 float ReverbAlgoritmico::ganhoMola = 0.42f;   // medido: a Mola saía ~7,5 dB acima do Hall a meio do Tamanho
 
@@ -242,7 +242,8 @@ void ReverbAlgoritmico::aplicaModo (int modo, bool limpar)
     for (int i = 0; i < N; ++i)
         comprimento[(size_t) i] = (float) (linhasHall[(size_t) i] * 0.001 * rate * escalaLinhas[(size_t) modoAtual]);
     excursao = excursaoBase * (modoAtual == modoAmbiente ? 3.0f : modoAtual == modoCatedral ? 2.0f : 1.0f);
-    razaoModo = modoAtual == modoSala || modoAtual == modoCortada ? 0.5f : modoAtual == modoAmbiente || modoAtual == modoCatedral ? 0.3f : razaoAgudos;
+    // (a Catedral: os agudos com um décimo do T60 — 0,75 s com o Tamanho a meio, menos do que os do Hall, com a cauda três vezes mais longa)
+    razaoModo = modoAtual == modoSala || modoAtual == modoCortada ? 0.5f : modoAtual == modoCatedral ? 0.10f : modoAtual == modoAmbiente ? 0.3f : razaoAgudos;
     if (limpar)
         limpa();
     t60Atual = -1.0f;
