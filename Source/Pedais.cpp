@@ -3218,6 +3218,8 @@ void Univibe::prepare (double sampleRate)
     corNow.reset (sampleRate, 0.05);
     corNow.setCurrentAndTargetValue (0.0f);
     kContinua = (float) (1.0 - std::exp (-juce::MathConstants<double>::twoPi * 12.0 / sampleRate));
+    modeloMix.reset (sampleRate, 0.03);
+    modeloMix.setCurrentAndTargetValue (0.0f);
     for (auto& l : lados)
         l.lampada.prepare (sampleRate);
     reset();
@@ -3230,6 +3232,11 @@ void Univibe::reset()
         l.x1.fill (0.0f);
         l.y1.fill (0.0f);
         l.coef.fill (0.0f);
+        l.xo.fill (0.0f);
+        l.yo.fill (0.0f);
+        l.a1.fill (0.0f);
+        l.b0.fill (0.0f);
+        l.b1.fill (0.0f);
         l.lampada.reset();
         l.pulso = 1.0f;
         l.continua = 0.0f;
@@ -3265,14 +3272,74 @@ float Univibe::passa (Lado& l, float x, double fase, float prof, bool acerta, fl
     return y;
 }
 
-void Univibe::process (float* d, float* side, int n, bool on, int mode, float rateHz, float intensity, float level, float largura, float cor)
+float Univibe::resistencia (int n, float condutancia)
+{
+    // 0 com a lâmpada toda acesa, 1 apagada; o expoente põe a média medida na condutância de repouso.
+    const auto& a = medido[(size_t) n];
+    const float escuro = std::log (1.0f / 0.02f);
+    const float u = juce::jlimit (0.0f, 1.0f, std::log (1.0f / juce::jlimit (0.02f, 1.0f, condutancia)) / escuro);
+    const float repouso = std::log (1.0f / (Lampada::centro * Lampada::centro)) / escuro;
+    const float q = std::log (std::log (a.rMedia / a.rMin) / std::log (a.rMax / a.rMin)) / std::log (repouso);
+    return a.rMin * std::pow (a.rMax / a.rMin, std::pow (u, q));
+}
+
+float Univibe::centroHz (int n, float condutancia)
+{
+    const auto& a = medido[(size_t) n];
+    return (bloqueio + a.farads) / (juce::MathConstants<float>::twoPi * (resistencia (n, condutancia) + r6) * a.farads * bloqueio);
+}
+
+float Univibe::passaOriginal (Lado& l, float x, double fase, float prof, bool acerta, float cor, bool andaALampada) const
+{
+    if (andaALampada)   // (a meio de uma troca já andou no outro circuito)
+        l.lampada.process (oscilador (fase, prof));
+    if (acerta)
+    {
+        const float limite = (float) rate * 0.45f;
+        l.pulso = cor > 0.0f ? std::exp2 (0.5f * cor * Lampada::oitavas (l.lampada.condutancia)) : 1.0f;
+        for (int s = 0; s < stages; ++s)
+        {
+            // H(s) = (g0·w0 − beta·s) / (s + w0), pela transformada bilinear com a frequência acertada.
+            const auto& a = medido[(size_t) s];
+            const float kc = a.farads / (a.farads + bloqueio), ke = bloqueio / (a.farads + bloqueio), g0 = a.alfa * ke - a.beta * kc;
+            const float t = std::tan (juce::MathConstants<float>::pi * juce::jmin (centroHz (s, l.lampada.condutancia), limite) / (float) rate);
+            l.b0[(size_t) s] = (g0 * t - a.beta) / (1.0f + t);
+            l.b1[(size_t) s] = (g0 * t + a.beta) / (1.0f + t);
+            l.a1[(size_t) s] = (t - 1.0f) / (t + 1.0f);
+        }
+    }
+    float y = x;
+    for (int s = 0; s < stages; ++s)
+    {
+        const float saida = l.b0[(size_t) s] * y + l.b1[(size_t) s] * l.xo[(size_t) s] - l.a1[(size_t) s] * l.yo[(size_t) s];
+        l.xo[(size_t) s] = y;
+        l.yo[(size_t) s] = saida;
+        y = saida;
+    }
+    return y;
+}
+
+void Univibe::process (float* d, float* side, int n, bool on, int mode, float rateHz, float intensity, float level, float largura, float cor, int modelo)
 {
     bypass.setOn (on);
     if (! bypass.isActive())
     {
         aDois = false;
         corNow.setCurrentAndTargetValue (juce::jlimit (0.0f, 1.0f, cor));
+        modeloMix.setCurrentAndTargetValue (modelo == original ? 1.0f : 0.0f);
         return;
+    }
+    // Trocar de circuito a tocar: o que entra recomeça limpo e os dois cruzam-se em 30 ms.
+    if (const float quer = modelo == original ? 1.0f : 0.0f; quer != modeloMix.getTargetValue() && ! modeloMix.isSmoothing())
+    {
+        for (auto& l : lados)
+        {
+            auto& xs = quer > 0.5f ? l.xo : l.x1;
+            auto& ys = quer > 0.5f ? l.yo : l.y1;
+            xs.fill (0.0f);
+            ys.fill (0.0f);
+        }
+        modeloMix.setTargetValue (quer);
     }
     corNow.setTargetValue (juce::jlimit (0.0f, 1.0f, cor));
     rateNow.setTargetValue (juce::jlimit (0.03f, 16.0f, rateHz));   // (v1.10: dos 4 compassos devagar à 1/16 depressa)
@@ -3294,7 +3361,7 @@ void Univibe::process (float* d, float* side, int n, bool on, int mode, float ra
             phase -= 1.0;
         const bool acerta = (i & 7) == 0;
         const float mm = modeMix.getNextValue(), nivel = levelNow.getNextValue(), b = bypass.next();
-        const float co = corNow.getNextValue();
+        const float co = corNow.getNextValue(), qualModelo = modeloMix.getNextValue();
         const auto lado = [&] (Lado& l, float x, double fase)
         {
             float e = x;
@@ -3306,8 +3373,17 @@ void Univibe::process (float* d, float* side, int n, bool on, int mode, float ra
                 l.continua += kContinua * (dobrado - l.continua);
                 e = x + co * (dobrado - l.continua - x);
             }
-            const float y = passa (l, e, fase, prof, acerta, co);
-            const float som = (1.0f - mm) * chorusGain * 0.5f * (e + y) + mm * y;
+            float som = 0.0f;
+            if (qualModelo < 1.0f)
+            {
+                const float y = passa (l, e, fase, prof, acerta, co);
+                som += (1.0f - qualModelo) * ((1.0f - mm) * chorusGain * 0.5f * (e + y) + mm * y);
+            }
+            if (qualModelo > 0.0f)
+            {
+                const float y = passaOriginal (l, e, fase, prof, acerta, co, qualModelo >= 1.0f);
+                som += qualModelo * ((1.0f - mm) * ganhoOriginal (prof) * 0.5f * (e + y) + mm * ganhoOriginalVibrato * y);
+            }
             return x + b * (nivel * (co > 0.0f ? l.pulso * (1.0f + ganhoCor * co) : 1.0f) * som - x);
         };
         if (! estereo)

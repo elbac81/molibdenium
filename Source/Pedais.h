@@ -848,6 +848,24 @@ namespace fx
         static constexpr float chorusGain = 1.25f;
         static constexpr float ganhoCor = 0.16f;   // (v1.11) o que a Cor tira
 
+        // (v1.12) O circuito medido num pedal verdadeiro (Darabundit, Wedelich e Bischoff, DAFx 2019, tabela 1): o condensador de cada
+        // andar, os ganhos dos dois ramos (não são iguais: cada andar é uma prateleira de agudos que varre, e não um passa-tudo puro) e a
+        // fotorresistência de cada um com a lâmpada acesa, em média e apagada. Os condensadores vão de 470 pF a 220 nF: os vales ficam
+        // muito mais espalhados do que no modelo de antes, e cada andar varre várias oitavas.
+        enum Modelo { suave = 0, original = 1 };
+        struct Andar { float farads, alfa, beta, rMin, rMedia, rMax; };
+        static constexpr std::array<Andar, stages> medido { { { 15.0e-9f, 1.01f, 1.11f, 12.7e3f, 405.0e3f, 2.79e6f },
+                                                              { 220.0e-9f, 0.98f, 1.09f, 6.86e3f, 233.0e3f, 2.59e6f },
+                                                              { 470.0e-12f, 0.97f, 1.10f, 7.69e3f, 290.0e3f, 3.32e6f },
+                                                              { 4.7e-9f, 0.95f, 1.09f, 6.22e3f, 240.0e3f, 4.16e6f } } };
+        static constexpr float r6 = 4.7e3f, bloqueio = 1.0e-6f;   // a resistência em série com cada fotorresistência e o condensador de bloqueio
+        // O volume ao do som direto (medido com uma DI): em repouso os vales caem em cheio na guitarra, por isso com pouca Intensidade tira mais.
+        static float ganhoOriginal (float intensidade) { return 1.55f - 0.3f * intensidade; }
+        static constexpr float ganhoOriginalVibrato = 0.78f;
+        // A fotorresistência do andar 'n' com a condutância que a lâmpada dá (ver Lampada): passa pelos três valores medidos.
+        static float resistencia (int n, float condutancia);
+        static float centroHz (int n, float condutancia);   // a frequência do andar (pública para os testes)
+
         // A lâmpada e a LDR (pública para os testes): o oscilador entra (0 a 1), saem as oitavas do
         // varrimento (0 = o centro, stageHz).
         struct Lampada
@@ -877,7 +895,8 @@ namespace fx
             process (data, nullptr, numSamples, on, mode, rateHz, intensity, level, 0.0f);
         }
         // (v1.11) Em estéreo, como no Phaser: duas lâmpadas, desencontradas pela Largura (0 a 1: até meia volta).
-        void process (float* mid, float* side, int numSamples, bool on, int mode, float rateHz, float intensity, float level, float largura, float cor = 0.0f);
+        void process (float* mid, float* side, int numSamples, bool on, int mode, float rateHz, float intensity, float level, float largura, float cor = 0.0f,
+                      int modelo = suave);
         // (v1.11) A Cor (0 a 1): o transístor da entrada dobra (mais para um lado, como o original), a lâmpada varre mais fundo e o volume
         // pulsa com ela. A 0 é o de sempre.
         static float levelGain (float level) { return juce::Decibels::decibelsToGain ((juce::jlimit (0.0f, 10.0f, level) - 5.0f) * 2.4f); }
@@ -892,10 +911,13 @@ namespace fx
             Lampada lampada;
             float pulso = 1.0f, continua = 0.0f;   // o volume que a lâmpada dá, e a tensão contínua que a dobra deixa
             std::array<float, stages> x1 {}, y1 {}, coef {};
+            std::array<float, stages> xo {}, yo {}, a1 {}, b0 {}, b1 {};   // o circuito medido tem os seus (os dois cruzam-se numa troca)
         };
         std::array<Lado, 2> lados;   // a esquerda (ou o mono) e a direita
         bool aDois = false, afastados = false;   // afastados: os dois lados ainda não estão a dar o mesmo (só então se volta ao mono, senão estala)
         float passa (Lado&, float x, double fase, float prof, bool acerta, float cor) const;
+        float passaOriginal (Lado&, float x, double fase, float prof, bool acerta, float cor, bool andaALampada) const;
+        juce::SmoothedValue<float> modeloMix;   // 0 o de antes, 1 o medido (30 ms de um para o outro)
         float kContinua = 0.0f;
     };
 
