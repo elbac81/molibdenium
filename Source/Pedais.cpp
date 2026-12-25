@@ -3329,18 +3329,9 @@ void Univibe::process (float* d, float* side, int n, bool on, int mode, float ra
         modeloMix.setCurrentAndTargetValue (modelo == original ? 1.0f : 0.0f);
         return;
     }
-    // Trocar de circuito a tocar: o que entra recomeça limpo e os dois cruzam-se em 30 ms.
-    if (const float quer = modelo == original ? 1.0f : 0.0f; quer != modeloMix.getTargetValue() && ! modeloMix.isSmoothing())
-    {
-        for (auto& l : lados)
-        {
-            auto& xs = quer > 0.5f ? l.xo : l.x1;
-            auto& ys = quer > 0.5f ? l.yo : l.y1;
-            xs.fill (0.0f);
-            ys.fill (0.0f);
-        }
-        modeloMix.setTargetValue (quer);
-    }
+    // Trocar de circuito a tocar: os dois correm sempre (são oito filtros de 1.ª ordem) e cruzam-se em 30 ms. Recomeçar o que entra dava
+    // um baque: os andares dos graves do circuito medido levam mais do que isso a assentar.
+    modeloMix.setTargetValue (modelo == original ? 1.0f : 0.0f);
     corNow.setTargetValue (juce::jlimit (0.0f, 1.0f, cor));
     rateNow.setTargetValue (juce::jlimit (0.03f, 16.0f, rateHz));   // (v1.10: dos 4 compassos devagar à 1/16 depressa)
     depthNow.setTargetValue (juce::jlimit (0.0f, 1.0f, intensity));
@@ -3362,6 +3353,7 @@ void Univibe::process (float* d, float* side, int n, bool on, int mode, float ra
         const bool acerta = (i & 7) == 0;
         const float mm = modeMix.getNextValue(), nivel = levelNow.getNextValue(), b = bypass.next();
         const float co = corNow.getNextValue(), qualModelo = modeloMix.getNextValue();
+        float suaveY = 0.0f;
         const auto lado = [&] (Lado& l, float x, double fase)
         {
             float e = x;
@@ -3373,17 +3365,12 @@ void Univibe::process (float* d, float* side, int n, bool on, int mode, float ra
                 l.continua += kContinua * (dobrado - l.continua);
                 e = x + co * (dobrado - l.continua - x);
             }
-            float som = 0.0f;
-            if (qualModelo < 1.0f)
-            {
-                const float y = passa (l, e, fase, prof, acerta, co);
-                som += (1.0f - qualModelo) * ((1.0f - mm) * chorusGain * 0.5f * (e + y) + mm * y);
-            }
-            if (qualModelo > 0.0f)
-            {
-                const float y = passaOriginal (l, e, fase, prof, acerta, co, qualModelo >= 1.0f);
-                som += qualModelo * ((1.0f - mm) * ganhoOriginal (prof) * 0.5f * (e + y) + mm * ganhoOriginalVibrato * y);
-            }
+            const float pulsoSuave = [&] { const float y = passa (l, e, fase, prof, acerta, co); suaveY = y; return l.pulso; }();
+            const float yo = passaOriginal (l, e, fase, prof, acerta, co, false);
+            const float pulsoOriginal = l.pulso;
+            l.pulso = pulsoSuave + qualModelo * (pulsoOriginal - pulsoSuave);
+            const float som = (1.0f - qualModelo) * ((1.0f - mm) * chorusGain * 0.5f * (e + suaveY) + mm * suaveY)
+                              + qualModelo * ((1.0f - mm) * ganhoOriginal (prof) * 0.5f * (e + yo) + mm * ganhoOriginalVibrato * yo);
             return x + b * (nivel * (co > 0.0f ? l.pulso * (1.0f + ganhoCor * co) : 1.0f) * som - x);
         };
         if (! estereo)

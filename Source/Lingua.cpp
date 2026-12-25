@@ -293,7 +293,7 @@ namespace
         { "50 Hz", "50 Hz" }, { "60 Hz", "60 Hz" },
         { "Livre", "Free" }, { "Do TAP", "From tap" }, { "Largo", "Wide" }, { "1/4", "1/4" }, { "1/8 pont.", "1/8 dot" }, { "1/4 pont.", "1/4 dot" }, { "1/4 terc.", "1/4 trip" }, { "1/8", "1/8" },
         { "1/8 terc.", "1/8 trip" }, { "1/16", "1/16" }, { "Decaimento", "Decay" }, { "Panorâmico", "Panning" }, { "Palhetada", "Picking" }, { "LFO 2 compassos", "LFO 2 bars" }, { "LFO 1 compasso", "LFO 1 bar" }, { "LFO 1/2", "LFO 1/2" }, { "LFO 1/4", "LFO 1/4" }, { "LFO 1/8", "LFO 1/8" }, { "LFO 1/16", "LFO 1/16" }, { "Harmónico", "Harmonic" }, { "Sem patches.", "No patches." }, { "Crescendo", "Swell" }, { "4", "4" }, { "6", "6" }, { "8", "8" }, { "12", "12" },
-        { "Suave", "Smooth" }, { "Triangular", "Triangle" },
+        { "Suave", "Smooth" }, { "Circuito", "Circuit" }, { "Original", "Original" }, { "Triangular", "Triangle" },
         { "5 bandas", "5 bands" }, { "FRENTE", "FRONT" }, { "Frente do amp", "Front of amp" }, { "10 bandas", "10 bands" }, { "7 bandas", "7 bands" },
         { "Mono", "Mono" }, { "Ping-pong", "Ping-pong" },
         { "Sala", "Room" }, { "Plate", "Plate" }, { "Hall", "Hall" }, { "Mola", "Spring" }, { "Ambiente", "Ambient" }, { "Shimmer", "Shimmer" },
@@ -840,7 +840,7 @@ namespace
         // v0.34
         { "Flanger", "Flanger" }, { "Flanger Velocidade", "Flanger Rate" }, { "Flanger Atraso", "Flanger Delay" },
         { "Flanger Profundidade", "Flanger Depth" }, { "Flanger Realimentação", "Flanger Feedback" },
-        { "Flanger Mistura", "Flanger Mix" }, { "Flanger Sincronia", "Flanger Sync" }, { "Phaser Sincronia", "Phaser Sync" }, { "Chorus Sincronia", "Chorus Sync" }, { "Chorus Modo", "Chorus Mode" }, { "Chorus Cor", "Chorus Color" }, { "Phaser Cor", "Phaser Color" }, { "Univibe Cor", "Univibe Color" }, { "Univibe Circuito", "Univibe Circuit" }, { "Circuito", "Circuit" }, { "Original", "Original" }, { "Phaser Largura", "Phaser Width" }, { "Univibe Largura", "Univibe Width" }, { "Tap", "Tap" }, { "Univibe Sincronia", "Univibe Sync" },
+        { "Flanger Mistura", "Flanger Mix" }, { "Flanger Sincronia", "Flanger Sync" }, { "Phaser Sincronia", "Phaser Sync" }, { "Chorus Sincronia", "Chorus Sync" }, { "Chorus Modo", "Chorus Mode" }, { "Chorus Cor", "Chorus Color" }, { "Phaser Cor", "Phaser Color" }, { "Univibe Cor", "Univibe Color" }, { "Univibe Circuito", "Univibe Circuit" }, { "Phaser Largura", "Phaser Width" }, { "Univibe Largura", "Univibe Width" }, { "Tap", "Tap" }, { "Univibe Sincronia", "Univibe Sync" },
         { "Auto-wah", "Auto-wah" }, { "Auto-wah Sensibilidade", "Auto-wah Sensitivity" }, { "Auto-wah Frequência", "Auto-wah Frequency" },
         { "Auto-wah Alcance", "Auto-wah Range" }, { "Auto-wah Q", "Auto-wah Q" }, { "Auto-wah Ataque", "Auto-wah Attack" },
         { "Auto-wah Libertação", "Auto-wah Release" }, { "Auto-wah Sentido", "Auto-wah Direction" }, { "Auto-wah Tipo", "Auto-wah Type" },
