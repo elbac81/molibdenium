@@ -704,7 +704,10 @@ namespace fx
     {
     public:
         enum Wave { suave = 0, triangular = 1, quadrada = 2 };
-        enum Modo { normal = 0, panoramico = 1, harmonico = 2 };
+        // (v1.12) Mais dois, dos amps dos anos 60. Válvulas: o tremolo que mexe na polarização das válvulas de potência — com o volume em
+        // baixo aparece um pouco de distorção de cruzamento, e em cima as válvulas arredondam. Fotocélula: uma lâmpada e uma fotorresistência,
+        // que fecha depressa e abre devagar: o corte é seco e a volta é lenta.
+        enum Modo { normal = 0, panoramico = 1, harmonico = 2, valvulas = 3, fotocelula = 4 };
         static constexpr float corteHarmonico = 700.0f;
 
         void prepare (double sampleRate);
@@ -728,6 +731,7 @@ namespace fx
         juce::SmoothedValue<float> waveFade;   // 0 = a onda antiga, 1 = a nova
         int modoNow = normal, modoFrom = normal;
         juce::SmoothedValue<float> modoFade;   // 0 = o modo antigo, 1 = o novo
+        float fotoLuz = 0.0f, kFecha = 0.0f, kAbre = 0.0f;   // a fotocélula
         float graveMeio = 0.0f, graveLado = 0.0f, coefGrave = 0.0f;   // os graves do Harmónico (passa-baixo de 1.ª ordem)
     };
 
@@ -1084,7 +1088,7 @@ namespace fx
     class Slicer
     {
     public:
-        static constexpr int numPadroes = 6;
+        static constexpr int numPadroes = 12;   // (v1.12; antes 6)
         enum Forma { corte = 0, decaimento = 1, crescendo = 2 };
         static constexpr float fundoForma = 0.15f;   // onde acaba o Decaimento (e começa o Crescendo)
         static const char* padrao (int p);          // os passos ("x" soa, "." cala)

@@ -125,7 +125,8 @@ const juce::StringArray BactoneProcessor::movimentoSyncNames { "Do TAP", "1/8", 
                                                                 "1/4 pont.", "1/4 terc.", "1/8 pont.", "1/8 terc.", "1/16" };
 const juce::StringArray BactoneProcessor::slicerDivNames { "1/4", "1/8 pont.", "1/8", "1/8 terc.",
                                                            "1/16", "1/16 terc." };
-const juce::StringArray BactoneProcessor::slicerPatternNames { "Alternado", "Galope", "Clave", "Sincopado", juce::String::fromUTF8 ("Três e pausa"), "Pulsos" };
+const juce::StringArray BactoneProcessor::slicerPatternNames { "Alternado", "Galope", "Clave", "Sincopado", juce::String::fromUTF8 ("Três e pausa"), "Pulsos",
+                                                                "Pares", "Tresillo", "Contratempo", "Pares fora", "Corrida", "Quebrado" };
 // Os nomes dos tipos de boost em inglês nas duas línguas (pedido do utilizador, v0.30).
 const juce::StringArray BactoneProcessor::boostTypeNames { "Clean", "Standout Mid", "Standout Hi", "Chubby", "Cozy",
                                                            "Germanium Hi", "Tight", "Transparent", "Tape Pre" };   // os 4 últimos: v0.48
@@ -575,7 +576,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
                                                         StringArray { "Suave", "Triangular", "Quadrada" }, 0));
     // v0.96: o modo (Normal, de sempre; Panorâmico, a esquerda e a direita; Harmónico, graves e agudos).
     layout.add (choice ("trem_modo", "Tremolo Modo",
-                        StringArray { "Normal", String::fromUTF8 ("Panorâmico"), String::fromUTF8 ("Harmónico") }, 0));
+                        StringArray { "Normal", String::fromUTF8 ("Panorâmico"), String::fromUTF8 ("Harmónico"), String::fromUTF8 ("Válvulas"), String::fromUTF8 ("Fotocélula") }, 0));
     layout.add (toggle ("fuzz_on",     "Fuzz", false));
     layout.add (knob   ("fuzz_drive",  "Fuzz Drive", 6.0f));
     layout.add (knob   ("fuzz_tone",   "Fuzz Tom", 5.0f));
