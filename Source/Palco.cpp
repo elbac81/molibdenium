@@ -5904,7 +5904,7 @@ namespace
     {
         auto* c = dynamic_cast<juce::AudioParameterChoice*> (p);
         // (v1.10: as divisões do andamento são até doze, e veem-se sempre todas)
-        return c != nullptr && c->choices.size() >= 2 && c->choices.size() <= (c->paramID.endsWith ("_sync") ? 12 : 6);
+        return c != nullptr && c->choices.size() >= 2 && c->choices.size() <= (c->paramID.endsWith ("_sync") || c->paramID == "slicer_pattern" ? 12 : 6);
     }
 }
 
@@ -6915,6 +6915,9 @@ void PainelPropriedades::resized()
         // não podem encolher abaixo dos 44 px.
         if ((seletor2 != nullptr && ! seletoresEmpilhados()) || visorNam != nullptr)
             divisoria = juce::jmax (divisoria, juce::jmin (juce::roundToInt (500.0f * k), juce::roundToInt ((float) r.getWidth() * 0.4f)));
+        // (v1.12) Uma 2.ª lista comprida (os doze padrões do Slicer) com poucos botões: a coluna vai até mais de metade.
+        if (seletor2 != nullptr && seletor2->nomes.size() >= 8 && knobs.size() <= 5)
+            divisoria = juce::jmax (divisoria, juce::jmin (juce::roundToInt (660.0f * k), juce::roundToInt ((float) r.getWidth() * 0.56f)));
     }
     int direitaDoNome = divisoria - x0;
     for (auto* b : { &ligar, &tirar })
@@ -7015,7 +7018,7 @@ void PainelPropriedades::resized()
             seletor2->k = k;
             // (v1.10) As divisões são mais e precisam de mais lugar: quase dois terços.
             const int gapS = juce::roundToInt (10.0f * k);
-            const float parte = ! seletor->ordem.empty() ? 0.62f : ! seletor2->ordem.empty() ? 0.38f : 0.5f;
+            const float parte = ! seletor->ordem.empty() ? 0.62f : ! seletor2->ordem.empty() ? 0.38f : seletor2->nomes.size() >= 8 ? 0.3f : 0.5f;
             const int wS = juce::roundToInt ((float) (wLivre - gapS) * parte);
             seletor->setBounds (x0, yS, wS, hS);
             seletor2->setBounds (x0 + wS + gapS, yS, wLivre - gapS - wS, hS);

@@ -292,7 +292,7 @@ namespace
         { "Díodos", "Diodes" }, { "Aperto", "Tight" }, { "Transparente", "Transparent" }, { "Apertado", "Tight" }, { "Brilho", "Brightness" },
         { "50 Hz", "50 Hz" }, { "60 Hz", "60 Hz" },
         { "Livre", "Free" }, { "Do TAP", "From tap" }, { "Largo", "Wide" }, { "1/4", "1/4" }, { "1/8 pont.", "1/8 dot" }, { "1/4 pont.", "1/4 dot" }, { "1/4 terc.", "1/4 trip" }, { "1/8", "1/8" },
-        { "1/8 terc.", "1/8 trip" }, { "1/16", "1/16" }, { "Decaimento", "Decay" }, { "Panorâmico", "Panning" }, { "Palhetada", "Picking" }, { "LFO 2 compassos", "LFO 2 bars" }, { "LFO 1 compasso", "LFO 1 bar" }, { "LFO 1/2", "LFO 1/2" }, { "LFO 1/4", "LFO 1/4" }, { "LFO 1/8", "LFO 1/8" }, { "LFO 1/16", "LFO 1/16" }, { "Harmónico", "Harmonic" }, { "Sem patches.", "No patches." }, { "Crescendo", "Swell" }, { "4", "4" }, { "6", "6" }, { "8", "8" }, { "12", "12" },
+        { "1/8 terc.", "1/8 trip" }, { "1/16", "1/16" }, { "Decaimento", "Decay" }, { "Panorâmico", "Panning" }, { "Válvulas", "Tubes" }, { "Fotocélula", "Photocell" }, { "Palhetada", "Picking" }, { "LFO 2 compassos", "LFO 2 bars" }, { "LFO 1 compasso", "LFO 1 bar" }, { "LFO 1/2", "LFO 1/2" }, { "LFO 1/4", "LFO 1/4" }, { "LFO 1/8", "LFO 1/8" }, { "LFO 1/16", "LFO 1/16" }, { "Harmónico", "Harmonic" }, { "Sem patches.", "No patches." }, { "Crescendo", "Swell" }, { "4", "4" }, { "6", "6" }, { "8", "8" }, { "12", "12" },
         { "Suave", "Smooth" }, { "Analógico", "Analog" }, { "Digital", "Digital" }, { "Reverso", "Reverse" }, { "Circuito", "Circuit" }, { "Original", "Original" }, { "Triangular", "Triangle" },
         { "5 bandas", "5 bands" }, { "FRENTE", "FRONT" }, { "Frente do amp", "Front of amp" }, { "10 bandas", "10 bands" }, { "7 bandas", "7 bands" },
         { "Mono", "Mono" }, { "Ping-pong", "Ping-pong" },
@@ -324,7 +324,7 @@ namespace
         { "Sincronia (lento: jato)", "Sync (slow: jet)" }, { "Realimentação", "Feedback" }, { "Atraso", "Delay" },
         { "1/2", "1/2" }, { "1 compasso", "1 bar" }, { "2 compassos", "2 bars" }, { "4 compassos", "4 bars" },
         { "1/16 terc.", "1/16 trip" }, { "Suavidade", "Smoothing" },
-        { "Alternado", "Alternate" }, { "Galope", "Gallop" }, { "Clave", "Clave" }, { "Sincopado", "Syncopated" },
+        { "Alternado", "Alternate" }, { "Pares", "Pairs" }, { "Tresillo", "Tresillo" }, { "Contratempo", "Offbeat" }, { "Pares fora", "Off pairs" }, { "Corrida", "Run" }, { "Quebrado", "Broken" }, { "Galope", "Gallop" }, { "Clave", "Clave" }, { "Sincopado", "Syncopated" },
         { "Três e pausa", "Three and rest" }, { "Pulsos", "Pulses" },
 
         // --- A lista dos modelos NAM (ecrã inteiro) ---

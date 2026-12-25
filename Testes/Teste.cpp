@@ -6670,6 +6670,62 @@ int main (int argc, char** argv)
     }
 
     {
+        // (v1.12) Os modos novos do Tremolo. A Fotocélula fecha depressa e abre devagar (o volume passa mais tempo a subir do que a descer);
+        // as Válvulas juntam harmónicos quando o volume desce; os dois ficam perto do volume do Normal. E o Slicer tem 12 padrões de 16 passos.
+        const double sr = 48000.0;
+        const int bloco = 256, n = (int) (sr * 4.0);
+        auto corre = [&] (int modo)
+        {
+            fx::Tremolo t;
+            t.prepare (sr);
+            std::vector<float> x ((size_t) n), lado ((size_t) n, 0.0f);
+            for (int i = 0; i < n; ++i)
+                x[(size_t) i] = 0.25f * (float) std::sin (juce::MathConstants<double>::twoPi * 220.0 * i / sr);
+            for (int pos = 0; pos < n; pos += bloco)
+                t.process (x.data() + pos, lado.data() + pos, juce::jmin (bloco, n - pos), true, 2.0f, 1.0f, fx::Tremolo::suave, modo);
+            return x;
+        };
+        const auto energia = [] (const std::vector<float>& v, int de, int ate) { double e = 1.0e-20; for (int i = de; i < ate; ++i) e += (double) v[(size_t) i] * v[(size_t) i]; return e / (ate - de); };
+        const auto normal = corre (fx::Tremolo::normal), foto = corre (fx::Tremolo::fotocelula), tubo = corre (fx::Tremolo::valvulas);
+        // A envolvente em janelas de 10 ms, num ciclo (0,5 s) a meio: quanto tempo a subir e a descer.
+        auto sobeEDesce = [&] (const std::vector<float>& v)
+        {
+            const int j = (int) (sr * 0.01), de = (int) (sr * 2.0);
+            int sobe = 0, desce = 0;
+            double antes = energia (v, de - j, de);
+            for (int k = 0; k < 100; ++k)   // dois ciclos
+            {
+                const double agora = energia (v, de + k * j, de + (k + 1) * j);
+                if (agora > antes * 1.02) ++sobe;
+                else if (agora < antes * 0.98) ++desce;
+                antes = agora;
+            }
+            return std::pair<int, int> { sobe, desce };
+        };
+        const auto [sobeN, desceN] = sobeEDesce (normal);
+        const auto [sobeF, desceF] = sobeEDesce (foto);
+        auto harmonico3 = [&] (const std::vector<float>& v)
+        {
+            auto parte = [&] (double hz) { double c = 0.0, s = 0.0; for (int i = n / 4; i < n; ++i) { const double f = juce::MathConstants<double>::twoPi * hz * i / sr; c += v[(size_t) i] * std::cos (f); s += v[(size_t) i] * std::sin (f); } return c * c + s * s + 1.0e-20; };
+            return 10.0 * std::log10 (parte (660.0) / parte (220.0));
+        };
+        const double volFoto = 10.0 * std::log10 (energia (foto, n / 4, n) / energia (normal, n / 4, n)), volTubo = 10.0 * std::log10 (energia (tubo, n / 4, n) / energia (normal, n / 4, n));
+        std::printf ("      Tremolo: Normal sobe %d e desce %d janelas; Fotocélula sobe %d e desce %d; 3.º harmónico Normal %.0f dB, Válvulas %.0f dB; volume Fotocélula %+.1f dB, Válvulas %+.1f dB\n",
+                     sobeN, desceN, sobeF, desceF, harmonico3 (normal), harmonico3 (tubo), volFoto, volTubo);
+        verifica (std::abs (sobeN - desceN) <= 6 && sobeF > desceF + 10 && harmonico3 (tubo) > harmonico3 (normal) + 10.0 && std::abs (volFoto) < 2.5 && std::abs (volTubo) < 2.5,
+                  "tremolo (v1.12): a Fotocélula corta depressa e volta devagar, e as Válvulas dão grão, ao volume do Normal");
+        bool padroes = fx::Slicer::numPadroes == 12 && BactoneProcessor::slicerPatternNames.size() == 12;
+        juce::StringArray vistos;
+        for (int k = 0; k < fx::Slicer::numPadroes; ++k)
+        {
+            const juce::String pd (fx::Slicer::padrao (k));
+            padroes = padroes && pd.length() == 16 && pd.containsChar ('x') && pd.containsChar ('.') && pd.containsOnly ("x.") && ! vistos.contains (pd);
+            vistos.add (pd);
+        }
+        verifica (padroes, "slicer (v1.12): doze padrões de 16 passos, todos diferentes");
+    }
+
+    {
         // (v1.12) Os tipos do Delay. O Reverso devolve o som de trás para a frente: uma subida de volume (rampa) volta a descer. O Analógico
         // escurece mais as repetições com o Tempo comprido; o Digital não escurece com o botão Fita no máximo.
         const double sr = 48000.0;
