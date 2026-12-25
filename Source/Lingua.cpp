@@ -67,7 +67,7 @@ namespace
         { "Grafite", "Graphite" }, { "Grafite claro", "Light graphite" }, { "Palco", "Stage" }, { "ESQUEMA DE CORES", "COLOUR SCHEME" }, { "Carvão", "Charcoal" }, { "Azul-noite", "Midnight blue" }, { "Monocromo", "Monochrome" }, { "Alumínio", "Aluminium" },
         { "DE FÁBRICA", "FACTORY" },
         { "EM FRENTE", "IN FRONT" },
-        { "Empurrar um amp com ganho", "Push a high-gain amp" }, { "Beira do corte", "Edge of breakup" }, { "Blues com palheta", "Pick-driven blues" }, { "Crunch tipo amp", "Amp-like crunch" }, { "Clássico de sempre", "Timeless classic" }, { "Subir sem mudar o timbre", "Boost without colour" }, { "Estúdio, aberto", "Open studio drive" }, { "Rock dos anos 70", "70s rock" }, { "Grunge", "Grunge" }, { "Quase fuzz", "Almost fuzz" }, { "Distorção clássica de pedal", "Classic pedal distortion" }, { "Amp numa caixa", "Amp in a box" }, { "Metal moderno", "Modern metal" }, { "Serra sueca", "Swedish chainsaw" }, { "Baixo com graves firmes", "Bass with firm lows" }, { "Dois andares para solos", "Two stages for leads" }, { "RECEITAS ▾", "RECIPES ▾" }, { "IGUALAR VOLUME", "MATCH VOLUME" }, { "A MEDIR: TOQUE", "MEASURING: PLAY" }, { "SEM SOM: TOQUE E REPITA", "NO SOUND: PLAY AND RETRY" }, { "VOLUME IGUALADO", "VOLUME MATCHED" }, { "RUÍDO", "NOISE" }, { "MODO FINO", "FINE MODE" }, { "COMBO", "COMBO" }, { "MAIS ›", "MORE ›" }, { "‹ VOLTAR", "‹ BACK" },
+        { "Empurrar um amp com ganho", "Push a high-gain amp" }, { "Beira do corte", "Edge of breakup" }, { "Blues com palheta", "Pick-driven blues" }, { "Crunch tipo amp", "Amp-like crunch" }, { "Clássico de sempre", "Timeless classic" }, { "Subir sem mudar o timbre", "Boost without colour" }, { "Estúdio, aberto", "Open studio drive" }, { "Rock dos anos 70", "70s rock" }, { "Grunge", "Grunge" }, { "Quase fuzz", "Almost fuzz" }, { "Distorção clássica de pedal", "Classic pedal distortion" }, { "Amp numa caixa", "Amp in a box" }, { "Metal moderno", "Modern metal" }, { "Serra sueca", "Swedish chainsaw" }, { "Baixo com graves firmes", "Bass with firm lows" }, { "Dois andares para solos", "Two stages for leads" }, { "RECEITAS ▾", "RECIPES ▾" }, { "IGUALAR VOLUME", "MATCH VOLUME" }, { "A MEDIR: TOQUE", "MEASURING: PLAY" }, { "SEM SOM: TOQUE E REPITA", "NO SOUND: PLAY AND RETRY" }, { "VOLUME IGUALADO", "VOLUME MATCHED" }, { "RUÍDO", "NOISE" }, { "MODO FINO", "FINE MODE" }, { "10 BANDAS", "10 BANDS" }, { "COMBO", "COMBO" }, { "MAIS ›", "MORE ›" }, { "‹ VOLTAR", "‹ BACK" },
 
         { "FIM DA CADEIA", "END OF CHAIN" },
         { "GRAVAR O PATCH", "SAVE THE PATCH" },
@@ -240,7 +240,7 @@ namespace
         { "AUTO: A OUVIR O RUÍDO (1 S SEM TOCAR) · MEDIR O RUÍDO", "AUTO: LISTENING TO THE NOISE (1 S WITHOUT PLAYING) · MEASURE NOISE" },
         { "AUTO: RUÍDO {r} dB · ABRE A {l} dB · MEDIR DE NOVO", "AUTO: NOISE {r} dB · OPENS AT {l} dB · MEASURE AGAIN" },
         { "AUTO: RUÍDO {r} dB · ABRE A {l} dB · ZUMBIDO DE {z} Hz TIRADO · MEDIR DE NOVO", "AUTO: NOISE {r} dB · OPENS AT {l} dB · {z} Hz HUM REMOVED · MEASURE AGAIN" },
-        { "Atenuação (range)", "Range" }, { "Razão", "Ratio" }, { "Retenção (hold)", "Hold" },
+        { "Atenuação (range)", "Range" }, { "Razão", "Ratio" }, { "2.º modo", "2nd mode" }, { "Equilíbrio (1.º · 2.º)", "Balance (1st · 2nd)" }, { "Retenção (hold)", "Hold" },
         { "Relógio MIDI", "MIDI clock" },
         { "Program Change deste preset (0 = nenhum)", "Program Change for this preset (0 = none)" },
         { "Canal do Program Change", "Program Change channel" },
@@ -293,7 +293,7 @@ namespace
         { "50 Hz", "50 Hz" }, { "60 Hz", "60 Hz" },
         { "Livre", "Free" }, { "Do TAP", "From tap" }, { "Largo", "Wide" }, { "1/4", "1/4" }, { "1/8 pont.", "1/8 dot" }, { "1/4 pont.", "1/4 dot" }, { "1/4 terc.", "1/4 trip" }, { "1/8", "1/8" },
         { "1/8 terc.", "1/8 trip" }, { "1/16", "1/16" }, { "Decaimento", "Decay" }, { "Panorâmico", "Panning" }, { "Válvulas", "Tubes" }, { "Fotocélula", "Photocell" }, { "Palhetada", "Picking" }, { "LFO 2 compassos", "LFO 2 bars" }, { "LFO 1 compasso", "LFO 1 bar" }, { "LFO 1/2", "LFO 1/2" }, { "LFO 1/4", "LFO 1/4" }, { "LFO 1/8", "LFO 1/8" }, { "LFO 1/16", "LFO 1/16" }, { "Harmónico", "Harmonic" }, { "Sem patches.", "No patches." }, { "Crescendo", "Swell" }, { "4", "4" }, { "6", "6" }, { "8", "8" }, { "12", "12" },
-        { "Suave", "Smooth" }, { "Analógico", "Analog" }, { "Digital", "Digital" }, { "Reverso", "Reverse" }, { "Circuito", "Circuit" }, { "Original", "Original" }, { "Triangular", "Triangle" },
+        { "Suave", "Smooth" }, { "Nenhum", "None" }, { "4:1", "4:1" }, { "8:1", "8:1" }, { "12:1", "12:1" }, { "20:1", "20:1" }, { "Analógico", "Analog" }, { "Digital", "Digital" }, { "Reverso", "Reverse" }, { "Circuito", "Circuit" }, { "Original", "Original" }, { "Triangular", "Triangle" },
         { "5 bandas", "5 bands" }, { "FRENTE", "FRONT" }, { "Frente do amp", "Front of amp" }, { "10 bandas", "10 bands" }, { "7 bandas", "7 bands" },
         { "Mono", "Mono" }, { "Ping-pong", "Ping-pong" },
         { "Sala", "Room" }, { "Plate", "Plate" }, { "Hall", "Hall" }, { "Mola", "Spring" }, { "Catedral", "Cathedral" }, { "Cortada", "Gated" }, { "Ambiente", "Ambient" }, { "Shimmer", "Shimmer" },
@@ -743,7 +743,7 @@ namespace
     const Par parametros[] = {
         { "Gate", "Gate" }, { "Gate Limiar", "Gate Threshold" }, { "Gate Fecho", "Gate Release" },
         { "Gate Redução de chiado", "Gate Hiss Reduction" }, { "Filtro de zumbido", "Hum Filter" },
-        { "Gate Range", "Gate Range" }, { "Gate Razão", "Gate Ratio" }, { "Gate Retenção", "Gate Hold" }, { "Gate Auto", "Gate Auto" },
+        { "Gate Range", "Gate Range" }, { "Gate Razão", "Gate Ratio" }, { "Compressor Razão", "Compressor Ratio" }, { "Gate Retenção", "Gate Hold" }, { "Gate Auto", "Gate Auto" },
         { "Modelo NAM seguinte", "Next NAM Model" }, { "Modelo NAM anterior", "Previous NAM Model" },
         { "Boost", "Boost" }, { "Boost Nível", "Boost Level" }, { "Boost Tipo", "Boost Type" }, { "Boost Foco", "Boost Focus" }, { "Boost Graves", "Boost Bass" }, { "Boost Agudos", "Boost Treble" }, { "Boost Saturação", "Boost Saturation" }, { "Boost Mistura", "Boost Mix" }, { "Boost Alimentação", "Boost Supply" },
         { "Compressor", "Compressor" }, { "Compressor Sustain", "Compressor Sustain" }, { "Compressor Nível", "Compressor Level" },
@@ -770,7 +770,7 @@ namespace
         { "Metrónomo", "Metronome" }, { "Metrónomo Nível", "Metronome Level" }, { "Metrónomo Andamento", "Metronome Tempo" },
         { "Canal", "Channel" }, { "Entrada", "Input" }, { "Drive", "Drive" }, { "Graves", "Bass" }, { "Médios", "Mid" },
         { "Agudos", "Treble" }, { "Master", "Master" }, { "Output", "Output" }, { "Cabine", "Cabinet" }, { "Loop antes da coluna", "Loop before the cabinet" }, { "Amp Aperto", "Amp Tight" },
-        { "EQ gráfico", "Graphic EQ" }, { "EQ gráfico Bandas", "Graphic EQ Bands" }, { "EQ gráfico Posição", "Graphic EQ Position" },
+        { "EQ gráfico", "Graphic EQ" }, { "EQ gráfico Bandas", "Graphic EQ Bands" }, { "EQ gráfico 10 bandas", "Graphic EQ 10 bands" }, { "EQ gráfico Posição", "Graphic EQ Position" },
         { "EQ gráfico 80 Hz", "Graphic EQ 80 Hz" }, { "EQ gráfico 240 Hz", "Graphic EQ 240 Hz" },
         { "EQ gráfico 750 Hz", "Graphic EQ 750 Hz" }, { "EQ gráfico 2,2 kHz", "Graphic EQ 2.2 kHz" },
         { "EQ gráfico 6,6 kHz", "Graphic EQ 6.6 kHz" },
@@ -790,7 +790,7 @@ namespace
         { "Reverb Pré-atraso", "Reverb Pre-delay" }, { "Reverb Amortecimento", "Reverb Damping" },
         { "Reverb Shimmer", "Reverb Shimmer" }, { "Reverb Intervalo do shimmer", "Reverb Shimmer Interval" },
         { "Reverb Hold", "Reverb Hold" }, { "Delay Corte de graves", "Delay Low Cut" },
-        { "Delay Corte de agudos", "Delay High Cut" }, { "Delay Ducking", "Delay Ducking" }, { "Delay Difusão", "Delay Diffusion" }, { "Reverb Modo", "Reverb Mode" }, { "Reverb Largura", "Reverb Width" }, { "Reverb Tom", "Reverb Tone" }, { "Reverb Ducking", "Reverb Ducking" }, { "Reverb Tensão da mola", "Reverb Spring Tension" }, { "Reverb Shimmer: oitava", "Reverb Shimmer: Octave" }, { "Reverb Corte de graves", "Reverb Low Cut" }, { "Reverb Corte de agudos", "Reverb High Cut" },
+        { "Delay Corte de agudos", "Delay High Cut" }, { "Delay Ducking", "Delay Ducking" }, { "Reverb 2.º modo", "Reverb 2nd mode" }, { "Reverb Equilíbrio", "Reverb Balance" }, { "Delay Difusão", "Delay Diffusion" }, { "Reverb Modo", "Reverb Mode" }, { "Reverb Largura", "Reverb Width" }, { "Reverb Tom", "Reverb Tone" }, { "Reverb Ducking", "Reverb Ducking" }, { "Reverb Tensão da mola", "Reverb Spring Tension" }, { "Reverb Shimmer: oitava", "Reverb Shimmer: Octave" }, { "Reverb Corte de graves", "Reverb Low Cut" }, { "Reverb Corte de agudos", "Reverb High Cut" },
         { "Delay Largura", "Delay Width" }, { "Delay Fita", "Delay Tape" },
         // v0.25 (pedais e botões novos)
         { "Overdrive Qualidade", "Overdrive Quality" }, { "Overdrive Díodos", "Overdrive Diodes" },
@@ -849,7 +849,7 @@ namespace
         { "Auto-wah Volume", "Auto-wah Volume" },
         { "Pitch", "Pitch" }, { "Pitch Semitons", "Pitch Semitones" }, { "Pitch Afinação fina", "Pitch Fine Tune" }, { "Pitch Mistura", "Pitch Mix" }, { "Pitch 2.ª voz", "Pitch 2nd Voice" }, { "Pitch Semitons 2.ª voz", "Pitch 2nd Voice Semitones" },
         { "Slicer", "Slicer" }, { "Slicer Divisão", "Slicer Division" }, { "Slicer Padrão", "Slicer Pattern" },
-        { "Slicer Profundidade", "Slicer Depth" }, { "Slicer Suavidade", "Slicer Smoothing" }, { "Slicer Forma", "Slicer Shape" }, { "Slicer Estéreo", "Slicer Stereo" },
+        { "Slicer Profundidade", "Slicer Depth" }, { "Slicer Duração", "Slicer Length" }, { "Slicer Suavidade", "Slicer Smoothing" }, { "Slicer Forma", "Slicer Shape" }, { "Slicer Estéreo", "Slicer Stereo" },
         // v0.37 (fase 3): o modo de um só botão do Looper
         { "Loop Um só botão MIDI", "Loop One-Button MIDI" }, { "Loop Botão MIDI", "Loop MIDI Button" },
     };

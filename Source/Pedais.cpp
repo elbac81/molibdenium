@@ -1924,6 +1924,7 @@ void Compressor::prepare (double sampleRate)
     mixNow.reset (sampleRate, 0.05);
     mixNow.setCurrentAndTargetValue (1.0f);
     sustainNow.reset (sampleRate, 0.05);
+    racioNow.reset (sampleRate, 0.05);
     reset();
 }
 
@@ -1963,6 +1964,12 @@ float Compressor::compensacaoDb (float sustain)
     return -gainDb (-20.5f, limiarDb (s), racio (s));
 }
 
+float Compressor::compensacaoDb (float sustain, float racioFixo)
+{
+    const float s = juce::jlimit (0.0f, 10.0f, sustain);
+    return racioFixo > 1.0f ? -gainDb (-20.5f, limiarDb (s), racioFixo) : compensacaoDb (s);
+}
+
 float Compressor::compensacaoDeAntesDb (float sustain)
 {
     const float s = juce::jlimit (0.0f, 10.0f, sustain);
@@ -1970,7 +1977,7 @@ float Compressor::compensacaoDeAntesDb (float sustain)
 }
 
 void Compressor::process (float* d, int n, bool on, float sustain, float level, float attackMs, float releaseMs, float mix,
-                          float filtroHz)
+                          float filtroHz, float racioFixo)
 {
     const bool estava = bypass.isActive();
     bypass.setOn (on);
@@ -1988,7 +1995,14 @@ void Compressor::process (float* d, int n, bool on, float sustain, float level, 
     float threshold = limiarDb (s) + acertoDoPico;
     float ratio = racio (s);
     // A compensação automática, mais o botão Nível (5 = 0 dB).
-    makeup.setTargetValue (juce::Decibels::decibelsToGain (compensacaoDb (s) + (juce::jlimit (0.0f, 10.0f, level) - 5.0f) * dbPorNivel));
+    makeup.setTargetValue (juce::Decibels::decibelsToGain (compensacaoDb (s, racioFixo) + (juce::jlimit (0.0f, 10.0f, level) - 5.0f) * dbPorNivel));
+    // (v1.12) O rácio fixo: desliza 50 ms ao trocar. No Auto, fora das trocas, fica tudo como era (o rácio do Sustain, amostra a amostra).
+    const bool fixo = racioFixo > 1.0f;
+    if (estava && (fixo || eraFixo || racioNow.isSmoothing()))
+        racioNow.setTargetValue (fixo ? racioFixo : ratio);
+    else
+        racioNow.setCurrentAndTargetValue (fixo ? racioFixo : ratio);
+    eraFixo = fixo;
 
     // O passa-alto do detetor (Butterworth, Q 0,707). Ao ligar começa limpo.
     const bool filtra = filtroHz > filtroDesligado;
@@ -2015,6 +2029,8 @@ void Compressor::process (float* d, int n, bool on, float sustain, float level, 
             threshold = limiarDb (a) + acertoDoPico;
             ratio = racio (a);
         }
+        if (fixo || racioNow.isSmoothing())
+            ratio = racioNow.getNextValue();
         float det = x;
         if (filtra)
         {
@@ -4052,7 +4068,7 @@ float Slicer::envolvente (int forma, float dentro)
     return 1.0f;
 }
 
-float Slicer::ganhoMedio (int p, float depth, int forma)
+float Slicer::ganhoMedio (int p, float depth, int forma, float duracao)
 {
     const char* passos = padrao (p);
     const int total = (int) std::strlen (passos);
@@ -4060,6 +4076,9 @@ float Slicer::ganhoMedio (int p, float depth, int forma)
     for (int i = 0; i < total; ++i)
         soam += passos[i] == 'x' ? 1 : 0;
     const float d = juce::jlimit (0.0f, 1.0f, depth);
+    // (A Duração não sobe o volume: passos mais curtos soam mais curtos, não mais fortes. A primeira versão compensava e os cortes
+    // curtos batiam no limitador de saída.)
+    juce::ignoreUnused (duracao);
     const float fracao = (float) soam / (float) total, fundo = 1.0f - d;
     // A potência média de um passo que soa (com a forma; no Corte, 1).
     float soando = 1.0f;
@@ -4117,8 +4136,10 @@ void Slicer::ouveGuitarra (const float* d, int n, float forca)
 }
 
 void Slicer::process (float* mid, float* side, int n, bool on, double passoHz, int padraoN, float depth, float suavidadeMs,
-                      int forma, float estereo)
+                      int forma, float estereo, float duracao)
 {
+    const double dura = juce::jlimit (0.1, 1.0, (double) duracao);
+    const bool curto = dura < 0.999;
     const bool estava = bypass.isActive();
     bypass.setOn (on);
     if (! bypass.isActive())
@@ -4139,7 +4160,7 @@ void Slicer::process (float* mid, float* side, int n, bool on, double passoHz, i
         formaNivel = envolvente (forma, 0.0f);
         pan = 0.0f;
         depthNow.setCurrentAndTargetValue (juce::jlimit (0.0f, 1.0f, depth));
-        ganhoNow.setCurrentAndTargetValue (ganhoMedio (padraoN, depth, forma));
+        ganhoNow.setCurrentAndTargetValue (ganhoMedio (padraoN, depth, forma, duracao));
         estereoNow.setCurrentAndTargetValue (juce::jlimit (0.0f, 1.0f, estereo));
     }
     if (preso >= 0.0)
@@ -4153,7 +4174,7 @@ void Slicer::process (float* mid, float* side, int n, bool on, double passoHz, i
     recomeca = false;
     preso = -1.0;
     depthNow.setTargetValue (juce::jlimit (0.0f, 1.0f, depth));
-    ganhoNow.setTargetValue (ganhoMedio (padraoN, depth, forma));
+    ganhoNow.setTargetValue (ganhoMedio (padraoN, depth, forma, duracao));
     estereoNow.setTargetValue (side != nullptr ? juce::jlimit (0.0f, 1.0f, estereo) : 0.0f);
     const double avanco = juce::jlimit (0.1, 100.0, passoHz) / rate;
     const float passoNivel = 1.0f / juce::jmax (1.0f, juce::jlimit (0.5f, 30.0f, suavidadeMs) * 0.001f * (float) rate);
@@ -4161,7 +4182,7 @@ void Slicer::process (float* mid, float* side, int n, bool on, double passoHz, i
     for (int i = 0; i < n; ++i)
     {
         const int passo = (int) passoPos;
-        const bool soa = passos[passo % total] == 'x';
+        const bool soa = passos[passo % total] == 'x' && (! curto || passoPos - (double) passo < dura);
         const float alvo = soa ? 1.0f : 0.0f;
         const float sobe = entrada > 0 ? juce::jmax (passoNivel, 1.0f / (0.001f * (float) rate)) : passoNivel;
         entrada -= entrada > 0 ? 1 : 0;

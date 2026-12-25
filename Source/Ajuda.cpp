@@ -172,6 +172,7 @@ namespace
             { "comp_level", { "O volume à saída do compressor. O Igualar volume acerta-o por ti.", "The output volume of the compressor. Match volume sets it for you." } },
             { "comp_attack", { "Quanto tempo deixa passar o ataque da palheta antes de comprimir.", "How long it lets the pick attack through before compressing." } },
             { "comp_release", { "Quanto tempo demora a soltar depois de a nota baixar.", "How long it takes to let go after the note gets quieter." } },
+            { "comp_ratio", { "Quanto aperta acima do limiar. Auto: a razão sobe com o Sustain (de 2:1 a 10:1), como sempre. 4:1 é suave; 8:1 e 12:1 apertam a sério; 20:1 é quase um limitador. Com a razão fixa, o Sustain só desce o limiar.", "How hard it squeezes above the threshold. Auto: the ratio rises with Sustain (2:1 to 10:1), as before. 4:1 is gentle; 8:1 and 12:1 squeeze hard; 20:1 is almost a limiter. With a fixed ratio, Sustain only lowers the threshold." } },
             { "comp_filtro", { "Tira os graves ao que o compressor ouve (não ao som): as cordas graves e o palm mute deixam de puxar a compressão das outras notas. A 20 Hz está desligado.", "Removes the lows from what the compressor listens to (not from the sound): low strings and palm mutes stop pulling down the other notes. At 20 Hz it is off." } },
             { "comp_mix", { "Mistura do som comprimido com o direto (100 % = só o comprimido).", "Blend of compressed and dry sound (100 % = compressed only)." } },
 
@@ -307,6 +308,7 @@ namespace
             { "slicer_div", { "A duração de cada passo, em figuras do andamento (1/4 a 1/16).", "The length of each step, as a note value of the tempo (1/4 to 1/16)." } },
             { "slicer_pattern", { "Que passos soam e quais calam (Alternado, Galope, Clave…).", "Which steps play and which are silent (Alternate, Gallop, Clave…)." } },
             { "slicer_depth", { "Quanto desce o volume nos passos calados.", "How far the volume drops on the silent steps." } },
+            { "slicer_duty", { "Quanto de cada passo soa. A 100 % soa o passo todo e os passos seguidos ficam ligados; com menos, cada um fecha antes do fim: notas mais curtas e secas.", "How much of each step sounds. At 100 % the whole step sounds and consecutive steps join; lower, each one closes early: shorter, choppier notes." } },
             { "slicer_smooth", { "A rampa de cada corte: pouca, seco e marcado; muita, mais macio.", "The ramp of each cut: little is sharp and choppy, more is smoother." } },
             { "slicer_forma", { "Como soa cada passo: Corte (plano), Decaimento (morre como uma nota dedilhada) ou Crescendo (nasce em swell).", "How each step sounds: Cut (flat), Decay (dies away like a plucked note) or Swell (fades in)." } },
             { "slicer_ao_tocar", { "Depois de uma pausa, a tua primeira palhetada recomeça o padrão, para nunca cair num passo calado. Desligado, o padrão anda sempre seguido.", "After a pause, your first pick restarts the pattern, so it never lands on a silent step. Off, the pattern just keeps running." } },
@@ -356,6 +358,8 @@ namespace
                               "The colour of the tail: left is darker, right is brighter. In the middle, the usual sound." } },
             { "reverb_duck", { "O reverb baixa enquanto tocas e cresce quando paras: as notas ficam claras e a cauda aparece nos intervalos.",
                                "The reverb drops while you play and blooms when you stop: notes stay clear and the tail fills the gaps." } },
+            { "reverb_mode2", { "Um segundo modo a tocar ao mesmo tempo que o primeiro (por exemplo Mola com Hall, ou Plate com Shimmer), com o mesmo Tamanho. Nenhum: só o primeiro, como sempre. Gasta o dobro do processador no reverb.", "A second mode playing together with the first (for example Spring with Hall, or Plate with Shimmer), with the same Size. None: only the first, as before. Uses twice the CPU on the reverb." } },
+            { "reverb_bal", { "Quanto de cada modo, quando há dois: a 0 só o primeiro, a 100 só o segundo, a meio os dois por igual.", "How much of each mode when two are on: 0 is only the first, 100 only the second, halfway both equally." } },
             { "reverb_width", { "A largura estéreo da cauda: a 100 % é o de sempre, mais baixo a cauda fecha-se para o meio, a 0 fica em mono.",
                                 "The stereo width of the tail: at 100 % it is as usual, lower closes the tail towards the centre, at 0 it is mono." } },
             { "reverb_oitava", { "Só no Shimmer: quanto da cauda soa uma oitava acima. A 0 fica um Hall.", "Shimmer only: how much of the tail sounds an octave up. At 0 it is a Hall." } },
@@ -445,6 +449,7 @@ namespace
 
             // EQ gráfico
             { "geq_on", { "Liga e desliga o EQ gráfico.", "Turns the graphic EQ on and off." } },
+            { "geq_dez", { "Dez bandas mais estreitas (100 Hz a 6,3 kHz, ±12 dB) em vez das sete: para acertos mais finos. Cada modo guarda os seus faders; o pedal desenhado mostra sempre as sete.", "Ten narrower bands (100 Hz to 6.3 kHz, ±12 dB) instead of the seven, for finer adjustments. Each mode keeps its own faders; the drawn pedal always shows the seven." } },
             { "geq_bands", { "5 bandas (graves, corpo, médios, ataque e brilho), 7 bandas de oitava (100 Hz a 6,4 kHz, ±15 dB) ou 10 bandas mais estreitas. Cada modo guarda os seus faders.",
                              "5 bands (bass, body, mids, attack and brightness), 7 octave bands (100 Hz to 6.4 kHz, ±15 dB) or 10 narrower bands. Each mode keeps its own faders." } },
 

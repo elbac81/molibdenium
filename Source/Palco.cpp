@@ -5749,7 +5749,8 @@ namespace
         e.titulo = key;
     if (key == "COMPRESSOR")   e = { "comp_on", { { "comp_sustain", "Sustain" }, { "comp_level", "Nível" },
                                                                        { "comp_attack", "Ataque" }, { "comp_release", "Libertação" },
-                                                                       { "comp_mix", "Mistura (em paralelo)" }, { "comp_filtro", "Filtro (graves)" } } };
+                                                                       { "comp_mix", "Mistura (em paralelo)" }, { "comp_filtro", "Filtro (graves)" },
+                                                                       { "comp_ratio", "Razão" } } };
     else if (key == "OCTAVER")      e = { "oct_on", { { "oct_mode", "Modo" }, { "oct_level", "Oitava abaixo" }, { "oct_up_mix", "Oitava acima" },
                                                                       { "oct_dry", "Direto" } } };
     else if (key == "FUZZ")         e = { "fuzz_on", { { "fuzz_drive", "Drive" }, { "fuzz_tone", "Tom" }, { "fuzz_level", "Nível" },
@@ -5789,7 +5790,7 @@ namespace
                                                                           { "flanger_delay", "Atraso" }, { "flanger_mix", "Mistura" } } };
     else if (key == "SLICER")       e = { "slicer_on", { { "slicer_div", "Divisão" }, { "slicer_pattern", "Padrão" },
                                                                          { "slicer_depth", "Profundidade" }, { "slicer_smooth", "Suavidade" },
-                                                                         { "slicer_forma", "Forma" }, { "slicer_estereo", "Estéreo" },
+                                                                         { "slicer_forma", "Forma" }, { "slicer_estereo", "Estéreo" }, { "slicer_duty", "Duração" },
                                                                          { "slicer_ao_tocar", "Recomeça ao tocar" } } };
     else if (key == "PARAM EQ")
     {
@@ -5808,7 +5809,8 @@ namespace
                                                                          { "reverb_size", "Tamanho" }, { "reverb_mix", "Mistura" },
                                                                          { "reverb_predelay", "Pré-atraso extra" }, { "reverb_tom", "Tom" },
                                                                          { "reverb_duck", "Ducking" }, { "reverb_tensao", "Tensão (mola)" }, { "reverb_oitava", "Shimmer" },
-                                                                         { "reverb_width", "Largura" } } };
+                                                                         { "reverb_width", "Largura" }, { "reverb_mode2", "2.º modo" },
+                                                                         { "reverb_bal", "Equilíbrio (1.º · 2.º)" } } };
     else if (key == "CHORUS")       e = { "chorus_on", { { "chorus_modo", "Modo" }, { "chorus_sync", "Sincronia" }, { "chorus_rate", "Velocidade (livre)" }, { "chorus_depth", "Profundidade" },
                                                                          { "chorus_cor", "Cor" }, { "chorus_mix", "Mistura" } } };
     else if (key == "SINTETIZADOR") e = { "synth_on", { { "synth_wave", "Onda" }, { "synth_pos", "Posição" },
@@ -5847,7 +5849,7 @@ namespace
     }
     else if (key == "EQ")
     {
-        e = { "geq_on", {} };
+        e = { "geq_on", { { "geq_dez", "10 bandas" } } };   // (v1.12) as 10 bandas já existiam, sem maneira de lá chegar
         for (int b = 0; b < fx::GraphicEq::bandCount (eqModo); ++b)
             e.items.push_back ({ BactoneProcessor::eqBandaId (eqModo, b), BactoneProcessor::eqBandaNome (eqModo, b) });
         e.titulo = juce::String::fromUTF8 ("EQ GRÁFICO");
@@ -5904,7 +5906,7 @@ namespace
     {
         auto* c = dynamic_cast<juce::AudioParameterChoice*> (p);
         // (v1.10: as divisões do andamento são até doze, e veem-se sempre todas)
-        return c != nullptr && c->choices.size() >= 2 && c->choices.size() <= (c->paramID.endsWith ("_sync") || c->paramID == "slicer_pattern" || c->paramID == "reverb_mode" ? 12 : 6);
+        return c != nullptr && c->paramID != "comp_ratio" && c->paramID != "reverb_mode2" && c->choices.size() >= 2 && c->choices.size() <= (c->paramID.endsWith ("_sync") || c->paramID == "slicer_pattern" || c->paramID == "reverb_mode" ? 12 : 6);
     }
 }
 
@@ -6177,7 +6179,8 @@ void PainelPropriedades::mostra (const juce::String& novo)
     {
         auto* par = param (pid.toRawUTF8());
         if (par == nullptr || feitos.contains (pid) || pid == onParam || (id == "PEDAL NAM" && ! mostraNoPedalNam (pid))
-            || (pid == "reverb_tensao" && ! reverbNoModo (3)) || (pid == "reverb_oitava" && ! reverbNoModo (5)) || (pid == "chorus_cor" && ! chorusLargo()))
+            || (pid == "reverb_tensao" && ! reverbNoModo (3)) || (pid == "reverb_oitava" && ! reverbNoModo (5)) || (pid == "chorus_cor" && ! chorusLargo())
+            || (pid == "reverb_bal" && ! reverbComDois()))   // (v1.12) o Equilíbrio só com um 2.º modo
             return;
         feitos.add (pid);
         if (dynamic_cast<juce::AudioParameterBool*> (par) != nullptr)
@@ -6226,9 +6229,10 @@ void PainelPropriedades::mostra (const juce::String& novo)
         // As vozes do EQ são onde entra (FRENTE · LOOP · POST); as 7 bandas são botões.
         vozParam = "geq_pos";
         feitos.add ("geq_pos");
-        for (int b = 0; b < 7; ++b)
+        feitos.add ("geq_dez");
+        for (int b = 0; b < fx::GraphicEq::bandCount (eqModo); ++b)   // (v1.12) 7, ou 10 com o interruptor
         {
-            const auto pid = BactoneProcessor::eqBandaId (2, b);
+            const auto pid = BactoneProcessor::eqBandaId (eqModo, b);
             if (auto* par = param (pid))
             {
                 // «EQ 7 bandas 100 Hz» / «7-Band EQ 100 Hz» -> «100 HZ» (já na língua dos nomes)
@@ -6317,6 +6321,19 @@ void PainelPropriedades::mostra (const juce::String& novo)
         };
         addAndMakeVisible (*b);
         acoes.push_back (std::move (b));
+        // (v1.12) «10 bandas»: troca as 7 de oitava pelas 10 de 2/3 de oitava (cada modo guarda os seus faders); a gaveta refaz-se.
+        auto d = std::make_unique<PilulaTexto> (N ("10 BANDAS"));
+        d->peso = 800;
+        d->traduzido = true;
+        d->escolhida = eqModo == 1;
+        d->setComponentID ("eq_dez:");
+        d->onClick = [this]
+        {
+            if (auto* par = proc.params.getParameter ("geq_dez"))
+                par->setValueNotifyingHost (par->getValue() > 0.5f ? 0.0f : 1.0f);
+        };
+        addAndMakeVisible (*d);
+        acoes.push_back (std::move (d));
     }
     if (id == "LOOPER")
     {
@@ -6585,7 +6602,8 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
         return;
     }
     if (id == "REVERB")
-        if (const auto ids = getKnobIds(); ids.contains ("reverb_tensao") != reverbNoModo (3) || ids.contains ("reverb_oitava") != reverbNoModo (5))
+        if (const auto ids = getKnobIds(); ids.contains ("reverb_tensao") != reverbNoModo (3) || ids.contains ("reverb_oitava") != reverbNoModo (5)
+                                         || ids.contains ("reverb_bal") != reverbComDois())
         {
             mostra (id);   // a Tensão aparece com a Mola e o Shimmer com o modo dele
             return;

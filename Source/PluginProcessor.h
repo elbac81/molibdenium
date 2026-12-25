@@ -100,7 +100,12 @@ public:
     // o Flanger sai como o Fuzz: não aparece nas filas nem nos menus, não processa nem tem tecla. O
     // código fica (os testes ligam-no para continuarem a conferi-lo); os presets com ele abrem sem ele.
     static inline bool flangerDisponivel = false;
-    static bool pedalDisponivel (const juce::String& id) { return (fuzzDisponivel || id != "FUZZ") && (flangerDisponivel || id != "FLANGER"); }
+    // v1.12 (pedido do utilizador, 25/12/2026: «remove o pitch, elimina esse pedal»): o Pitch sai como o Fuzz e o Flanger.
+    static inline bool pitchDisponivel = false;
+    static bool pedalDisponivel (const juce::String& id)
+    {
+        return (fuzzDisponivel || id != "FUZZ") && (flangerDisponivel || id != "FLANGER") && (pitchDisponivel || id != "PITCH");
+    }
     void botoesAMeioNoPrograma (juce::ValueTree& tree);
     // Os parâmetros. Os nomes (o que o programa de gravação mostra) ficam na língua dada, que é a
     // escolhida quando o processador se constrói (trocar de língua só lhes chega ao reabrir); os
@@ -334,7 +339,7 @@ public:
     static const char* eqBandaNome (int modo, int b) { return modo == 1 ? graphicEq10Names[(size_t) b] : modo == 2 ? graphicEq7Names[(size_t) b] : graphicEqNames[(size_t) b]; }
     // v0.49: só o de 7 bandas (o Seven Sisters). O "geq_bands" fica para os presets antigos, que
     // passam às 7 bandas ao carregar (PresetManager::sanitise).
-    int eqModo() const { return 2; }
+    int eqModo() const { return params.getRawParameterValue ("geq_dez")->load() > 0.5f ? 1 : 2; }   // (v1.12) 7 bandas, ou 10 com o interruptor
     static const juce::StringArray synthWaveNames, synthPosNames, octModeNames;   // octModeNames: os modos do Octaver
     static const juce::StringArray octKeyNames;   // as teclas de oitava do Octaver: Segurar ou Trinco
     float getSynthHz() const { return guitarSynth.getTrackedHz(); }
@@ -1018,6 +1023,12 @@ private:
 
     // Reverb: o Hall (fx::ReverbAlgoritmico); o wet sai com a Mistura em reverbWetGain.
     fx::ReverbAlgoritmico reverbAlg;
+    // (v1.12) Um 2.º modo ao mesmo tempo ("reverb_mode2"; 0 = nenhum, o de sempre): outro reverb igual, com a mesma entrada e o mesmo
+    // Tamanho; os dois misturam-se pela potência ("reverb_bal"). Entra e sai em rampa (50 ms).
+    fx::ReverbAlgoritmico reverbAlg2;
+    juce::SmoothedValue<float> reverb2Gain, reverb2Bal;
+    bool reverb2Ativo = false;
+    int reverb2Modo = 0;
     fx::ReverbAlgoritmico::Ajustes reverbAjustes;
     juce::SmoothedValue<float> reverbWetGain;
     bool reverbAlgAtivo = false;
@@ -1031,7 +1042,7 @@ private:
     juce::int64 revSilencio = 0;
     juce::SmoothedValue<float> reverbDry, reverbPredelay;
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear> reverbDelay;
-    juce::AudioBuffer<float> reverbWet, reverbIn;
+    juce::AudioBuffer<float> reverbWet, reverbIn, reverbWet2;
     // v0.49: corte de graves e de agudos na cauda do reverb (só correm com um deles fora do extremo).
     std::array<fx::BiquadSuave, 2> reverbCorteG, reverbCorteA;
     double reverbCorteTaxa = 0.0;   // a taxa para que os dois filtros foram feitos

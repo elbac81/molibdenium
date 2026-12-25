@@ -191,12 +191,12 @@ juce::StringArray PedalDesenhado::paramsNaCara (const juce::String& id)
     if (it != botoesDe().end())
         l = it->second;
     if (id == "OCTAVER")   l.add ("oct_mode");   // (13/12/2026: o Dry Cut saiu)
-    if (id == "COMPRESSOR") l.add ("comp_filtro");   // (v1.08: sem «Todos os ajustes ›» não se chegava a ele)
+    if (id == "COMPRESSOR") l.addArray ({ "comp_filtro", "comp_ratio" });   // (v1.08: sem «Todos os ajustes ›» não se chegava a ele)
     if (id == "TREMOLO")   l.addArray ({ "trem_wave", "trem_sync", "trem_modo" });
     // (v1.08, pedido do utilizador: «põe à vista») Existiam desde as v0.95 a v0.97 e só o «Todos os ajustes ›», que saiu, os mostrava.
     if (id == "DELAY")     l.addArray ({ "delay_sync", "delay_tipo" });   // (v1.12: a Sincronia primeiro, nas pílulas; o Tipo no 2.º seletor)
     if (id == "CHORUS")    l.addArray ({ "chorus_cor", "chorus_modo", "chorus_sync" });   // (v1.10 e v1.11)
-    if (id == "REVERB")    l.addArray ({ "reverb_tom", "reverb_duck", "reverb_width", "reverb_tensao", "reverb_oitava", "reverb_hold" });
+    if (id == "REVERB")    l.addArray ({ "reverb_tom", "reverb_duck", "reverb_width", "reverb_tensao", "reverb_oitava", "reverb_hold", "reverb_mode2", "reverb_bal" });
     if (id == "BOOST")     l.insert (1, "boost_graves");
     // (v0.88) O Corte de agudos e o Brilho: sem «Todos os ajustes ›», só na gaveta se chega a eles.
     if (id == "OVERDRIVE") l.addArray ({ "od_hicut", "od_bright" });
@@ -493,7 +493,7 @@ juce::String PedalDesenhado::assinatura() const
         s << (luzAcesa (i) ? '1' : '0');
     if (id == "OVERDRIVE")
         s << 'c' << juce::roundToInt (proc.luzCorteOd() * 8.0f);   // (v0.91) a luz de corte
-    if (auto* p = param ("geq_bands"))
+    if (auto* p = param ("geq_dez"))
         s << 'b' << p->getValue();
     if (auto* p = param ("delay_sync"))
         s << 's' << p->getValue();
@@ -715,8 +715,8 @@ void PedalDesenhado::paint (juce::Graphics& g)
     {
         // As 7 bandas: a curva pelos cursores, os cursores e os valores por baixo. Com 5 ou 10 bandas
         // escolhidas, os faders ficam esbatidos (um toque passa às 7).
-        auto* bandas = param ("geq_bands");
-        const bool sete = bandas == nullptr || juce::roundToInt (bandas->convertFrom0to1 (bandas->getValue())) == 2;
+        auto* dez = param ("geq_dez");   // (v1.12) com as 10 bandas ligadas na gaveta
+        const bool sete = dez == nullptr || dez->getValue() < 0.5f;
         const float alfa = sete ? 1.0f : 0.35f;
         std::array<juce::Point<float>, 7> pts;
         for (int b = 0; b < 7; ++b)
@@ -785,8 +785,8 @@ void PedalDesenhado::mouseDown (const juce::MouseEvent& e)
     else if (alvo.tipo == Tipo::fader)
     {
         // Os faders do EQ: tocar passa às 7 bandas e o cursor vai para onde se tocou.
-        if (auto* b = param ("geq_bands"); b != nullptr && juce::roundToInt (b->convertFrom0to1 (b->getValue())) != 2)
-            poe ("geq_bands", b->convertTo0to1 (2.0f));
+        if (auto* b = param ("geq_dez"); b != nullptr && b->getValue() > 0.5f)
+            poe ("geq_dez", 0.0f);
         if (auto* p = param (BactoneProcessor::eqBandaId (2, alvo.i)))
             p->beginChangeGesture();
         mouseDrag (e);

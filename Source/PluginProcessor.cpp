@@ -645,6 +645,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // interruptor): no loop, depois do modelo (o de sempre), ou em frente do amp, a entrar no modelo;
     // v0.29: em POST, no fim de tudo (pedido do utilizador). A opção nova vai no fim: os índices
     // de antes não mudam.
+    // (v1.12) As 10 bandas (100 Hz a 6,3 kHz, de 2/3 de oitava, ±12 dB) em vez das 7: um interruptor novo, para os estados de antes
+    // (com o "geq_bands" que tiverem) continuarem nas 7. Cada modo guarda os seus faders.
+    layout.add (toggle ("geq_dez", juce::String::fromUTF8 ("EQ gráfico 10 bandas").toRawUTF8(), false));
     layout.add (choice ("geq_pos", juce::String::fromUTF8 ("EQ gráfico Posição"),
                                                         juce::StringArray { "Loop", "Frente do amp", "Post" }, 0));
 
@@ -760,6 +763,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("comp_mix", "Compressor Mistura", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));
     // v0.98: o filtro do detetor (passa-alto; 20 Hz = desligado, o de sempre).
     layout.add (ranged ("comp_filtro", "Compressor Filtro", hz (20.0f, 400.0f, 100.0f), 20.0f, "Hz"));
+    // (v1.12) A razão: Auto = a do Sustain (o de sempre); as outras fixam-na e o Sustain só desce o limiar.
+    layout.add (choice ("comp_ratio", juce::String::fromUTF8 ("Compressor Razão").toRawUTF8(), StringArray { "Auto", "4:1", "8:1", "12:1", "20:1" }, 0));
     // v0.25: a Qualidade do Overdrive e do Fuzz (sobreamostragem: menos aliasing, um pouco de
     // latência). Normal é o som de sempre.
     layout.add (choice ("od_quality", "Overdrive Qualidade", odQualityNames, 0));
@@ -794,6 +799,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (toggle ("reverb_hold", "Reverb Hold", false));
     // v0.58: o modo (Hall, Sala ou Ambiente; ver o Reverb.h).
     layout.add (choice ("reverb_mode", "Reverb Modo", StringArray { "Hall", "Sala", "Ambiente", "Mola", "Plate", "Shimmer", "Catedral", "Cortada" }, 0));   // (v1.12: Catedral e Cortada)
+    // (v1.12) Dois modos ao mesmo tempo: o 2.º (Nenhum = o de sempre) e quanto de cada um (0 = só o 1.º, 100 = só o 2.º).
+    layout.add (choice ("reverb_mode2", "Reverb 2.º modo", StringArray { "Nenhum", "Hall", "Sala", "Ambiente", "Mola", "Plate", "Shimmer", "Catedral", "Cortada" }, 0));
+    layout.add (ranged ("reverb_bal", juce::String::fromUTF8 ("Reverb Equilíbrio").toRawUTF8(), { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     layout.add (ranged ("delay_lowcut", "Delay Corte de graves", hz (20.0f, 800.0f, 120.0f), fx::Delay::graveOrigem, "Hz"));
     layout.add (ranged ("delay_highcut", "Delay Corte de agudos", hz (1000.0f, 20000.0f, 4000.0f), fx::Delay::agudoOrigem, "Hz"));
     layout.add (ranged ("delay_duck", "Delay Ducking", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
@@ -863,6 +871,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // v0.96: a forma de cada passo e os passos a alternar entre a esquerda e a direita.
     layout.add (choice ("slicer_forma", "Slicer Forma", StringArray { "Corte", "Decaimento", "Crescendo" }, 0));
     layout.add (ranged ("slicer_estereo", juce::String::fromUTF8 ("Slicer Estéreo").toRawUTF8(), { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
+    layout.add (ranged ("slicer_duty", juce::String::fromUTF8 ("Slicer Duração").toRawUTF8(), { 10.0f, 100.0f, 0.1f }, 100.0f, "%"));   // (v1.12) 100 = o passo todo
 
     // v0.37: o modo de um só botão do Looper (ver loop::BotaoUnico) e o botão que o MIDI learn liga a
     // um pedal (não é automatizável: o anfitrião não carrega em botões de pé).
@@ -1121,6 +1130,12 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 
     reverbAlg.prepare (sampleRate, samplesPerBlock);
     reverbAlgAtivo = false;
+    reverbAlg2.prepare (sampleRate, samplesPerBlock);
+    reverb2Ativo = false;
+    reverb2Gain.reset (sampleRate, 0.05);
+    reverb2Gain.setCurrentAndTargetValue (0.0f);
+    reverb2Bal.reset (sampleRate, 0.05);
+    reverb2Bal.setCurrentAndTargetValue (0.5f);
     reverbWetGain.reset (sampleRate, 0.05);
     reverbEntra.reset (sampleRate, 0.02);
     revCauda = false;
@@ -1129,6 +1144,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     reverbDelay.prepare (stereo);
     reverbDelay.reset();
     reverbWet.setSize (2, samplesPerBlock);
+    reverbWet2.setSize (2, samplesPerBlock);
     reverbIn.setSize (2, samplesPerBlock);
     reverbDry.reset (sampleRate, 0.05);
     reverbPredelay.reset (sampleRate, 0.1);
@@ -1455,6 +1471,36 @@ void BactoneProcessor::processReverb (juce::AudioBuffer<float>& buffer, int numC
         reverbAlg.process (reverbIn.getReadPointer (0), numChannels > 1 ? reverbIn.getReadPointer (1) : nullptr,
                            reverbWet.getWritePointer (0), numChannels > 1 ? reverbWet.getWritePointer (1) : nullptr,
                            numSamples, reverbAjustes);
+        // (v1.12) O 2.º modo: o mesmo que entra, noutro reverb, e os dois somados pela potência (a meio, cada um a 0,707).
+        {
+            const int modo2 = juce::jlimit (0, fx::ReverbAlgoritmico::numModos, (int) rawParam ("reverb_mode2")->load());
+            if (modo2 > 0)
+                reverb2Modo = modo2 - 1;
+            reverb2Gain.setTargetValue (modo2 > 0 ? 1.0f : 0.0f);
+            reverb2Bal.setTargetValue (rawParam ("reverb_bal")->load() * 0.01f);
+            const bool ha2 = reverb2Gain.isSmoothing() || reverb2Gain.getTargetValue() > 0.0f;
+            if (ha2)
+            {
+                if (! reverb2Ativo)
+                {
+                    reverbAlg2.reset();
+                    reverb2Bal.setCurrentAndTargetValue (reverb2Bal.getTargetValue());
+                }
+                auto aj2 = reverbAjustes;
+                aj2.modo = reverb2Modo;
+                reverbWet2.setSize (2, numSamples, false, false, true);
+                reverbAlg2.process (reverbIn.getReadPointer (0), numChannels > 1 ? reverbIn.getReadPointer (1) : nullptr,
+                                    reverbWet2.getWritePointer (0), numChannels > 1 ? reverbWet2.getWritePointer (1) : nullptr, numSamples, aj2);
+                for (int i = 0; i < numSamples; ++i)
+                {
+                    const float g2 = reverb2Gain.getNextValue(), ang = juce::MathConstants<float>::halfPi * reverb2Bal.getNextValue();
+                    const float w1 = 1.0f + g2 * (std::cos (ang) - 1.0f), w2 = g2 * std::sin (ang);
+                    for (int ch = 0; ch < numChannels; ++ch)
+                        reverbWet.getWritePointer (ch)[i] = w1 * reverbWet.getSample (ch, i) + w2 * reverbWet2.getSample (ch, i);
+                }
+            }
+            reverb2Ativo = ha2;
+        }
         // (v0.86) Ducking: a cauda baixa enquanto se toca e sobe quando se para (a envolvente do som
         // direto, como no delay: todo o ducking a partir de -34 dBFS, nada abaixo de -54 dBFS).
         const float duck = rawParam ("reverb_duck")->load() * 0.01f;
@@ -1505,6 +1551,11 @@ void BactoneProcessor::processReverb (juce::AudioBuffer<float>& buffer, int numC
         }
     }
     reverbAlgAtivo = algAtivo;
+    if (! algAtivo && reverb2Ativo)
+    {
+        reverb2Ativo = false;
+        reverb2Gain.setCurrentAndTargetValue (0.0f);
+    }
     cortaReverb (numChannels, numSamples);
 
     for (int i = 0; i < numSamples; ++i)
@@ -3638,6 +3689,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         delayReverso.reset();
         delayCauda.adormece();
         reverbAlg.reset();
+        reverbAlg2.reset();
+        reverb2Ativo = false;
         reverbDelay.reset();
         chorus.reset();
         chorusRight.reset();
@@ -3916,7 +3969,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 compressor.process (mono.getChannelPointer (0), numSamples, pCompOn->load() > 0.5f,
                                     pCompSustain->load(), pCompLevel->load(), rawParam ("comp_attack")->load(),
                                     rawParam ("comp_release")->load(), rawParam ("comp_mix")->load() * 0.01f,
-                                    rawParam ("comp_filtro")->load());
+                                    rawParam ("comp_filtro")->load(),
+                                    std::array<float, 5> { 0.0f, 4.0f, 8.0f, 12.0f, 20.0f }[(size_t) juce::jlimit (0, 4, (int) rawParam ("comp_ratio")->load())]);
                 if (igualarComp.depois (mono.getChannelPointer (0), numSamples, pCompOn->load() > 0.5f, getSampleRate()))
                     triggerAsyncUpdate();
                 break;
@@ -4113,7 +4167,9 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 autoWah.process (mono.getChannelPointer (0), numSamples, v ("awah_on") > 0.5f, aw);
                 break;
             }
-            case pPitch:   // v0.34
+            case pPitch:   // v0.34; v1.12: saiu (ver pitchDisponivel)
+                if (! pitchDisponivel)
+                    break;
                 pitchShifter.segundaVoz (rawParam ("pitch_v2")->load() > 0.5f, rawParam ("pitch_semi2")->load());
                 pitchShifter.process (mono.getChannelPointer (0), numSamples, rawParam ("pitch_on")->load() > 0.5f,
                                       rawParam ("pitch_semi")->load(), rawParam ("pitch_cents")->load(),
@@ -4280,7 +4336,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 slicer.ouveGuitarra (arpInput.getReadPointer (0), numSamples, autoWah.getForca());
             slicer.process (mono.getChannelPointer (0), chorusSide.getWritePointer (0), numSamples, v ("slicer_on") > 0.5f,
                             slicerPassoHz (hostBpmNow), (int) v ("slicer_pattern"), v ("slicer_depth") * 0.01f, v ("slicer_smooth"),
-                            (int) v ("slicer_forma"), numOut >= 2 ? v ("slicer_estereo") * 0.01f : 0.0f);
+                            (int) v ("slicer_forma"), numOut >= 2 ? v ("slicer_estereo") * 0.01f : 0.0f, v ("slicer_duty") * 0.01f);
         }
         else
         {
@@ -4807,13 +4863,20 @@ const juce::StringArray& BactoneProcessor::pedaisDasFilas()
         l.addArray ({ "DELAY", "REVERB" });
         return l;
     }();
-    // (as quatro combinações do Fuzz e do Flanger, feitas uma vez)
-    static const juce::StringArray variantes[4] = {
-        [] { auto l = todos; l.removeString ("FUZZ"); l.removeString ("FLANGER"); return l; }(),
-        [] { auto l = todos; l.removeString ("FLANGER"); return l; }(),
-        [] { auto l = todos; l.removeString ("FUZZ"); return l; }(),
-        todos };
-    return variantes[(fuzzDisponivel ? 1 : 0) + (flangerDisponivel ? 2 : 0)];
+    // (as oito combinações do Fuzz, do Flanger e do Pitch, feitas uma vez)
+    static const std::array<juce::StringArray, 8> variantes = []
+    {
+        std::array<juce::StringArray, 8> v;
+        for (int k = 0; k < 8; ++k)
+        {
+            v[(size_t) k] = todos;
+            if ((k & 1) == 0) v[(size_t) k].removeString ("FUZZ");
+            if ((k & 2) == 0) v[(size_t) k].removeString ("FLANGER");
+            if ((k & 4) == 0) v[(size_t) k].removeString ("PITCH");
+        }
+        return v;
+    }();
+    return variantes[(size_t) ((fuzzDisponivel ? 1 : 0) + (flangerDisponivel ? 2 : 0) + (pitchDisponivel ? 4 : 0))];
 }
 
 const juce::StringArray& BactoneProcessor::naFilaDeOrigem()

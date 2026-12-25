@@ -1485,6 +1485,36 @@ static void testeSemFuzz (double sr, int bloco)
     BactoneProcessor::fuzzDisponivel = true;
 }
 
+// --- v1.12: o Pitch saiu (pedido do utilizador): como o Flanger ---
+
+static void testeSemPitch (double sr, int bloco)
+{
+    BactoneProcessor::pitchDisponivel = false;
+    verifica (! BactoneProcessor::pedaisDasFilas().contains ("PITCH") && BactoneProcessor::pedaisDasFilas().contains ("OCTAVER") && ! BactoneProcessor::pedalDisponivel ("PITCH"),
+              "sem pitch: não está na lista dos pedais");
+    auto passa = [&] (bool ligado, bool& naFila)
+    {
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.params.getParameter ("pitch_on")->setValueNotifyingHost (ligado ? 1.0f : 0.0f);
+        p.params.getParameter ("pitch_mix")->setValueNotifyingHost (1.0f);
+        p.setNaFila ("PITCH", true);
+        p.prepareToPlay (sr, bloco);
+        naFila = p.getNaFila (0).contains ("PITCH") || p.getNaFila (1).contains ("PITCH");
+        return processaFrase (p, sr, bloco);
+    };
+    bool naFilaLigado = true, naFilaDesligado = true;
+    const auto com = passa (true, naFilaLigado), sem = passa (false, naFilaDesligado);
+    float dif = 0.0f;
+    for (int ch = 0; ch < com.getNumChannels(); ++ch)
+        for (int i = 0; i < com.getNumSamples(); ++i)
+            dif = juce::jmax (dif, std::abs (com.getSample (ch, i) - sem.getSample (ch, i)));
+    std::printf ("      Sem pitch: diferença entre pitch_on 1 e 0 = %.2g\n", dif);
+    verifica (dif == 0.0f, "sem pitch: ligá-lo (um preset antigo) não muda o som");
+    verifica (! naFilaLigado && ! naFilaDesligado, "sem pitch: não aparece nas filas, mesmo ligado ou guardado na fila");
+    BactoneProcessor::pitchDisponivel = true;
+}
+
 // --- v0.99: o Flanger saiu (pedido do utilizador): não aparece, não processa, um preset com ele soa sem ele ---
 
 static void testeSemFlanger (double sr, int bloco)
@@ -1560,6 +1590,7 @@ int main (int argc, char** argv)
     // O Fuzz saiu por agora (v0.49), mas os testes de som dele continuam (testeSemFuzz vê-o fora).
     BactoneProcessor::fuzzDisponivel = true;
     BactoneProcessor::flangerDisponivel = true;   // v0.99: saiu, mas os testes dele continuam (testeSemFlanger vê-o fora)
+    BactoneProcessor::pitchDisponivel = true;     // v1.12: idem (testeSemPitch)
     NamModel::guardaMedidasEm ({});   // só em memória, sem mexer nas medidas de quem corre os testes
     const double sr = 48000.0;
     const int bloco = 256;
@@ -2473,6 +2504,7 @@ int main (int argc, char** argv)
                 youtube::fabrica() = [] { return std::make_unique<testeYoutube::Falso>(); };
         BactoneProcessor::fuzzDisponivel = false;   // as capturas mostram o programa como sai
         BactoneProcessor::flangerDisponivel = false;
+        BactoneProcessor::pitchDisponivel = false;
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
         p.prepareToPlay (sr, bloco);
@@ -6670,6 +6702,71 @@ int main (int argc, char** argv)
     }
 
     {
+        // (v1.12) As 10 bandas do EQ gráfico: de origem são as 7 (o de sempre); com o interruptor, o processador usa as 10 e a gaveta mostra-as.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, 48000.0, 256);
+        p.prepareToPlay (48000.0, 256);
+        auto editor = abreEditor (p);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        const bool sete = p.eqModo() == 2;
+        stage->abrePropriedades ("EQ");
+        const auto botoes7 = stage->getPainelPropriedades().getKnobs().size();
+        if (auto* q = p.params.getParameter ("geq_dez"))
+            q->setValueNotifyingHost (1.0f);
+        stage->refresh ({}, {}, {}, {});
+        const auto botoes10 = stage->getPainelPropriedades().getKnobs().size();
+        const bool dez = p.eqModo() == 1;
+        if (auto* q = p.params.getParameter ("geq_dez"))
+            q->setValueNotifyingHost (0.0f);
+        stage->refresh ({}, {}, {}, {});
+        std::printf ("      EQ: %d faders com as 7 bandas, %d com as 10, %d de volta\n", (int) botoes7, (int) botoes10, (int) stage->getPainelPropriedades().getKnobs().size());
+        verifica (sete && dez && botoes7 == 7 && botoes10 == 10 && stage->getPainelPropriedades().getKnobs().size() == 7 && p.eqModo() == 2,
+                  "EQ (v1.12): o interruptor das 10 bandas troca o modo e a gaveta mostra os 10 faders; de origem são as 7");
+    }
+
+    {
+        // (v1.12) A razão do Compressor. Auto é o de sempre, amostra a amostra; com a razão fixa, uma nota forte desce mais a 20:1 do que a 4:1
+        // e o volume de uma guitarra normal fica perto (a compensação acompanha); trocar a tocar não dá salto.
+        const double sr = 48000.0;
+        const int bloco = 256, n = (int) (sr * 2.0);
+        auto corre = [&] (float nivel, float racioDe, float racioPara)
+        {
+            fx::Compressor c;
+            c.prepare (sr);
+            std::vector<float> x ((size_t) n);
+            for (int i = 0; i < n; ++i)
+                x[(size_t) i] = nivel * (float) std::sin (juce::MathConstants<double>::twoPi * 220.0 * i / sr);
+            for (int pos = 0; pos < n; pos += bloco)
+                c.process (x.data() + pos, juce::jmin (bloco, n - pos), true, 6.0f, 5.0f, 5.0f, 150.0f, 1.0f, 20.0f, pos < n / 2 ? racioDe : racioPara);
+            return x;
+        };
+        auto semRacio = [&]
+        {
+            fx::Compressor c;
+            c.prepare (sr);
+            std::vector<float> x ((size_t) n);
+            for (int i = 0; i < n; ++i)
+                x[(size_t) i] = 0.5f * (float) std::sin (juce::MathConstants<double>::twoPi * 220.0 * i / sr);
+            for (int pos = 0; pos < n; pos += bloco)
+                c.process (x.data() + pos, juce::jmin (bloco, n - pos), true, 6.0f, 5.0f);
+            return x;
+        };
+        const auto rms = [&] (const std::vector<float>& v) { double e = 1.0e-20; for (int i = n * 3 / 4; i < n; ++i) e += (double) v[(size_t) i] * v[(size_t) i]; return 10.0 * std::log10 (e / (n / 4)); };
+        const bool igual = corre (0.5f, 0.0f, 0.0f) == semRacio();
+        const double forte4 = rms (corre (0.7f, 4.0f, 4.0f)), forte20 = rms (corre (0.7f, 20.0f, 20.0f));
+        const double normalAuto = rms (corre (0.08f, 0.0f, 0.0f)), normal4 = rms (corre (0.08f, 4.0f, 4.0f)), normal20 = rms (corre (0.08f, 20.0f, 20.0f));
+        const auto troca = corre (0.5f, 4.0f, 20.0f);
+        double salto = 0.0;
+        for (int i = n / 2 - 200; i < n / 2 + (int) (sr * 0.2); ++i)
+            salto = juce::jmax (salto, (double) std::abs (troca[(size_t) i] - 2.0f * troca[(size_t) i - 1] + troca[(size_t) i - 2]));
+        std::printf ("      Compressor, nota forte: 4:1 %.1f dB, 20:1 %.1f dB; guitarra normal: Auto %.1f, 4:1 %.1f, 20:1 %.1f dB; trocar de 4:1 para 20:1: maior salto %.5f\n",
+                     forte4, forte20, normalAuto, normal4, normal20, salto);
+        // (a nota forte contra a guitarra normal: a 4:1 ficam ~5 dB uma da outra, a 20:1 ~1 dB)
+        verifica (igual && (forte20 - normal20) < (forte4 - normal4) - 2.5 && std::abs (normal4 - normalAuto) < 3.0 && std::abs (normal20 - normalAuto) < 3.0 && salto < 0.004,
+                  "compressor (v1.12): a razão fixa aperta mais as notas fortes, ao volume do Auto numa guitarra normal, e trocar a tocar não dá salto");
+    }
+
+    {
         // (v1.12) Os modos novos do Reverb. A Cortada: um bloco que não decai durante a duração (0,3 s com o Tamanho a meio) e 40 dB abaixo
         // 0,25 s depois de acabar. A Catedral: a cauda dura mais do que a do Hall e é mais escura. Os dois ao volume do Hall (ruído, ±1,5 dB).
         using R = fx::ReverbAlgoritmico;
@@ -6724,6 +6821,47 @@ int main (int argc, char** argv)
         verifica (catCai < hallCai - 8.0 && agudos (catedral, 0.5, 0.8) < agudos (hall, 0.5, 0.8) && R::t60Modo (R::modoCatedral, 1.0f) > 11.0f,
                   "reverb (v1.12): a Catedral dura mais do que o Hall e é mais escura");
         verifica (std::abs (volCat) < 1.5 && std::abs (volCor) < 1.5 && R::numModos == 8, "reverb (v1.12): a Catedral e a Cortada ao volume do Hall");
+        {
+            // (v1.12) Dois modos ao mesmo tempo, no processador: sem 2.º modo é o de sempre, amostra a amostra; com a Mola e o Hall a meio, o
+            // volume fica entre os dois sozinhos (±1,5 dB do Hall); com o Equilíbrio a 0 é só o 1.º; ligar o 2.º a tocar não dá salto.
+            auto corre = [&] (int modo, int modo2, float bal, bool trocaAMeio)
+            {
+                BactoneProcessor p;
+                p.setPlayConfigDetails (1, 2, sr, bloco);
+                auto poe = [&] (const char* id, float v) { auto* q = p.params.getParameter (id); q->setValueNotifyingHost (q->convertTo0to1 (v)); };
+                poe ("reverb_on", 1.0f); poe ("reverb_mix", 100.0f); poe ("reverb_mode", (float) modo); poe ("reverb_bal", bal); poe ("gate_on", 0.0f);
+                poe ("reverb_mode2", trocaAMeio ? 0.0f : (float) modo2);
+                p.prepareToPlay (sr, bloco);
+                const int total = (int) (sr * 3.0);
+                std::vector<float> sai ((size_t) total);
+                juce::MidiBuffer midi;
+                for (int pos = 0; pos < total; pos += bloco)
+                {
+                    if (trocaAMeio && pos >= total / 2)
+                        poe ("reverb_mode2", (float) modo2);
+                    juce::AudioBuffer<float> b (2, bloco);
+                    for (int i = 0; i < bloco; ++i)
+                        b.setSample (0, i, 0.2f * (float) std::sin (juce::MathConstants<double>::twoPi * 220.0 * (pos + i) / sr));
+                    b.copyFrom (1, 0, b, 0, 0, bloco);
+                    p.processBlock (b, midi);
+                    for (int i = 0; i < bloco && pos + i < total; ++i)
+                        sai[(size_t) (pos + i)] = b.getSample (0, i);
+                }
+                return sai;
+            };
+            const auto rms = [&] (const std::vector<float>& v) { double e = 1.0e-20; for (size_t i = v.size() * 2 / 3; i < v.size(); ++i) e += (double) v[i] * v[i]; return 10.0 * std::log10 (e / (double) (v.size() / 3)); };
+            const auto soHall = corre (0, 0, 50.0f, false), soMola = corre (3, 0, 50.0f, false), dois = corre (3, 1, 50.0f, false), balZero = corre (3, 1, 0.0f, false);
+            const auto troca = corre (3, 1, 50.0f, true);
+            double salto = 0.0, difZero = 0.0;
+            for (size_t i = troca.size() / 2 - 100; i < troca.size() / 2 + (size_t) (sr * 0.2); ++i)
+                salto = juce::jmax (salto, (double) std::abs (troca[i] - 2.0f * troca[i - 1] + troca[i - 2]));
+            for (size_t i = 0; i < soMola.size(); ++i)
+                difZero = juce::jmax (difZero, (double) std::abs (soMola[i] - balZero[i]));
+            std::printf ("      Reverb com dois modos (só o reverb): Hall %.1f dB, Mola %.1f dB, os dois a meio %.1f dB; Equilíbrio a 0 contra só a Mola: diferença %.6f; ligar o 2.º a tocar: maior salto %.5f\n",
+                         rms (soHall), rms (soMola), rms (dois), difZero, salto);
+            verifica (std::abs (rms (dois) - rms (soHall)) < 2.5 && std::abs (rms (dois) - rms (soMola)) < 2.5 && difZero < 1.0e-4 && salto < 0.01,
+                      "reverb (v1.12): dois modos ao mesmo tempo somam pela potência, o Equilíbrio a 0 é só o primeiro e ligar o segundo a tocar não dá salto");
+        }
     }
 
     {
@@ -6780,6 +6918,32 @@ int main (int argc, char** argv)
             vistos.add (pd);
         }
         verifica (padroes, "slicer (v1.12): doze padrões de 16 passos, todos diferentes");
+        {
+            // (v1.12) A Duração: a 100 % é o de sempre, amostra a amostra; a 50 % o som está aberto cerca de metade do tempo dos passos que
+            // soam (padrão Corrida, 14 de 16) e o volume médio fica perto.
+            auto fatia = [&] (float duracao, bool comParametro)
+            {
+                fx::Slicer s;
+                s.prepare (sr);
+                std::vector<float> x ((size_t) n, 0.25f), lado ((size_t) n, 0.0f);
+                for (int pos = 0; pos < n; pos += bloco)
+                {
+                    if (comParametro)
+                        s.process (x.data() + pos, lado.data() + pos, juce::jmin (bloco, n - pos), true, 8.0, 10, 1.0f, 3.0f, fx::Slicer::corte, 0.0f, duracao);
+                    else
+                        s.process (x.data() + pos, lado.data() + pos, juce::jmin (bloco, n - pos), true, 8.0, 10, 1.0f, 3.0f);
+                }
+                return x;
+            };
+            const auto inteiro = fatia (1.0f, true), deSempre = fatia (1.0f, false), metade = fatia (0.5f, true);
+            auto aberto = [&] (const std::vector<float>& v) { const float teto = *std::max_element (v.begin(), v.end()); int c = 0; for (float a : v) c += a > 0.5f * teto ? 1 : 0; return (double) c / (double) v.size(); };
+            const double potInteiro = 10.0 * std::log10 (energia (inteiro, 0, n)), potMetade = 10.0 * std::log10 (energia (metade, 0, n));
+            std::printf ("      Slicer Duração: aberto %.0f %% do tempo a 100 %% e %.0f %% a 50 %%; volume %+.1f dB\n", 100.0 * aberto (inteiro), 100.0 * aberto (metade), potMetade - potInteiro);
+            const float picoInteiro = *std::max_element (inteiro.begin(), inteiro.end()), picoMetade = *std::max_element (metade.begin(), metade.end());
+            verifica (inteiro == deSempre && std::abs (aberto (inteiro) - 14.0 / 16.0) < 0.04 && std::abs (aberto (metade) - 7.0 / 16.0) < 0.05
+                          && potMetade < potInteiro - 1.5 && std::abs (picoMetade - picoInteiro) < 0.01f * picoInteiro,
+                      "slicer (v1.12): a Duração encurta cada passo sem subir os picos (não compensa o volume), e a 100 % é o de sempre");
+        }
     }
 
     {
@@ -10594,6 +10758,7 @@ int main (int argc, char** argv)
             testeSemBiblioteca();
             testeSemFuzz (sr, bloco);
             testeSemFlanger (sr, bloco);
+            testeSemPitch (sr, bloco);
             testaPedaisNovos (sr, bloco);
             testaOverdrive (sr, bloco);
             testaCapturaOd (sr, bloco);
