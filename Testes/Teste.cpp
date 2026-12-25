@@ -16852,6 +16852,35 @@ int main (int argc, char** argv)
         lista.escolhe (opcao (lista.menu, "Tirar dos favoritos"));
         const bool tirou = ! opcoes (stage->ampMenu (0).menu).joinIntoString ("\n").contains ("5000");
 
+        // (v1.12) «Só as melhores capturas»: sem notas a opção não aparece; com notas, esconde as fracas e as sem nota, menos a que está a tocar.
+        const bool semNotas = opcao (stage->ampMenu (0).menu, juce::String::fromUTF8 ("Só as melhores capturas")) == 0;
+        auto daNota = [&] (const juce::File& f, double esr)
+        {
+            auto json = juce::JSON::parse (f.loadFileAsString());
+            if (json["metadata"].getDynamicObject() == nullptr)
+                json.getDynamicObject()->setProperty ("metadata", juce::var (new juce::DynamicObject()));
+            auto* treino = new juce::DynamicObject();
+            treino->setProperty ("validation_esr", esr);
+            json["metadata"].getDynamicObject()->setProperty ("training", juce::var (treino));
+            f.replaceWithText (juce::JSON::toString (json, true));
+        };
+        daNota (nam.getChildFile ("Marshall").getChildFile ("Plexi 1959.nam"), 0.005);
+        daNota (nam.getChildFile ("Peavey").getChildFile ("5150 Lead.nam"), 0.2);
+        lista = stage->ampMenu (0);
+        const auto antesDoFiltro = opcoes (lista.menu).joinIntoString ("\n");
+        const int idMelhores = opcao (lista.menu, juce::String::fromUTF8 ("Só as melhores capturas"));
+        lista.escolhe (idMelhores);
+        const auto comFiltro = opcoes (stage->ampMenu (0).menu).joinIntoString ("\n");
+        std::printf ("      Só as melhores: opção %d; antes %s; depois %s\n", idMelhores, antesDoFiltro.contains ("Twin Reverb") ? "com o Twin" : "sem o Twin",
+                     comFiltro.replace ("\n", " | ").toRawUTF8());
+        const bool filtra = semNotas && idMelhores == 16 && antesDoFiltro.contains ("Twin Reverb") && ! comFiltro.contains ("Twin Reverb")
+                            && comFiltro.contains ("Plexi 1959") && comFiltro.contains ("5150 Lead") && comFiltro.contains ("Escondidos: 1")
+                            && nam.getChildFile (".so-melhores").existsAsFile();
+        lista = stage->ampMenu (0);
+        lista.escolhe (16);
+        const bool volta = opcoes (stage->ampMenu (0).menu).joinIntoString ("\n").contains ("Twin Reverb") && ! nam.getChildFile (".so-melhores").existsAsFile();
+        verifica (filtra && volta, "lista do amp (v1.12): «Só as melhores capturas» esconde as fracas e as sem nota, menos a que está a tocar, e fica guardado");
+
         std::printf ("      Lista do amp, procurar \"PLEXI marshall\": %s\n", achados.joinIntoString (" | ").toRawUTF8());
         verifica (temProcurar && soPlexi && acentos && nada && carregou,
                   "Palco: procurar modelos por palavras (sem maiúsculas nem acentos) e escolher um dos resultados");

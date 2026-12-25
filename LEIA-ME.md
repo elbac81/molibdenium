@@ -17,6 +17,9 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
   cauda). A linha de atraso passou de 2 para **4 s** e a Sincronia ganhou **1 compasso**.
 - **Chorus Analógico** (`chorus_modo` = 2; no `fx::ChorusLargo`): uma voz por lado, como nos pedais de linha de baldes — o atraso anda em triângulo à
   volta dos 2,9 ms (±0,5 a ±1,6 ms com a Profundidade; com a Cor, 1,3 vezes), um lado ao contrário do outro, mais escuras. Trocar entre o Largo e o Analógico cruza os dois.
+- **Lista do amp: «Só as melhores capturas»** (opção 16 do menu dos modelos, só aparece se algum modelo tiver nota): ficam as ótimas e as boas (ESR
+  abaixo de 0,035) e o modelo que está a tocar; diz quantos ficaram escondidos. Guarda-se num ficheiro vazio `.so-melhores` na pasta dos modelos.
+  A procura continua a achar todos.
 - **Reverb com mais dois modos** (`reverb_mode` 6 e 7; oito ao todo): **Catedral** (o Hall com as linhas 1,25 vezes mais compridas, T60 de 3 a 12 s, os
   agudos a 10 % do T60 (mais curtos do que os do Hall) e o dobro da modulação) e **Cortada** («gated»: as 16 tomadas com a mesma força durante 0,1 a 0,5 s — o Tamanho —, alisadas
   pelas linhas curtas da Sala com T60 de 0,18 s). Os dois ao volume do Hall (ruído, Tamanho a meio). A Mola já era por dispersão (64 passa-tudo).
