@@ -17351,7 +17351,7 @@ int main (int argc, char** argv)
                              && prop.getOnde().startsWith (juce::String::fromUTF8 ("1/8 dot · ")) && prop.getOnde().endsWith ("desligado")
                              && prop.getLigar().mostrado() == "DESLIGADO";
         stage->abrePropriedades ("LOOPER");
-        const bool looperEn = prop.getAcao (0) != nullptr && prop.getAcao (0)->mostrado() == juce::String::fromUTF8 ("½ SPEED")
+        const bool looperEn = prop.getAcao (1) != nullptr && prop.getAcao (0)->mostrado() == "SNAP TO BAR" && prop.getAcao (1)->mostrado() == juce::String::fromUTF8 ("½ SPEED")
                               && prop.getEstadoLooper() == "VAZIO";
         const bool anfitriaoEn = BactoneProcessor::parameterName ("delay_mix") == "Delay Mix" && delayNoAnfitriao() == "Delay Mix"
                                  && BactoneProcessor::parameterName ("delay_age") == "Delay Tape" && BactoneProcessor::parameterName ("delay_pingpong") == "Delay Width"
