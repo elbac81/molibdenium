@@ -1097,6 +1097,7 @@ namespace stage
         juce::String ruido;                     // (v1.06) «Ruído +4 dB», ao lado do ON do Overdrive
         bool mostraNoPedalNam (const juce::String& paramId) const;
         // Os botões que só mexem num modo do reverb: a Tensão (Mola) e o Shimmer.
+        bool seletoresEmpilhados() const { return seletor2 != nullptr && knobs.size() >= 8; }   // (v1.12) o Delay: Sincronia por cima do Tipo
         bool chorusLargo() const { return proc.params.getRawParameterValue ("chorus_modo")->load() > 0.5f; }   // a Cor do Chorus só mexe no Largo
         bool reverbNoModo (int modo) const { return (int) proc.params.getRawParameterValue ("reverb_mode")->load() == modo; }
         std::unique_ptr<PassosArpejo> passosArp;   // (v0.76) só no arpejador

@@ -6911,7 +6911,9 @@ void PainelPropriedades::resized()
             }
         divisoria = juce::jmax (divisoria, juce::jmin (precisa, juce::roundToInt ((float) r.getWidth() * 0.45f)));
         // (13/12/2026) Com dois seletores lado a lado, a coluna alarga para os nomes caberem.
-        if (seletor2 != nullptr || visorNam != nullptr)
+        // (v1.12) Com muitos botões (os nove do Delay) os dois seletores ficam um por cima do outro e a coluna não alarga: os botões
+        // não podem encolher abaixo dos 44 px.
+        if ((seletor2 != nullptr && ! seletoresEmpilhados()) || visorNam != nullptr)
             divisoria = juce::jmax (divisoria, juce::jmin (juce::roundToInt (500.0f * k), juce::roundToInt ((float) r.getWidth() * 0.4f)));
     }
     int direitaDoNome = divisoria - x0;
@@ -6999,7 +7001,15 @@ void PainelPropriedades::resized()
         const int yS = juce::roundToInt (60.0f * k);
         const int hS = r.getHeight() - yS - juce::roundToInt (10.0f * k);
         const int wLivre = juce::jmax (40, largura - (wBotoes > 0 ? wBotoes + juce::roundToInt (8.0f * k) : 0));
-        if (seletor2 != nullptr)
+        if (seletor2 != nullptr && seletoresEmpilhados())
+        {
+            // (v1.12) Um por cima do outro: o primeiro com duas filas, o segundo com uma.
+            seletor2->k = k;
+            const int gapS = juce::roundToInt (6.0f * k), hBaixo = (hS - gapS) / 3;
+            seletor->setBounds (x0, yS, wLivre, hS - gapS - hBaixo);
+            seletor2->setBounds (x0, yS + hS - hBaixo, wLivre, hBaixo);
+        }
+        else if (seletor2 != nullptr)
         {
             // Dois seletores lado a lado (o modo e a 2.ª lista), cada um com metade.
             seletor2->k = k;
