@@ -3197,16 +3197,18 @@ void TunerTile::paint (juce::Graphics& g)
     {
         g.setColour (corNota);
         g.fillRoundedRectangle (juce::Rectangle<float> (6.0f * k, barra.getHeight() + 12.0f * k).withCentre ({ xDe (shownCents), barra.getCentreY() }), 2.0f * k);
-        const auto dica = a <= 3.0f ? T ("AFINADO")
-                                    : juce::String (shownCents >= 0.0f ? "+" : "") + juce::String (juce::roundToInt (shownCents)) + " cents";
+        // (v1.12, pedido do utilizador: «remove o cents, deixa só as setinhas») Afinado, diz-se; fora disso, só as setas, por baixo do meio,
+        // do lado do marcador (baixo à esquerda, alto à direita) e a apontar para o meio.
         const auto linha = juce::Rectangle<float> (barra.getX(), barra.getBottom() + 8.0f * k, barra.getWidth(), 13.0f * k);
-        g.setFont (fEtiqueta);
-        g.drawFittedText (dica, linha.toNearestInt(), juce::Justification::centred, 1, 0.8f);
-        if (a > 3.0f)
+        if (a <= 3.0f)
         {
-            // Encostadas aos cents, do lado do marcador (baixo à esquerda, alto à direita), a apontar para o meio.
-            const float dir = shownCents < 0.0f ? 1.0f : -1.0f, longe = 0.5f * juce::GlyphArrangement::getStringWidth (fEtiqueta, dica) + 10.0f * k;
-            desenhaSetas (g, linha.getCentreX() - dir * longe, linha.getCentreY(), dir, quantasSetas (a), 11.0f * k, corNota);
+            g.setFont (fEtiqueta);
+            g.drawFittedText (T ("AFINADO"), linha.toNearestInt(), juce::Justification::centred, 1, 0.8f);
+        }
+        else
+        {
+            const float dir = shownCents < 0.0f ? 1.0f : -1.0f;
+            desenhaSetas (g, linha.getCentreX() - dir * 14.0f * k, linha.getCentreY(), dir, quantasSetas (a), 11.0f * k, corNota);
         }
     }
 }
@@ -5772,7 +5774,7 @@ namespace
     else if (key == "PHASER")       e = { "phaser_on", { { "phaser_sync", "Sincronia" }, { "phaser_rate", "Velocidade (livre)" }, { "phaser_depth", "Profundidade" },
                                                                          { "phaser_fb", "Ressonância" }, { "phaser_andares", "Andares" },
                                                                          { "phaser_centro", "Centro" }, { "phaser_cor", "Cor" }, { "phaser_largura", "Largura" } } };
-    else if (key == "UNIVIBE")      e = { "univibe_on", { { "univibe_mode", "Modo" }, { "univibe_sync", "Sincronia" }, { "univibe_rate", "Velocidade (livre)" },
+    else if (key == "UNIVIBE")      e = { "univibe_on", { { "univibe_mode", "Modo" }, { "univibe_sync", "Sincronia" }, { "univibe_modelo", "Circuito" }, { "univibe_rate", "Velocidade (livre)" },
                                                                           { "univibe_depth", "Intensidade" }, { "univibe_cor", "Cor" }, { "univibe_largura", "Largura" }, { "univibe_level", "Volume" } } };
     else if (key == "AUTO-WAH")     e = { "awah_on", { { "awah_type", "Tipo" }, { "awah_dir", "Sentido" },
                                                                        { "awah_sens", "Sensibilidade" }, { "awah_freq", "Frequência base" },
@@ -7712,7 +7714,7 @@ void StageView::mostraBiblioteca (bool sim)
 {
     // (21/12/2026) RIG: o amp, os pedais, a coluna, a gaveta e os patches. BIBLIOTECA: o painel do lado
     // (patches, NAM e IR) em página inteira, por cima do RIG; os painéis de ecrã inteiro ficam por cima dele.
-    naBiblioteca = sim && ! concert;
+    naBiblioteca = sim && ! concert && bibliotecaDisponivel;
     noYoutube = false;
     juntarPedal.reset();
     resized();
@@ -8346,18 +8348,21 @@ void StageView::resized()
         r.setLeft (logoArea.getRight() + juce::roundToInt (22.0f * kx));
         // Os separadores RIG e BIBLIOTECA (não no Live mode, que só tem o RIG).
         abasArea = {};
-        abaRig.setVisible (! concert);
-        abaBiblioteca.setVisible (! concert);
-        abaYoutube.setVisible (! concert && youtube::disponivel());
-        if (! concert)
+        // (v1.12: sem a BIBLIOTECA ficam o RIG e o YOUTUBE; sem nenhum dos dois, o RIG sozinho não precisa de separador)
+        const bool comBiblioteca = bibliotecaDisponivel, comYoutube = youtube::disponivel();
+        const int quantos = 1 + (comBiblioteca ? 1 : 0) + (comYoutube ? 1 : 0);
+        abaRig.setVisible (! concert && quantos > 1);
+        abaBiblioteca.setVisible (! concert && comBiblioteca);
+        abaYoutube.setVisible (! concert && comYoutube);
+        if (! concert && quantos > 1)
         {
-            const bool tres = youtube::disponivel();
+            const bool tres = quantos == 3;
             abasArea = r.removeFromLeft (tres ? juce::jlimit (252, 390, juce::roundToInt (372.0f * kx)) : juce::jlimit (200, 280, juce::roundToInt (260.0f * kx)));
             auto dentro = abasArea.reduced (5);
             abaRig.setBounds (dentro.removeFromLeft (tres ? dentro.getWidth() * 28 / 100 : dentro.getWidth() * 2 / 5));
             if (tres)
                 abaYoutube.setBounds (dentro.removeFromRight (dentro.getWidth() * 52 / 100));
-            abaBiblioteca.setBounds (dentro);
+            (comBiblioteca ? abaBiblioteca : abaYoutube).setBounds (dentro);
             r.removeFromLeft (gap);
         }
         patchNome = {};

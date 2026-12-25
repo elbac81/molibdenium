@@ -29,6 +29,15 @@ feito e lançado. Nada decidido por fazer, a não ser:
   O «RAT Emissary» parece feito com um simulador de amp. **Não mexer sem ele dizer; não vender antes de resolver.**
 - A lista dos amps com uma linha por aparelho (mesma pasta + mesmo aparelho nos metadados: 634 → 74 linhas) ficou adiada por ele.
 
+## Por lançar (v1.12) (25/12/2026)
+
+- Ele mandou «Avança com tudo, pela ordem que propões» (a do `docs/dsp/07-estado-da-arte-2026-12.md`). **Feito: 1. Univibe com o circuito medido.**
+  A seguir: 2. Looper, 3. Delay, 4. Tremolo/Auto-wah/Slicer, 5. Chorus BBD, 6. Reverb, 7. NAM. No fim de cada passo: uma linha e um áudio de antes e
+  depois (queixou-se de não saber o que se estava a fazer). Só lançar quando ele pedir.
+- Pedidos dele pelo meio: **o separador LIBRARY saiu** («depois vemos como armazenar mais do que oito presets») e o afinador de cima ficou só com as setas.
+  Ao lançar: o site ainda fala da Library (secção «Find the model, fast» e a imagem `palco-modelos`); trocar.
+- Disse-lhe que os NAM também servem para outboard (prés, fita, transformadores), no pedal NAM, em frente ou no loop.
+
 ## 24/12/2026: o ecrã de juntar um pedal e a modulação (v1.11, lançada a 24/12/2026)
 
 - **Ecrã de juntar um pedal** (o «+»): escolheu a 4.ª de quatro propostas («Quero esse design»).

@@ -1911,6 +1911,9 @@ namespace stage
         juce::Rectangle<int> getCpuArea() const { return cpuArea; }
         juce::Rectangle<int> getInputArea() const { return inputArea; }
         // (21/12/2026) Os separadores RIG e BIBLIOTECA (no cabeçalho) e os medidores ao alto.
+        // (v1.12, pedido do utilizador: «elimina o library, não quero isso») O separador BIBLIOTECA saiu: os modelos e as IR escolhem-se
+        // nas caixas do amp e da coluna, e os patches são os oito de baixo. O código ficou (os testes ligam-no); volta quando se quiser.
+        inline static bool bibliotecaDisponivel = false;
         void mostraBiblioteca (bool);
         bool estaNaBiblioteca() const { return naBiblioteca; }
         PilulaTexto& getAbaRig() { return abaRig; }
