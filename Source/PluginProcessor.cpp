@@ -862,11 +862,6 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("pitch_mix", "Pitch Mistura", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     layout.add (toggle ("pitch_v2", "Pitch 2.ª voz", false));   // v0.95: o harmonizador
     layout.add (ranged ("pitch_semi2", "Pitch Semitons 2.ª voz", { -24.0f, 24.0f, 1.0f }, 7.0f, "st"));
-    {
-        NormalisableRange<float> ataque (0.0f, 1000.0f, 1.0f);   // (v1.12) 0 = desligado
-        ataque.setSkewForCentre (200.0f);
-        layout.add (ranged ("pitch_attack", "Pitch Ataque", ataque, 0.0f, "ms"));
-    }
     // Slicer (no loop): cortes a tempo, por padrões de passos.
     layout.add (toggle ("slicer_on", "Slicer", false));
     layout.add (choice ("slicer_div", juce::String::fromUTF8 ("Slicer Divisão").toRawUTF8(), slicerDivNames, 2));
@@ -4172,9 +4167,10 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 autoWah.process (mono.getChannelPointer (0), numSamples, v ("awah_on") > 0.5f, aw);
                 break;
             }
-            case pPitch:   // v0.34
+            case pPitch:   // v0.34; v1.12: saiu (ver pitchDisponivel)
+                if (! pitchDisponivel)
+                    break;
                 pitchShifter.segundaVoz (rawParam ("pitch_v2")->load() > 0.5f, rawParam ("pitch_semi2")->load());
-                pitchShifter.ataque (rawParam ("pitch_attack")->load());
                 pitchShifter.process (mono.getChannelPointer (0), numSamples, rawParam ("pitch_on")->load() > 0.5f,
                                       rawParam ("pitch_semi")->load(), rawParam ("pitch_cents")->load(),
                                       rawParam ("pitch_mix")->load() * 0.01f);
@@ -4867,13 +4863,20 @@ const juce::StringArray& BactoneProcessor::pedaisDasFilas()
         l.addArray ({ "DELAY", "REVERB" });
         return l;
     }();
-    // (as quatro combinações do Fuzz e do Flanger, feitas uma vez)
-    static const juce::StringArray variantes[4] = {
-        [] { auto l = todos; l.removeString ("FUZZ"); l.removeString ("FLANGER"); return l; }(),
-        [] { auto l = todos; l.removeString ("FLANGER"); return l; }(),
-        [] { auto l = todos; l.removeString ("FUZZ"); return l; }(),
-        todos };
-    return variantes[(fuzzDisponivel ? 1 : 0) + (flangerDisponivel ? 2 : 0)];
+    // (as oito combinações do Fuzz, do Flanger e do Pitch, feitas uma vez)
+    static const std::array<juce::StringArray, 8> variantes = []
+    {
+        std::array<juce::StringArray, 8> v;
+        for (int k = 0; k < 8; ++k)
+        {
+            v[(size_t) k] = todos;
+            if ((k & 1) == 0) v[(size_t) k].removeString ("FUZZ");
+            if ((k & 2) == 0) v[(size_t) k].removeString ("FLANGER");
+            if ((k & 4) == 0) v[(size_t) k].removeString ("PITCH");
+        }
+        return v;
+    }();
+    return variantes[(size_t) ((fuzzDisponivel ? 1 : 0) + (flangerDisponivel ? 2 : 0) + (pitchDisponivel ? 4 : 0))];
 }
 
 const juce::StringArray& BactoneProcessor::naFilaDeOrigem()

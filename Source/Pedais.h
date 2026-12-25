@@ -1060,13 +1060,8 @@ namespace fx
         // o som é, amostra a amostra, o de uma voz só; ligada, as duas somam pela potência (cada uma a 0,707).
         void segundaVoz (bool ligada, float semitons) { v2Pedida = ligada; semi2 = semitons; }
         static float mixGain (float mix) { return 1.0f / std::sqrt ((1.0f - mix) * (1.0f - mix) + mix * mix); }
-        // (v1.12) O ataque das vozes transpostas (ms; 0 = desligado, o de sempre): a cada palhetada as vozes descem (5 ms) e voltam a
-        // crescer nesse tempo, como um órgão; o som direto não muda. Antes de cada process().
-        void ataque (float ms) { ataqueMs = juce::jlimit (0.0f, 2000.0f, ms); }
 
     private:
-        float ataqueMs = 0.0f, incha = 1.0f, envRapido = 0.0f, envLento = 0.0f, kRapido = 0.0f, kLento = 0.0f, kSobeLento = 0.0f;
-        bool aDescer = false;
         void poeFiltro (double r, bool logo) { poeFiltroDe (lp1, lp2, r, logo); }
         void poeFiltroDe (BiquadSuave& f1, BiquadSuave& f2, double r, bool logo);
         double rate = 48000.0, razaoAgora = 1.0, razao2 = 1.0;

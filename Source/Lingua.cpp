@@ -847,7 +847,7 @@ namespace
         { "Auto-wah Alcance", "Auto-wah Range" }, { "Auto-wah Q", "Auto-wah Q" }, { "Auto-wah Ataque", "Auto-wah Attack" },
         { "Auto-wah Libertação", "Auto-wah Release" }, { "Auto-wah Sentido", "Auto-wah Direction" }, { "Auto-wah Tipo", "Auto-wah Type" },
         { "Auto-wah Volume", "Auto-wah Volume" },
-        { "Pitch", "Pitch" }, { "Pitch Semitons", "Pitch Semitones" }, { "Pitch Afinação fina", "Pitch Fine Tune" }, { "Pitch Ataque", "Pitch Attack" }, { "Pitch Mistura", "Pitch Mix" }, { "Pitch 2.ª voz", "Pitch 2nd Voice" }, { "Pitch Semitons 2.ª voz", "Pitch 2nd Voice Semitones" },
+        { "Pitch", "Pitch" }, { "Pitch Semitons", "Pitch Semitones" }, { "Pitch Afinação fina", "Pitch Fine Tune" }, { "Pitch Mistura", "Pitch Mix" }, { "Pitch 2.ª voz", "Pitch 2nd Voice" }, { "Pitch Semitons 2.ª voz", "Pitch 2nd Voice Semitones" },
         { "Slicer", "Slicer" }, { "Slicer Divisão", "Slicer Division" }, { "Slicer Padrão", "Slicer Pattern" },
         { "Slicer Profundidade", "Slicer Depth" }, { "Slicer Duração", "Slicer Length" }, { "Slicer Suavidade", "Slicer Smoothing" }, { "Slicer Forma", "Slicer Shape" }, { "Slicer Estéreo", "Slicer Stereo" },
         // v0.37 (fase 3): o modo de um só botão do Looper

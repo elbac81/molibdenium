@@ -25,9 +25,9 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
 - **EQ gráfico: as 10 bandas** (`geq_dez`, o botão «10 bandas» na gaveta): as 10 de 2/3 de oitava (100 Hz a 6,3 kHz, ±12 dB) já existiam no
   processador mas o programa estava preso às 7 (`eqModo()` devolvia sempre 2). Interruptor novo em vez do `geq_bands`, para os estados de antes
   ficarem nas 7. Cada modo guarda os seus faders; o pedal desenhado mostra sempre as 7 (esbatidas com as 10 ligadas; tocar nelas volta às 7).
-- **Pitch: o Ataque** (`pitch_attack`, 0 a 1000 ms; 0 = desligado): a cada palhetada (o nível rápido salta 2,2 vezes acima do lento) as vozes
-  transpostas descem em 5 ms e voltam a crescer nesse tempo; caladas abaixo de −50 dB. (O Octaver já tinha −1, −2 e +1 oitavas, e o Pitch a
-  5.ª, ±2 oitavas e a afinação fina; faltava só isto.)
+- **Sem Pitch** (pedido do utilizador, 25/12/2026: «remove o pitch, elimina esse pedal»): saiu como o Fuzz e o Flanger (`pitchDisponivel`). Não
+  aparece nas filas nem nos menus, não tem tecla, não processa; um preset antigo com ele ligado abre e soa sem ele. O código fica e os testes
+  continuam a conferi-lo. (O Ataque que se lhe tinha juntado nesta leva foi tirado antes de sair.)
 - **Slicer: a Duração** (`slicer_duty`, 10 a 100 %): quanto de cada passo soa; a 100 % é o de sempre. Não compensa o volume (a primeira versão compensava e os cortes curtos batiam no limitador).
 - **Lista do amp: «Só as melhores capturas»** (opção 16 do menu dos modelos, só aparece se algum modelo tiver nota): ficam as ótimas e as boas (ESR
   abaixo de 0,035) e o modelo que está a tocar; diz quantos ficaram escondidos. Guarda-se num ficheiro vazio `.so-melhores` na pasta dos modelos.

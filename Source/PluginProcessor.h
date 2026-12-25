@@ -100,7 +100,12 @@ public:
     // o Flanger sai como o Fuzz: não aparece nas filas nem nos menus, não processa nem tem tecla. O
     // código fica (os testes ligam-no para continuarem a conferi-lo); os presets com ele abrem sem ele.
     static inline bool flangerDisponivel = false;
-    static bool pedalDisponivel (const juce::String& id) { return (fuzzDisponivel || id != "FUZZ") && (flangerDisponivel || id != "FLANGER"); }
+    // v1.12 (pedido do utilizador, 25/12/2026: «remove o pitch, elimina esse pedal»): o Pitch sai como o Fuzz e o Flanger.
+    static inline bool pitchDisponivel = false;
+    static bool pedalDisponivel (const juce::String& id)
+    {
+        return (fuzzDisponivel || id != "FUZZ") && (flangerDisponivel || id != "FLANGER") && (pitchDisponivel || id != "PITCH");
+    }
     void botoesAMeioNoPrograma (juce::ValueTree& tree);
     // Os parâmetros. Os nomes (o que o programa de gravação mostra) ficam na língua dada, que é a
     // escolhida quando o processador se constrói (trocar de língua só lhes chega ao reabrir); os

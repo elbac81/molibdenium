@@ -1485,6 +1485,36 @@ static void testeSemFuzz (double sr, int bloco)
     BactoneProcessor::fuzzDisponivel = true;
 }
 
+// --- v1.12: o Pitch saiu (pedido do utilizador): como o Flanger ---
+
+static void testeSemPitch (double sr, int bloco)
+{
+    BactoneProcessor::pitchDisponivel = false;
+    verifica (! BactoneProcessor::pedaisDasFilas().contains ("PITCH") && BactoneProcessor::pedaisDasFilas().contains ("OCTAVER") && ! BactoneProcessor::pedalDisponivel ("PITCH"),
+              "sem pitch: não está na lista dos pedais");
+    auto passa = [&] (bool ligado, bool& naFila)
+    {
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.params.getParameter ("pitch_on")->setValueNotifyingHost (ligado ? 1.0f : 0.0f);
+        p.params.getParameter ("pitch_mix")->setValueNotifyingHost (1.0f);
+        p.setNaFila ("PITCH", true);
+        p.prepareToPlay (sr, bloco);
+        naFila = p.getNaFila (0).contains ("PITCH") || p.getNaFila (1).contains ("PITCH");
+        return processaFrase (p, sr, bloco);
+    };
+    bool naFilaLigado = true, naFilaDesligado = true;
+    const auto com = passa (true, naFilaLigado), sem = passa (false, naFilaDesligado);
+    float dif = 0.0f;
+    for (int ch = 0; ch < com.getNumChannels(); ++ch)
+        for (int i = 0; i < com.getNumSamples(); ++i)
+            dif = juce::jmax (dif, std::abs (com.getSample (ch, i) - sem.getSample (ch, i)));
+    std::printf ("      Sem pitch: diferença entre pitch_on 1 e 0 = %.2g\n", dif);
+    verifica (dif == 0.0f, "sem pitch: ligá-lo (um preset antigo) não muda o som");
+    verifica (! naFilaLigado && ! naFilaDesligado, "sem pitch: não aparece nas filas, mesmo ligado ou guardado na fila");
+    BactoneProcessor::pitchDisponivel = true;
+}
+
 // --- v0.99: o Flanger saiu (pedido do utilizador): não aparece, não processa, um preset com ele soa sem ele ---
 
 static void testeSemFlanger (double sr, int bloco)
@@ -1560,6 +1590,7 @@ int main (int argc, char** argv)
     // O Fuzz saiu por agora (v0.49), mas os testes de som dele continuam (testeSemFuzz vê-o fora).
     BactoneProcessor::fuzzDisponivel = true;
     BactoneProcessor::flangerDisponivel = true;   // v0.99: saiu, mas os testes dele continuam (testeSemFlanger vê-o fora)
+    BactoneProcessor::pitchDisponivel = true;     // v1.12: idem (testeSemPitch)
     NamModel::guardaMedidasEm ({});   // só em memória, sem mexer nas medidas de quem corre os testes
     const double sr = 48000.0;
     const int bloco = 256;
@@ -2473,6 +2504,7 @@ int main (int argc, char** argv)
                 youtube::fabrica() = [] { return std::make_unique<testeYoutube::Falso>(); };
         BactoneProcessor::fuzzDisponivel = false;   // as capturas mostram o programa como sai
         BactoneProcessor::flangerDisponivel = false;
+        BactoneProcessor::pitchDisponivel = false;
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
         p.prepareToPlay (sr, bloco);
@@ -6693,34 +6725,6 @@ int main (int argc, char** argv)
     }
 
     {
-        // (v1.12) O Ataque do Pitch: a 0 é o de sempre, amostra a amostra; com 400 ms, nos primeiros 50 ms depois da palhetada a voz
-        // transposta quase não se ouve (o som é o direto) e 0,8 s depois está inteira.
-        const double sr = 48000.0;
-        const int bloco = 256, n = (int) (sr * 2.0), inicio = (int) (sr * 0.5);
-        auto corre = [&] (float ataqueMs, bool chama)
-        {
-            fx::PitchShifter ps;
-            ps.prepare (sr);
-            std::vector<float> x ((size_t) n, 0.0f);
-            for (int i = inicio; i < n; ++i)
-                x[(size_t) i] = 0.3f * (float) std::sin (juce::MathConstants<double>::twoPi * 220.0 * (i - inicio) / sr);
-            for (int pos = 0; pos < n; pos += bloco)
-            {
-                if (chama)
-                    ps.ataque (ataqueMs);
-                ps.process (x.data() + pos, juce::jmin (bloco, n - pos), true, 12.0f, 0.0f, 1.0f);   // só a voz transposta
-            }
-            return x;
-        };
-        const auto semChamar = corre (0.0f, false), zero = corre (0.0f, true), lento = corre (400.0f, true);
-        const auto db = [&] (const std::vector<float>& v, double de, double ate) { double e = 1.0e-20; for (int i = inicio + (int) (de * sr); i < inicio + (int) (ate * sr); ++i) e += (double) v[(size_t) i] * v[(size_t) i]; return 10.0 * std::log10 (e / ((ate - de) * sr)); };
-        std::printf ("      Pitch Ataque 400 ms: a voz aos 40-90 ms %.1f dB (sem ataque %.1f), aos 0,9-1,2 s %.1f dB (sem ataque %.1f)\n",
-                     db (lento, 0.04, 0.09), db (zero, 0.04, 0.09), db (lento, 0.9, 1.2), db (zero, 0.9, 1.2));
-        verifica (zero == semChamar && db (lento, 0.04, 0.09) < db (zero, 0.04, 0.09) - 15.0 && std::abs (db (lento, 0.9, 1.2) - db (zero, 0.9, 1.2)) < 0.5,
-                  "pitch (v1.12): com o Ataque a voz transposta entra devagar depois da palhetada; a 0 é o de sempre");
-    }
-
-    {
         // (v1.12) A razão do Compressor. Auto é o de sempre, amostra a amostra; com a razão fixa, uma nota forte desce mais a 20:1 do que a 4:1
         // e o volume de uma guitarra normal fica perto (a compensação acompanha); trocar a tocar não dá salto.
         const double sr = 48000.0;
@@ -10754,6 +10758,7 @@ int main (int argc, char** argv)
             testeSemBiblioteca();
             testeSemFuzz (sr, bloco);
             testeSemFlanger (sr, bloco);
+            testeSemPitch (sr, bloco);
             testaPedaisNovos (sr, bloco);
             testaOverdrive (sr, bloco);
             testaCapturaOd (sr, bloco);
