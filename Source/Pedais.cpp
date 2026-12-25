@@ -1884,7 +1884,7 @@ void Tremolo::process (float* mid, float* side, int n, bool on, float rateHz, fl
             else if (qual == fotocelula)
             {
                 // (passa mais tempo fechada do que o Normal: o acerto repõe o volume, medido com uma DI)
-                const float gf = (1.0f - d * fotoLuz) * (1.0f + 0.66f * d);
+                const float gf = (1.0f - d * fotoLuz) * (1.0f + 0.5f * d);   // (a meio caminho entre um tom contínuo e a DI)
                 mo = m * gf;
                 so = s * gf;
             }
