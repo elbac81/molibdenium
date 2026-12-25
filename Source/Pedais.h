@@ -758,7 +758,7 @@ namespace fx
         // que andam em triângulo, um lado ao contrário do outro, mais escuras. Trocar a tocar cruza os dois em 30 ms.
         void process (const float* entra, float* esq, float* dir, int numSamples, float rateHz, float profundidade, bool aTempo, float cor = 0.0f,
                       bool analogico = false);
-        static float balancoMs (float profundidade) { return 0.4f + 1.8f * juce::jlimit (0.0f, 1.0f, profundidade); }   // quanto anda o atraso do Analógico
+        static float balancoMs (float profundidade) { return 0.5f + 1.1f * juce::jlimit (0.0f, 1.0f, profundidade); }   // quanto anda o atraso do Analógico (com a Cor, 1,3 vezes: de 0,8 a 5 ms)
         static constexpr float centroAnalogico = 2.9f, ganhoAnalogico = 1.0f, abreAnalogico = 1.3f;
         static float ampMs (float rateHz, float profundidade);   // quanto anda cada voz para cada lado (pública para os testes)
         static constexpr float ganho = 1.0f;    // para soar ao volume do som direto (medido com uma DI)

@@ -16,7 +16,7 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
   **Reverso** (`fx::DelayReverso`: duas cabeças a ler para trás com janelas que somam 1; a guitarra entra só na máquina do tipo escolhido e a outra acaba a
   cauda). A linha de atraso passou de 2 para **4 s** e a Sincronia ganhou **1 compasso**.
 - **Chorus Analógico** (`chorus_modo` = 2; no `fx::ChorusLargo`): uma voz por lado, como nos pedais de linha de baldes — o atraso anda em triângulo à
-  volta dos 2,9 ms (±0,4 a ±2,2 ms com a Profundidade), um lado ao contrário do outro, mais escuras. Trocar entre o Largo e o Analógico cruza os dois.
+  volta dos 2,9 ms (±0,5 a ±1,6 ms com a Profundidade; com a Cor, 1,3 vezes), um lado ao contrário do outro, mais escuras. Trocar entre o Largo e o Analógico cruza os dois.
 - **Tremolo com mais dois modos** (`trem_modo`): **Válvulas** (o tremolo de polarização dos amps: distorção de cruzamento com o volume em baixo e os picos
   arredondados em cima) e **Fotocélula** (a lâmpada só acende de 30 a 70 % da onda; a fotorresistência fecha em 5 ms e abre em 90 ms: corta seco e volta
   devagar; com o acerto de volume medido).
