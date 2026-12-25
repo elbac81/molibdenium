@@ -11,6 +11,10 @@ palco (os dois lançados na v1.03); 3. folha de audição (passar a DI dele por 
 volume, para ele ouvir com auscultadores; feita a 22/12, com a DI dele, que nunca vai para o git); 4. guião de gravação para uma só
 sessão com guitarra (feito a 22/12). Vender ainda vem longe: não pedir já autorizações aos autores dos modelos.
 
+**Rumo de 25/12/2026** (pedido dele: «procura a informação do material topo de gama e põe igual», em todos os pedais e no leitor de NAM):
+o levantamento está em `docs/dsp/07-estado-da-arte-2026-12.md`, com a ordem proposta (Univibe com os valores medidos, Looper, Delay,
+os modos que faltam ao Tremolo, Auto-wah e Slicer, Chorus BBD, Reverb, NAM). Nada disso está feito; falta ele dizer por onde começar.
+
 O plano de 17/12/2026 (ecrãs no Grafite, esquema claro, Live mode, overdrive com as fases 2 a 4 e a captura NAM) está todo
 feito e lançado. Nada decidido por fazer, a não ser:
 - **Ouvir e ver num PC**: a lista está espalhada pelas secções de baixo («Por ouvir num PC», «Por ver num PC»).
