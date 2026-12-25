@@ -2,6 +2,16 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Por lançar (v1.12)
+
+- **Univibe com o circuito medido** (`univibe_modelo`: Original, o de origem, ou Suave, o de antes; `fx::Univibe::medido`): os quatro andares com os
+  condensadores, os ganhos e as fotorresistências medidos num pedal verdadeiro (Darabundit, Wedelich e Bischoff, DAFx 2019). Em repouso os andares ficam em
+  26, 3,7, 1150 e 139 Hz (310 vezes entre eles; antes 29) e cada um varre 4,6 oitavas; cada andar é uma prateleira de agudos que varre. Com a DI o som
+  mexe-se 4,2 dB (antes 3,7). Trocar de circuito a tocar cruza os dois em 30 ms. Um patch de antes com o Univibe ligado fica no Suave.
+- **O separador LIBRARY saiu** (pedido do utilizador; `StageView::bibliotecaDisponivel`, o código ficou): ficam o RIG e o YOUTUBE. Os modelos e as IR
+  escolhem-se nas caixas do amp e da coluna; os patches são os oito de baixo.
+- **Afinador de cima só com as setas** (pedido do utilizador): os cents saíram; afinado, continua a dizer «IN TUNE».
+
 ## Novidades da v1.11
 
 - **O ecrã de juntar um pedal** (`EcraPedais`; pedido do utilizador, que escolheu este entre quatro desenhos): o «+» de uma fila já não abre uma lista. À esquerda

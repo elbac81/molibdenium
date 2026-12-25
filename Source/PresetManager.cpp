@@ -296,7 +296,8 @@ void PresetManager::sanitise (juce::AudioProcessorValueTreeState& state, juce::V
     // v1.11: o Phaser e o Univibe em estéreo. E o Chorus largo. Num estado de antes com o pedal ligado a Largura e a Cor ficam a 0 e o Chorus no Clássico
     // (o som não muda); desligado, os de origem.
     for (const auto& [pedal, botao] : { std::pair { "phaser", "_largura" }, std::pair { "univibe", "_largura" }, std::pair { "chorus", "_modo" },
-                                         std::pair { "phaser", "_cor" }, std::pair { "univibe", "_cor" }, std::pair { "chorus", "_cor" } })
+                                         std::pair { "phaser", "_cor" }, std::pair { "univibe", "_cor" }, std::pair { "chorus", "_cor" },
+                                         std::pair { "univibe", "_modelo" } })
         if (const auto id = juce::String (pedal) + botao; ! tree.getChildWithProperty ("id", id).isValid())
             if (auto* p = dynamic_cast<juce::RangedAudioParameter*> (state.getParameter (id)))
             {

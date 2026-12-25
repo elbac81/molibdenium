@@ -1311,6 +1311,41 @@ namespace
 #include "MedePedais.h"
 #include "MedeShimmer.h"
 
+static bool bibliotecaNoPrograma = false;   // como o programa a traz (o main guarda-o antes de a ligar para os testes)
+
+// --- v1.12: sem o separador BIBLIOTECA ---
+
+static void testeSemBiblioteca()
+{
+    std::printf ("\n--- v1.12: sem o separador BIBLIOTECA ---\n");
+    stage::StageView::bibliotecaDisponivel = false;
+    {
+        BactoneProcessor p;
+        p.prepareToPlay (48000.0, 256);
+        auto editor = abreEditor (p);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        bool bem = ! bibliotecaNoPrograma;
+        for (const auto& [w, h] : std::vector<std::pair<int, int>> { { 1000, 660 }, { 1400, 820 }, { 1600, 940 } })
+        {
+            editor->setSize (w, h);
+            stage->mostraBiblioteca (true);   // não faz nada
+            stage->refresh ({}, {}, {}, {});
+            const bool doisSeparadores = youtube::disponivel() ? stage->getAbaRig().isVisible() && stage->getAbaYoutube().isVisible()
+                                                                    && ! stage->getAbaRig().getBounds().intersects (stage->getAbaYoutube().getBounds())
+                                                                    && stage->getAbasArea().contains (stage->getAbaYoutube().getBounds())
+                                                               : ! stage->getAbaRig().isVisible() && stage->getAbasArea().isEmpty();
+            bem = bem && ! stage->getAbaBiblioteca().isVisible() && ! stage->estaNaBiblioteca() && ! stage->getPainelLado().isVisible() && doisSeparadores
+                  && ! stage->getAbasArea().intersects (stage->getTunerTile().getBounds());
+        }
+        // Os modelos e as IR continuam à mão: as listas de ecrã inteiro abrem do RIG.
+        stage->openNamPanel (0);
+        const bool nam = stage->isPanelOpen();
+        stage->closePanel();
+        verifica (bem && nam, "sem biblioteca: o separador não aparece, o RIG e o YOUTUBE ficam arrumados e a lista dos modelos abre do RIG");
+    }
+    stage::StageView::bibliotecaDisponivel = true;
+}
+
 // --- v0.47: os botões dos pedais começam a meio, e o que o utilizador mexe fica ---
 
 static void testeBotoesAMeio()
@@ -1492,6 +1527,21 @@ int main (int argc, char** argv)
     }
    #endif
     juce::ScopedJuceInitialiser_GUI juce;
+    // (v1.12) O separador BIBLIOTECA saiu do programa; os testes do painel dela continuam a correr com ele ligado.
+    const bool bibliotecaDeOrigem = stage::StageView::bibliotecaDisponivel;
+    stage::StageView::bibliotecaDisponivel = true;
+    bibliotecaNoPrograma = bibliotecaDeOrigem;
+    // (as capturas mostram o programa como ele é, a não ser que se peça o painel dela com «--lado»)
+    {
+        bool captura = false, lado = false;
+        for (int a = 1; a < argc; ++a)
+        {
+            captura = captura || juce::String (argv[a]) == "--captura";
+            lado = lado || juce::String (argv[a]) == "--lado";
+        }
+        if (captura && ! lado)
+            stage::StageView::bibliotecaDisponivel = bibliotecaDeOrigem;
+    }
     // A língua fixa, sem ler nem gravar a escolha de quem corre os testes: os testes procuram os
     // textos em português (o inglês tem o seu teste, e as capturas o --lingua en).
     lingua::fixa (lingua::Lingua::pt);
@@ -10263,6 +10313,7 @@ int main (int argc, char** argv)
             testaGateAuto (sr, bloco);
             testaRuidoNoProcessador (sr, bloco);
             testeBotoesAMeio();
+            testeSemBiblioteca();
             testeSemFuzz (sr, bloco);
             testeSemFlanger (sr, bloco);
             testaPedaisNovos (sr, bloco);
@@ -10877,11 +10928,47 @@ int main (int argc, char** argv)
                 verifica (satura && volume && segura, "chorus, phaser e univibe (v1.11): a Cor satura sem mudar o volume, e no máximo não rebenta");
             }
 
+            // (v1.12) O Univibe com o circuito medido: os andares pela ordem dos condensadores (220 nF, 15 nF, 4,7 nF, 470 pF), espalhados mais de
+            // 100 vezes, cada um a varrer mais de 3 oitavas entre a lâmpada em repouso e acesa; ao volume do som direto e sem estalar ao trocar.
+            {
+                using U = fx::Univibe;
+                const float repouso = U::Lampada::centro * U::Lampada::centro;
+                const bool ordem = U::centroHz (1, repouso) < U::centroHz (0, repouso) && U::centroHz (0, repouso) < U::centroHz (3, repouso)
+                                   && U::centroHz (3, repouso) < U::centroHz (2, repouso);
+                const float espalhado = U::centroHz (2, repouso) / U::centroHz (1, repouso), varre = std::log2 (U::centroHz (0, 1.0f) / U::centroHz (0, repouso));
+                bool medias = true;
+                for (int n = 0; n < U::stages; ++n)
+                    medias = medias && std::abs (U::resistencia (n, repouso) / U::medido[(size_t) n].rMedia - 1.0f) < 0.02f
+                             && std::abs (U::resistencia (n, 1.0f) / U::medido[(size_t) n].rMin - 1.0f) < 0.02f;
+                const std::vector<float> frase (guitarra.getReadPointer (0), guitarra.getReadPointer (0) + guitarra.getNumSamples());
+                auto corre = [&] (int modeloA, int modeloB, int modo)
+                {
+                    U uv;
+                    uv.prepare (sr);
+                    auto x = frase;
+                    std::vector<float> lado (x.size(), 0.0f);
+                    for (size_t pos = 0; pos < x.size(); pos += (size_t) bloco)
+                        uv.process (x.data() + pos, lado.data() + pos, (int) juce::jmin ((size_t) bloco, x.size() - pos), true, modo, 1.5f, 0.7f, 5.0f, 0.0f, 0.0f,
+                                    pos < x.size() / 2 ? modeloA : modeloB);
+                    return x;
+                };
+                const auto energia = [] (const std::vector<float>& x) { double s = 1.0e-20; for (size_t i = x.size() / 8; i < x.size(); ++i) s += (double) x[i] * x[i]; return s; };
+                const double chorus = 10.0 * std::log10 (energia (corre (1, 1, U::chorus)) / energia (frase)), vibrato = 10.0 * std::log10 (energia (corre (1, 1, U::vibrato)) / energia (frase));
+                const auto maiorSalto = [] (const std::vector<float>& x, size_t de, size_t ate) { float m = 0.0f; for (size_t i = de + 1; i < ate; ++i) m = juce::jmax (m, std::abs (x[i] - x[i - 1])); return m; };
+                const auto troca = corre (0, 1, U::chorus);
+                const size_t meio = troca.size() / 2, janela = (size_t) (sr * 0.02);
+                const float saltoTroca = maiorSalto (troca, meio - 8, meio + janela), saltoNormal = maiorSalto (troca, meio - 20 * janela, meio - janela);
+                std::printf ("      Univibe medido: andares em repouso %.1f, %.1f, %.0f e %.0f Hz (espalhados %.0fx), varre %.1f oitavas; volume chorus %+.1f dB, vibrato %+.1f dB; salto ao trocar %.3f (o som %.3f)\n",
+                             U::centroHz (0, repouso), U::centroHz (1, repouso), U::centroHz (2, repouso), U::centroHz (3, repouso), espalhado, varre, chorus, vibrato, saltoTroca, saltoNormal);
+                verifica (ordem && medias && espalhado > 100.0f && varre > 3.0f, "univibe (v1.12): o circuito medido tem os andares espalhados e a varrer como no pedal verdadeiro");
+                verifica (std::abs (chorus) < 1.5 && std::abs (vibrato) < 1.5 && saltoTroca < 1.5f * saltoNormal + 0.01f, "univibe (v1.12): o circuito medido fica ao volume do som direto e trocar de circuito não estala");
+            }
+
             // Um estado de antes: o pedal que estava ligado fica como soava (Largura a 0); o desligado fica com a de origem.
             BactoneProcessor de;
             liga (de, "phaser_on", 1.0f);
             auto estado = de.params.copyState();
-            for (const char* id : { "phaser_largura", "univibe_largura", "chorus_modo" })
+            for (const char* id : { "phaser_largura", "univibe_largura", "chorus_modo", "univibe_modelo" })
                 estado.removeChild (estado.getChildWithProperty ("id", id), nullptr);
             PresetManager::sanitise (de.params, estado);
             const auto valorEm = [&] (const char* id) { return (double) estado.getChildWithProperty ("id", id).getProperty ("value", -1.0); };

@@ -957,6 +957,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("chorus_cor", "Chorus Cor", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));   // a dos três: a 0, limpo
     layout.add (ranged ("phaser_cor", "Phaser Cor", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     layout.add (ranged ("univibe_cor", "Univibe Cor", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
+    // v1.12: o circuito medido num pedal verdadeiro (o de origem) ou o modelo de antes («Suave»).
+    layout.add (choice ("univibe_modelo", "Univibe Circuito", StringArray { "Suave", "Original" }, 1));
     layout.add (ranged ("phaser_largura", "Phaser Largura", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     layout.add (ranged ("univibe_largura", "Univibe Largura", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     // v1.08: a track do separador YOUTUBE. O volume e o play do leitor da página, para o misturador e o MIDI learn; o áudio dela não passa por
@@ -4077,7 +4079,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 currentUnivibeHz = movimentoHz ("univibe_sync", "univibe_rate", hostBpmNow);
                 univibe.process (mono.getChannelPointer (0), noLoop && numOut >= 2 ? chorusSide.getWritePointer (0) : nullptr, numSamples, rawParam ("univibe_on")->load() > 0.5f,
                                  (int) rawParam ("univibe_mode")->load(), currentUnivibeHz.load(),
-                                 rawParam ("univibe_depth")->load() * 0.01f, rawParam ("univibe_level")->load(), rawParam ("univibe_largura")->load() * 0.01f, rawParam ("univibe_cor")->load() * 0.01f);
+                                 rawParam ("univibe_depth")->load() * 0.01f, rawParam ("univibe_level")->load(), rawParam ("univibe_largura")->load() * 0.01f, rawParam ("univibe_cor")->load() * 0.01f,
+                                 (int) rawParam ("univibe_modelo")->load());
                 break;
             case pAutoWah:   // v0.34
             {
