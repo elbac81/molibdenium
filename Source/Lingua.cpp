@@ -628,7 +628,7 @@ namespace
         { "fechar o loop", "close the loop" }, { "sobrepor", "overdub" }, { "acabar a camada", "end the layer" },
         { "tocar", "play" }, { "sem loop", "no loop" }, { "parar", "stop" },
         { "tocar do início", "play from the start" }, { "última camada", "last layer" }, { "refazer a camada", "redo the layer" }, { "começar de novo", "start over" },
-        { "½ VELOCIDADE", "½ SPEED" }, { "MIDI: UM BOTÃO", "MIDI: ONE BUTTON" }, { "VAZIO", "EMPTY" },
+        { "½ VELOCIDADE", "½ SPEED" }, { "AO COMPASSO", "SNAP TO BAR" }, { "MIDI: UM BOTÃO", "MIDI: ONE BUTTON" }, { "VAZIO", "EMPTY" },
         { "A GRAVAR", "RECORDING" }, { "A TOCAR", "PLAYING" }, { "A SOBREPOR", "OVERDUBBING" },
         { "PARADO", "STOPPED" }, { "1 camada", "1 layer" }, { "{n} camadas", "{n} layers" },
         { "MIDI: um botão", "MIDI: one button" }, { "pad 8", "pad 8" }, { "pedal: toque · 2 toques param · segurar 1 s desfaz, 2 s apaga", "pedal: tap · double tap stops · hold 1 s undoes, 2 s clears" },

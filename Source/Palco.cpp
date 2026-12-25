@@ -6345,7 +6345,7 @@ void PainelPropriedades::mostra (const juce::String& novo)
         // O pedal MIDI do Looper aprende-se no GRAVAR (clique direito).
         botoesLooper[0]->onRightClick = [this] (juce::Component* c) { if (midiMenu != nullptr) midiMenu ("loop_btn", c); };
         // A meia velocidade e o modo de um só botão (para um pedal MIDI): pílulas que se ligam.
-        for (const auto& [texto, pid] : { std::pair<const char*, const char*> { "½ VELOCIDADE", "loop_half" }, { "MIDI: UM BOTÃO", "loop_1btn" } })
+        for (const auto& [texto, pid] : { std::pair<const char*, const char*> { "AO COMPASSO", "loop_quant" }, { "½ VELOCIDADE", "loop_half" }, { "MIDI: UM BOTÃO", "loop_1btn" } })
         {
             auto b = std::make_unique<PilulaTexto> (juce::String::fromUTF8 (texto));
             b->peso = 800;
@@ -7081,7 +7081,7 @@ void PainelPropriedades::resized()
         a.removeFromRight (gap);
         colPilulas.removeFromTop (juce::jmax (0, todosArea.getBottom() + juce::roundToInt (8.0f * k) - colPilulas.getY()));
         {
-            const int hP = juce::jmin (juce::roundToInt (32.0f * k), (colPilulas.getHeight() - gap) / 2);
+            const int hP = juce::jmin (juce::roundToInt (32.0f * k), (colPilulas.getHeight() - gap) / juce::jmax (2, (int) acoes.size()));
             auto y = colPilulas.getBottom() - (int) acoes.size() * hP - ((int) acoes.size() - 1) * juce::roundToInt (8.0f * k);
             for (auto& b : acoes)
             {
