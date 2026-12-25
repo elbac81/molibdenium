@@ -8,6 +8,9 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
   condensadores, os ganhos e as fotorresistências medidos num pedal verdadeiro (Darabundit, Wedelich e Bischoff, DAFx 2019). Em repouso os andares ficam em
   26, 3,7, 1150 e 139 Hz (310 vezes entre eles; antes 29) e cada um varre 4,6 oitavas; cada andar é uma prateleira de agudos que varre. Com a DI o som
   mexe-se 4,2 dB (antes 3,7). Trocar de circuito a tocar cruza os dois em 30 ms. Um patch de antes com o Univibe ligado fica no Suave.
+- **Looper** (`loop::Looper`): em **estéreo** (grava o meio e o lado: um loop com Chorus fica largo), até **2 minutos** (antes 60 s), **Snap to bar**
+  (`loop_quant`: a primeira gravação fica com um número inteiro de compassos do andamento do TAP ou do metrónomo; fechada cedo continua a gravar até lá,
+  fechada tarde corta; mais curta do que um compasso fica em tempos) e **refazer** (o botão de desfazer, carregado outra vez, repõe a camada).
 - **O separador LIBRARY saiu** (pedido do utilizador; `StageView::bibliotecaDisponivel`, o código ficou): ficam o RIG e o YOUTUBE. Os modelos e as IR
   escolhem-se nas caixas do amp e da coluna; os patches são os oito de baixo.
 - **Afinador de cima só com as setas** (pedido do utilizador): os cents saíram; afinado, continua a dizer «IN TUNE».

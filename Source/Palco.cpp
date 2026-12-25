@@ -5829,7 +5829,7 @@ namespace
                          { "master", "Master" }, { "saida", "Output" }, { "input", "Entrada" }, { "nam_tight", "Aperto" }, { "per_channel", "Botões por canal" },
                          { "cab", "Cabine ligada" }, { "loop_antes_cab", "Loop antes da coluna" } } };
     else if (key == "LOOPER")
-        e = { nullptr, { { "loop_level", "Nível do loop" }, { "loop_half", "Meia velocidade" }, { "loop_1btn", "Um só botão MIDI" },
+        e = { nullptr, { { "loop_level", "Nível do loop" }, { "loop_half", "Meia velocidade" }, { "loop_quant", "Acertar ao compasso" }, { "loop_1btn", "Um só botão MIDI" },
                          { "met_on", "Metrónomo" }, { "met_bpm", "BPM" }, { "met_level", "Nível do metrónomo" } } };
     else if (key == "GATE")
     {
@@ -6814,7 +6814,8 @@ void PainelPropriedades::refrescaLooper (const juce::String& learningId, const j
         const bool soa = estado == Estado::playing || sobrepondo || estado == Estado::recording;
         botoesLooper[1]->set (soa ? Icone::parar : Icone::tocar, juce::String::fromUTF8 (vazio ? "sem loop" : soa ? "parar" : "tocar do início"),
                               juce::Colour (0xff34d07f), estado == Estado::playing || sobrepondo, ! vazio);
-        botoesLooper[2]->set (Icone::desfazer, juce::String::fromUTF8 ("última camada"), juce::Colour (0xff5b8cff), false, proc.looper.canUndo() || sobrepondo);
+        botoesLooper[2]->set (Icone::desfazer, juce::String::fromUTF8 (proc.looper.canRedo() ? "refazer a camada" : "última camada"), juce::Colour (0xff5b8cff), proc.looper.canRedo(),
+                              proc.looper.canUndo() || proc.looper.canRedo() || sobrepondo);
         botoesLooper[3]->set (Icone::apagar, juce::String::fromUTF8 ("começar de novo"), juce::Colour (0xffb4b9c2), false, ! vazio);
         const bool aprender = learningId == "loop_btn", aprendido = learnedIds.contains ("loop_btn");
         if (botoesLooper[0]->learning != aprender || botoesLooper[0]->learned != aprendido || aprender)

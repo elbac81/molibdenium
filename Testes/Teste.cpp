@@ -6663,6 +6663,85 @@ int main (int argc, char** argv)
     }
 
     {
+        // (v1.12) Looper em estéreo, com o fecho acertado ao compasso e refazer.
+        const double sr = 48000.0;
+        const int bloco = 256;
+        auto corre = [&] (loop::Looper& l, std::vector<float>& m, std::vector<float>& s, int de, int ate)
+        {
+            for (int pos = de; pos < ate; pos += bloco)
+                l.process (m.data() + pos, s.data() + pos, juce::jmin (bloco, ate - pos), 1.0f);
+        };
+        auto tom = [&] (int n, double hz, float amp)
+        {
+            std::vector<float> x ((size_t) n);
+            for (int i = 0; i < n; ++i)
+                x[(size_t) i] = amp * (float) std::sin (juce::MathConstants<double>::twoPi * hz * i / sr);
+            return x;
+        };
+        const auto energia = [] (const std::vector<float>& x, int de, int ate) { double e = 0.0; for (int i = de; i < ate; ++i) e += (double) x[(size_t) i] * x[(size_t) i]; return e / juce::jmax (1, ate - de); };
+
+        // Estéreo: o lado grava-se e volta a tocar no lado (com o meio calado à entrada, ouve-se o loop).
+        loop::Looper l;
+        l.prepare (sr, 10.0);
+        const int n = (int) sr;   // 1 s
+        auto m = tom (4 * n, 220.0, 0.2f), s = tom (4 * n, 330.0, 0.1f);
+        std::fill (m.begin() + n, m.end(), 0.0f);
+        std::fill (s.begin() + n, s.end(), 0.0f);
+        l.press();
+        corre (l, m, s, 0, n);
+        l.press();   // fecha (sem andamento: onde se carregou)
+        corre (l, m, s, n, 3 * n);
+        const double ladoTocado = energia (s, n + n / 4, 2 * n - n / 4), meioTocado = energia (m, n + n / 4, 2 * n - n / 4);
+        const bool estereo = std::abs (10.0 * std::log10 (ladoTocado / (0.005 + 1.0e-12))) < 1.0 && std::abs (10.0 * std::log10 (meioTocado / 0.02)) < 1.0;
+        // Sobrepor, desfazer e refazer.
+        auto m2 = tom (4 * n, 550.0, 0.2f), s2 = std::vector<float> ((size_t) (4 * n), 0.0f);
+        l.press();   // sobrepõe uma volta
+        corre (l, m2, s2, 0, n);
+        l.press();
+        const int camadas2 = l.getLayers();
+        auto ouve = [&]
+        {
+            std::vector<float> a ((size_t) n, 0.0f), b ((size_t) n, 0.0f);
+            corre (l, a, b, 0, n);
+            return energia (a, 0, n);
+        };
+        const double comCamada = ouve();
+        l.undo();
+        const double semCamada = ouve();
+        const bool podeRefazer = l.canRedo() && ! l.canUndo() && l.getLayers() == camadas2 - 1;
+        l.undo();   // refaz
+        const double refeita = ouve();
+        const bool refez = ! l.canRedo() && l.canUndo() && l.getLayers() == camadas2;
+        std::printf ("      Looper estéreo: meio %.4f, lado %.4f; com a camada %.4f, desfeita %.4f, refeita %.4f\n", meioTocado, ladoTocado, comCamada, semCamada, refeita);
+        verifica (estereo, "looper (v1.12): grava e toca em estéreo (o meio e o lado)");
+        verifica (comCamada > 1.5 * semCamada && std::abs (refeita / comCamada - 1.0) < 0.01 && podeRefazer && refez, "looper (v1.12): desfazer tira a última camada e carregar outra vez refá-la");
+
+        // O fecho ao compasso: a 120 BPM um compasso são 2 s. Fechado aos 1,7 s continua a gravar até aos 2 s; aos 2,3 s corta para 2 s;
+        // aos 0,45 s (menos do que um compasso) fica com um tempo (0,5 s); parar não espera.
+        auto fecha = [&] (double segundos, bool parar)
+        {
+            loop::Looper q;
+            q.prepare (sr, 10.0);
+            q.setTempo (120.0);
+            std::vector<float> a ((size_t) (5 * n), 0.1f), b ((size_t) (5 * n), 0.0f);
+            const int ate = (int) (segundos * sr) / bloco * bloco;
+            q.press();
+            corre (q, a, b, 0, ate);
+            parar ? q.stop() : q.press();
+            corre (q, a, b, ate, ate + 2 * n);
+            return q.getLengthSeconds();
+        };
+        const double cedo = fecha (1.7, false), tarde = fecha (2.3, false), curto = fecha (0.45, false), parado = fecha (2.3, true), paradoCedo = fecha (1.7, true);
+        loop::Looper livre;
+        livre.prepare (sr, 10.0);
+        const bool semAndamento = livre.fechoAcertado (12345) == 12345;
+        std::printf ("      Looper ao compasso (120 BPM): fechado aos 1,7 s fica com %.3f s, aos 2,3 s %.3f s, aos 0,45 s %.3f s; parado aos 2,3 s %.3f s, aos 1,7 s %.3f s\n", cedo, tarde, curto, parado, paradoCedo);
+        verifica (std::abs (cedo - 2.0) < 0.001 && std::abs (tarde - 2.0) < 0.001 && std::abs (curto - 0.5) < 0.001 && std::abs (parado - 2.0) < 0.001
+                      && paradoCedo > 1.6 && paradoCedo < 1.71 && semAndamento,
+                  "looper (v1.12): com o andamento, o loop fecha no compasso (cedo continua, tarde corta); sem ele, onde se carregou");
+    }
+
+    {
         // (v0.83) A forma de onda do Looper: 1 s gravado (meio segundo de som a 0,2, meio de silêncio);
         // dez picos ao longo do loop: os cinco primeiros à volta de 0,2 e os outros a zero. Vazio: tudo a zero.
         loop::Looper l;

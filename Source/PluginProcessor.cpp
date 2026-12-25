@@ -607,6 +607,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // Looper e metrónomo
     layout.add (ranged ("loop_level", "Loop Nível", { -40.0f, 6.0f, 0.1f }, 0.0f, "dB"));
     layout.add (toggle ("loop_half", "Loop Meia velocidade", false));
+    // v1.12: o fecho da primeira gravação cai no compasso do andamento (o do TAP, da DAW ou do metrónomo).
+    layout.add (toggle ("loop_quant", "Loop Acertar ao compasso", false));
     layout.add (toggle ("met_on", "Metrónomo", false));
     layout.add (ranged ("met_level", "Metrónomo Nível", { -40.0f, 0.0f, 0.1f }, -14.0f, "dB"));
     layout.add (ranged ("met_bpm", "Metrónomo Andamento", { 40.0f, 240.0f, 1.0f }, 100.0f, "BPM"));
@@ -1213,7 +1215,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     odSalto.prepare (sampleRate);
     synthMix.setCurrentAndTargetValue (pSynthMix->load() * 0.01f);
     synthWasActive = false;
-    looper.prepare (sampleRate, 60.0);   // até 60 s de loop
+    looper.prepare (sampleRate, 120.0);   // até 2 minutos de loop (v1.12; antes 60 s)
     recorder.stop();                     // mudou a taxa de amostragem: fecha uma gravação aberta
 }
 
@@ -4556,7 +4558,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
 
     // --- Looper (grava o som do amp e do arpejo; o delay e o reverb ficam por cima) ---
     looper.setHalfSpeed (rawParam ("loop_half")->load() > 0.5f);
-    looper.process (mono.getChannelPointer (0), numSamples, dbGain (pLoopLevel->load()));
+    looper.setTempo (rawParam ("loop_quant")->load() > 0.5f ? tempoBpm (hostBpmNow) : 0.0);
+    looper.process (mono.getChannelPointer (0), numOut >= 2 ? chorusSide.getWritePointer (0) : nullptr, numSamples, dbGain (pLoopLevel->load()));
 
     // --- Efeitos ---
     currentDelayMs = delayTimeMs (hostBpmNow);
