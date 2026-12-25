@@ -5810,7 +5810,8 @@ namespace
                                                                          { "reverb_size", "Tamanho" }, { "reverb_mix", "Mistura" },
                                                                          { "reverb_predelay", "Pré-atraso extra" }, { "reverb_tom", "Tom" },
                                                                          { "reverb_duck", "Ducking" }, { "reverb_tensao", "Tensão (mola)" }, { "reverb_oitava", "Shimmer" },
-                                                                         { "reverb_width", "Largura" } } };
+                                                                         { "reverb_width", "Largura" }, { "reverb_mode2", "2.º modo" },
+                                                                         { "reverb_bal", "Equilíbrio (1.º · 2.º)" } } };
     else if (key == "CHORUS")       e = { "chorus_on", { { "chorus_modo", "Modo" }, { "chorus_sync", "Sincronia" }, { "chorus_rate", "Velocidade (livre)" }, { "chorus_depth", "Profundidade" },
                                                                          { "chorus_cor", "Cor" }, { "chorus_mix", "Mistura" } } };
     else if (key == "SINTETIZADOR") e = { "synth_on", { { "synth_wave", "Onda" }, { "synth_pos", "Posição" },
@@ -5906,7 +5907,7 @@ namespace
     {
         auto* c = dynamic_cast<juce::AudioParameterChoice*> (p);
         // (v1.10: as divisões do andamento são até doze, e veem-se sempre todas)
-        return c != nullptr && c->paramID != "comp_ratio" && c->choices.size() >= 2 && c->choices.size() <= (c->paramID.endsWith ("_sync") || c->paramID == "slicer_pattern" || c->paramID == "reverb_mode" ? 12 : 6);
+        return c != nullptr && c->paramID != "comp_ratio" && c->paramID != "reverb_mode2" && c->choices.size() >= 2 && c->choices.size() <= (c->paramID.endsWith ("_sync") || c->paramID == "slicer_pattern" || c->paramID == "reverb_mode" ? 12 : 6);
     }
 }
 
@@ -6179,7 +6180,8 @@ void PainelPropriedades::mostra (const juce::String& novo)
     {
         auto* par = param (pid.toRawUTF8());
         if (par == nullptr || feitos.contains (pid) || pid == onParam || (id == "PEDAL NAM" && ! mostraNoPedalNam (pid))
-            || (pid == "reverb_tensao" && ! reverbNoModo (3)) || (pid == "reverb_oitava" && ! reverbNoModo (5)) || (pid == "chorus_cor" && ! chorusLargo()))
+            || (pid == "reverb_tensao" && ! reverbNoModo (3)) || (pid == "reverb_oitava" && ! reverbNoModo (5)) || (pid == "chorus_cor" && ! chorusLargo())
+            || (pid == "reverb_bal" && ! reverbComDois()))   // (v1.12) o Equilíbrio só com um 2.º modo
             return;
         feitos.add (pid);
         if (dynamic_cast<juce::AudioParameterBool*> (par) != nullptr)
@@ -6601,7 +6603,8 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
         return;
     }
     if (id == "REVERB")
-        if (const auto ids = getKnobIds(); ids.contains ("reverb_tensao") != reverbNoModo (3) || ids.contains ("reverb_oitava") != reverbNoModo (5))
+        if (const auto ids = getKnobIds(); ids.contains ("reverb_tensao") != reverbNoModo (3) || ids.contains ("reverb_oitava") != reverbNoModo (5)
+                                         || ids.contains ("reverb_bal") != reverbComDois())
         {
             mostra (id);   // a Tensão aparece com a Mola e o Shimmer com o modo dele
             return;

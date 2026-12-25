@@ -19,13 +19,16 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
   volta dos 2,9 ms (±0,5 a ±1,6 ms com a Profundidade; com a Cor, 1,3 vezes), um lado ao contrário do outro, mais escuras. Trocar entre o Largo e o Analógico cruza os dois.
 - **Compressor: a Razão** (`comp_ratio`: Auto, 4:1, 8:1, 12:1, 20:1). Auto é o de sempre (a razão sobe com o Sustain, de 2:1 a 10:1); com a razão
   fixa o Sustain só desce o limiar e a compensação de volume acompanha. Trocar a tocar desliza em 50 ms. (O medidor da redução já existia.)
+- **Reverb: dois modos ao mesmo tempo** (`reverb_mode2`, de origem Nenhum = o de sempre; `reverb_bal`, o Equilíbrio, que só aparece com um 2.º
+  modo): um segundo `fx::ReverbAlgoritmico` com a mesma entrada e o mesmo Tamanho; os dois somam pela potência (a meio, 0,707 cada); entra e sai
+  em rampa de 50 ms. O Tom, o Ducking e a Largura valem para a soma. Gasta o dobro no reverb.
 - **EQ gráfico: as 10 bandas** (`geq_dez`, o botão «10 bandas» na gaveta): as 10 de 2/3 de oitava (100 Hz a 6,3 kHz, ±12 dB) já existiam no
   processador mas o programa estava preso às 7 (`eqModo()` devolvia sempre 2). Interruptor novo em vez do `geq_bands`, para os estados de antes
   ficarem nas 7. Cada modo guarda os seus faders; o pedal desenhado mostra sempre as 7 (esbatidas com as 10 ligadas; tocar nelas volta às 7).
 - **Pitch: o Ataque** (`pitch_attack`, 0 a 1000 ms; 0 = desligado): a cada palhetada (o nível rápido salta 2,2 vezes acima do lento) as vozes
   transpostas descem em 5 ms e voltam a crescer nesse tempo; caladas abaixo de −50 dB. (O Octaver já tinha −1, −2 e +1 oitavas, e o Pitch a
   5.ª, ±2 oitavas e a afinação fina; faltava só isto.)
-- **Slicer: a Duração** (`slicer_duty`, 10 a 100 %): quanto de cada passo soa; a 100 % é o de sempre. O acerto de volume conta com ela.
+- **Slicer: a Duração** (`slicer_duty`, 10 a 100 %): quanto de cada passo soa; a 100 % é o de sempre. Não compensa o volume (a primeira versão compensava e os cortes curtos batiam no limitador).
 - **Lista do amp: «Só as melhores capturas»** (opção 16 do menu dos modelos, só aparece se algum modelo tiver nota): ficam as ótimas e as boas (ESR
   abaixo de 0,035) e o modelo que está a tocar; diz quantos ficaram escondidos. Guarda-se num ficheiro vazio `.so-melhores` na pasta dos modelos.
   A procura continua a achar todos.

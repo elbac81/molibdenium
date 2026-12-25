@@ -4100,7 +4100,10 @@ float Slicer::ganhoMedio (int p, float depth, int forma, float duracao)
     for (int i = 0; i < total; ++i)
         soam += passos[i] == 'x' ? 1 : 0;
     const float d = juce::jlimit (0.0f, 1.0f, depth);
-    const float fracao = juce::jlimit (0.1f, 1.0f, duracao) * (float) soam / (float) total, fundo = 1.0f - d;
+    // (A Duração não sobe o volume: passos mais curtos soam mais curtos, não mais fortes. A primeira versão compensava e os cortes
+    // curtos batiam no limitador de saída.)
+    juce::ignoreUnused (duracao);
+    const float fracao = (float) soam / (float) total, fundo = 1.0f - d;
     // A potência média de um passo que soa (com a forma; no Corte, 1).
     float soando = 1.0f;
     if (forma != corte)

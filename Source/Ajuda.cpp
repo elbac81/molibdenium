@@ -359,6 +359,8 @@ namespace
                               "The colour of the tail: left is darker, right is brighter. In the middle, the usual sound." } },
             { "reverb_duck", { "O reverb baixa enquanto tocas e cresce quando paras: as notas ficam claras e a cauda aparece nos intervalos.",
                                "The reverb drops while you play and blooms when you stop: notes stay clear and the tail fills the gaps." } },
+            { "reverb_mode2", { "Um segundo modo a tocar ao mesmo tempo que o primeiro (por exemplo Mola com Hall, ou Plate com Shimmer), com o mesmo Tamanho. Nenhum: só o primeiro, como sempre. Gasta o dobro do processador no reverb.", "A second mode playing together with the first (for example Spring with Hall, or Plate with Shimmer), with the same Size. None: only the first, as before. Uses twice the CPU on the reverb." } },
+            { "reverb_bal", { "Quanto de cada modo, quando há dois: a 0 só o primeiro, a 100 só o segundo, a meio os dois por igual.", "How much of each mode when two are on: 0 is only the first, 100 only the second, halfway both equally." } },
             { "reverb_width", { "A largura estéreo da cauda: a 100 % é o de sempre, mais baixo a cauda fecha-se para o meio, a 0 fica em mono.",
                                 "The stereo width of the tail: at 100 % it is as usual, lower closes the tail towards the centre, at 0 it is mono." } },
             { "reverb_oitava", { "Só no Shimmer: quanto da cauda soa uma oitava acima. A 0 fica um Hall.", "Shimmer only: how much of the tail sounds an octave up. At 0 it is a Hall." } },

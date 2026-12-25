@@ -1018,6 +1018,12 @@ private:
 
     // Reverb: o Hall (fx::ReverbAlgoritmico); o wet sai com a Mistura em reverbWetGain.
     fx::ReverbAlgoritmico reverbAlg;
+    // (v1.12) Um 2.º modo ao mesmo tempo ("reverb_mode2"; 0 = nenhum, o de sempre): outro reverb igual, com a mesma entrada e o mesmo
+    // Tamanho; os dois misturam-se pela potência ("reverb_bal"). Entra e sai em rampa (50 ms).
+    fx::ReverbAlgoritmico reverbAlg2;
+    juce::SmoothedValue<float> reverb2Gain, reverb2Bal;
+    bool reverb2Ativo = false;
+    int reverb2Modo = 0;
     fx::ReverbAlgoritmico::Ajustes reverbAjustes;
     juce::SmoothedValue<float> reverbWetGain;
     bool reverbAlgAtivo = false;
@@ -1031,7 +1037,7 @@ private:
     juce::int64 revSilencio = 0;
     juce::SmoothedValue<float> reverbDry, reverbPredelay;
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear> reverbDelay;
-    juce::AudioBuffer<float> reverbWet, reverbIn;
+    juce::AudioBuffer<float> reverbWet, reverbIn, reverbWet2;
     // v0.49: corte de graves e de agudos na cauda do reverb (só correm com um deles fora do extremo).
     std::array<fx::BiquadSuave, 2> reverbCorteG, reverbCorteA;
     double reverbCorteTaxa = 0.0;   // a taxa para que os dois filtros foram feitos

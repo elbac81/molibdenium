@@ -6817,6 +6817,47 @@ int main (int argc, char** argv)
         verifica (catCai < hallCai - 8.0 && agudos (catedral, 0.5, 0.8) < agudos (hall, 0.5, 0.8) && R::t60Modo (R::modoCatedral, 1.0f) > 11.0f,
                   "reverb (v1.12): a Catedral dura mais do que o Hall e é mais escura");
         verifica (std::abs (volCat) < 1.5 && std::abs (volCor) < 1.5 && R::numModos == 8, "reverb (v1.12): a Catedral e a Cortada ao volume do Hall");
+        {
+            // (v1.12) Dois modos ao mesmo tempo, no processador: sem 2.º modo é o de sempre, amostra a amostra; com a Mola e o Hall a meio, o
+            // volume fica entre os dois sozinhos (±1,5 dB do Hall); com o Equilíbrio a 0 é só o 1.º; ligar o 2.º a tocar não dá salto.
+            auto corre = [&] (int modo, int modo2, float bal, bool trocaAMeio)
+            {
+                BactoneProcessor p;
+                p.setPlayConfigDetails (1, 2, sr, bloco);
+                auto poe = [&] (const char* id, float v) { auto* q = p.params.getParameter (id); q->setValueNotifyingHost (q->convertTo0to1 (v)); };
+                poe ("reverb_on", 1.0f); poe ("reverb_mix", 100.0f); poe ("reverb_mode", (float) modo); poe ("reverb_bal", bal); poe ("gate_on", 0.0f);
+                poe ("reverb_mode2", trocaAMeio ? 0.0f : (float) modo2);
+                p.prepareToPlay (sr, bloco);
+                const int total = (int) (sr * 3.0);
+                std::vector<float> sai ((size_t) total);
+                juce::MidiBuffer midi;
+                for (int pos = 0; pos < total; pos += bloco)
+                {
+                    if (trocaAMeio && pos >= total / 2)
+                        poe ("reverb_mode2", (float) modo2);
+                    juce::AudioBuffer<float> b (2, bloco);
+                    for (int i = 0; i < bloco; ++i)
+                        b.setSample (0, i, 0.2f * (float) std::sin (juce::MathConstants<double>::twoPi * 220.0 * (pos + i) / sr));
+                    b.copyFrom (1, 0, b, 0, 0, bloco);
+                    p.processBlock (b, midi);
+                    for (int i = 0; i < bloco && pos + i < total; ++i)
+                        sai[(size_t) (pos + i)] = b.getSample (0, i);
+                }
+                return sai;
+            };
+            const auto rms = [&] (const std::vector<float>& v) { double e = 1.0e-20; for (size_t i = v.size() * 2 / 3; i < v.size(); ++i) e += (double) v[i] * v[i]; return 10.0 * std::log10 (e / (double) (v.size() / 3)); };
+            const auto soHall = corre (0, 0, 50.0f, false), soMola = corre (3, 0, 50.0f, false), dois = corre (3, 1, 50.0f, false), balZero = corre (3, 1, 0.0f, false);
+            const auto troca = corre (3, 1, 50.0f, true);
+            double salto = 0.0, difZero = 0.0;
+            for (size_t i = troca.size() / 2 - 100; i < troca.size() / 2 + (size_t) (sr * 0.2); ++i)
+                salto = juce::jmax (salto, (double) std::abs (troca[i] - 2.0f * troca[i - 1] + troca[i - 2]));
+            for (size_t i = 0; i < soMola.size(); ++i)
+                difZero = juce::jmax (difZero, (double) std::abs (soMola[i] - balZero[i]));
+            std::printf ("      Reverb com dois modos (só o reverb): Hall %.1f dB, Mola %.1f dB, os dois a meio %.1f dB; Equilíbrio a 0 contra só a Mola: diferença %.6f; ligar o 2.º a tocar: maior salto %.5f\n",
+                         rms (soHall), rms (soMola), rms (dois), difZero, salto);
+            verifica (std::abs (rms (dois) - rms (soHall)) < 2.5 && std::abs (rms (dois) - rms (soMola)) < 2.5 && difZero < 1.0e-4 && salto < 0.01,
+                      "reverb (v1.12): dois modos ao mesmo tempo somam pela potência, o Equilíbrio a 0 é só o primeiro e ligar o segundo a tocar não dá salto");
+        }
     }
 
     {
@@ -6894,8 +6935,10 @@ int main (int argc, char** argv)
             auto aberto = [&] (const std::vector<float>& v) { const float teto = *std::max_element (v.begin(), v.end()); int c = 0; for (float a : v) c += a > 0.5f * teto ? 1 : 0; return (double) c / (double) v.size(); };
             const double potInteiro = 10.0 * std::log10 (energia (inteiro, 0, n)), potMetade = 10.0 * std::log10 (energia (metade, 0, n));
             std::printf ("      Slicer Duração: aberto %.0f %% do tempo a 100 %% e %.0f %% a 50 %%; volume %+.1f dB\n", 100.0 * aberto (inteiro), 100.0 * aberto (metade), potMetade - potInteiro);
-            verifica (inteiro == deSempre && std::abs (aberto (inteiro) - 14.0 / 16.0) < 0.04 && std::abs (aberto (metade) - 7.0 / 16.0) < 0.05 && std::abs (potMetade - potInteiro) < 2.5,
-                      "slicer (v1.12): a Duração encurta cada passo, com o volume perto, e a 100 % é o de sempre");
+            const float picoInteiro = *std::max_element (inteiro.begin(), inteiro.end()), picoMetade = *std::max_element (metade.begin(), metade.end());
+            verifica (inteiro == deSempre && std::abs (aberto (inteiro) - 14.0 / 16.0) < 0.04 && std::abs (aberto (metade) - 7.0 / 16.0) < 0.05
+                          && potMetade < potInteiro - 1.5 && std::abs (picoMetade - picoInteiro) < 0.01f * picoInteiro,
+                      "slicer (v1.12): a Duração encurta cada passo sem subir os picos (não compensa o volume), e a 100 % é o de sempre");
         }
     }
 
