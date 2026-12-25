@@ -11087,6 +11087,16 @@ int main (int argc, char** argv)
                 return Medida { 10.0 * std::log10 (v + 1.0e-20), 10.0 * std::log10 (m + 1.0e-20), 10.0 * std::log10 ((l + 1.0e-20) / (m + 1.0e-20)) };
             };
             const auto seco = mede (false, 0, 0.8f), classico = mede (true, 0, 0.8f), largo = mede (true, 1, 0.8f), largoDepressa = mede (true, 1, 5.0f);
+            // (v1.12) O Analógico: ao volume do som direto, abre mais do que o Clássico, e o atraso fica entre 0,5 e 5,5 ms.
+            {
+                const auto analogico = mede (true, 2, 0.8f), analogicoDepressa = mede (true, 2, 5.0f);
+                const float perto = fx::ChorusLargo::centroAnalogico - 1.3f * fx::ChorusLargo::balancoMs (1.0f), longe = fx::ChorusLargo::centroAnalogico + 1.3f * fx::ChorusLargo::balancoMs (1.0f);
+                std::printf ("      Chorus Analógico (volume, mono, largura, em dB): %+.1f %+.1f %.1f; a 5 Hz %+.1f; atraso de %.1f a %.1f ms\n", analogico.volume - seco.volume,
+                             analogico.mono - seco.mono, analogico.largura, analogicoDepressa.volume - seco.volume, perto, longe);
+                verifica (std::abs (analogico.volume - seco.volume) < 1.5 && std::abs (analogicoDepressa.volume - seco.volume) < 1.5 && analogico.largura > classico.largura + 1.0
+                              && analogico.mono > classico.mono - 1.5 && perto > 0.3f && longe < 5.6f,
+                          "chorus (v1.12): o Analógico fica ao volume do som direto, abre mais do que o Clássico e tem o atraso curto dos pedais de linha");
+            }
             float cents = 0.0f;
             for (float hz = 0.05f; hz <= 16.0f; hz *= 1.3f)
                 cents = juce::jmax (cents, 1200.0f * std::log2 (1.0f + juce::MathConstants<float>::twoPi * hz * fx::ChorusLargo::ampMs (hz, 1.0f) * 0.001f));
