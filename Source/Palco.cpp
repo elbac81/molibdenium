@@ -5800,7 +5800,7 @@ namespace
     }
     else if (key == "TREMOLO")      e = { "trem_on", { { "trem_modo", "Modo" }, { "trem_wave", "Onda" }, { "trem_sync", "Sincronia" },
                                                                        { "trem_rate", "Velocidade (livre)" }, { "trem_depth", "Profundidade" } } };
-    else if (key == "DELAY")        e = { "delay_on", { { "delay_sync", "Sincronia" }, { "delay_time", "Tempo (livre)" }, { "delay_fb", "Repetições" },
+    else if (key == "DELAY")        e = { "delay_on", { { "delay_sync", "Sincronia" }, { "delay_tipo", "Tipo" }, { "delay_time", "Tempo (livre)" }, { "delay_fb", "Repetições" },
                                                                         { "delay_mix", "Mistura" }, { "delay_age", "Fita" },
                                                                         { "delay_lowcut", "Corte de graves" }, { "delay_highcut", "Corte de agudos" },
                                                                         { "delay_pingpong", "Largura" }, { "delay_diffusion", "Difusão" }, { "delay_duck", "Ducking" } } };

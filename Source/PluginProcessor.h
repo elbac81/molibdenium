@@ -1010,6 +1010,7 @@ private:
     // (v0.84) A cauda ao mudar de preset: as repetições do preset que sai acabam noutra instância,
     // com os ajustes dele e sem entrada; o delay do preset novo começa vazio.
     fx::Delay delayCauda;
+    fx::DelayReverso delayReverso;   // (v1.12) o tipo Reverso
     fx::Delay::Ajustes ajustesCauda, ultimosAjustesDelay;
     std::atomic<int> trocasDePreset { 0 };
     int trocasDePresetVistas = 0;

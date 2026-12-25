@@ -1527,6 +1527,13 @@ int main (int argc, char** argv)
     }
    #endif
     juce::ScopedJuceInitialiser_GUI juce;
+    // --tamanhos: quanto ocupa cada objeto grande (os testes põem vários processadores na pilha, que no Windows tem 16 MB).
+    if (argc >= 2 && juce::String (argv[1]) == "--tamanhos")
+    {
+        std::printf ("BactoneProcessor %zu KB; Delay %zu KB; DelayReverso %zu B; Looper %zu B; Univibe %zu B; Phaser %zu B; ChorusLargo %zu B\n",
+                     sizeof (BactoneProcessor) / 1024, sizeof (fx::Delay) / 1024, sizeof (fx::DelayReverso), sizeof (loop::Looper), sizeof (fx::Univibe), sizeof (fx::Phaser), sizeof (fx::ChorusLargo));
+        return 0;
+    }
     // (v1.12) O separador BIBLIOTECA saiu do programa; os testes do painel dela continuam a correr com ele ligado.
     const bool bibliotecaDeOrigem = stage::StageView::bibliotecaDisponivel;
     stage::StageView::bibliotecaDisponivel = true;
@@ -6660,6 +6667,85 @@ int main (int argc, char** argv)
         BactoneProcessor p;
         p.applyMidiNote (41, 0);
         verifica (p.params.getRawParameterValue ("comp_on")->load() > 0.5f, "MIDI: o pad 6 (nota 41) liga o compressor");
+    }
+
+    {
+        // (v1.12) Os tipos do Delay. O Reverso devolve o som de trás para a frente: uma subida de volume (rampa) volta a descer. O Analógico
+        // escurece mais as repetições com o Tempo comprido; o Digital não escurece com o botão Fita no máximo.
+        const double sr = 48000.0;
+        const int bloco = 256, n = (int) (sr * 3.0);
+        fx::DelayReverso rev;
+        rev.prepare (sr);
+        std::vector<float> x ((size_t) n, 0.0f), y ((size_t) n, 0.0f);
+        const int rampa = (int) (sr * 0.4);
+        for (int i = 0; i < rampa; ++i)   // 0,4 s de um tom a crescer, e depois silêncio
+            x[(size_t) i] = ((float) i / (float) rampa) * 0.5f * (float) std::sin (juce::MathConstants<double>::twoPi * 440.0 * i / sr);
+        y = x;
+        for (int pos = 0; pos < n; pos += bloco)
+        {
+            rev.ajusta (400.0f, 0.0f, 1.0f, 20000.0f, pos < rampa + bloco);
+            rev.processa (y.data() + pos, nullptr, juce::jmin (bloco, n - pos));
+        }
+        // Depois do que se tocou: onde está o pico do que volta, e a energia antes e depois dele.
+        const auto energia = [] (const std::vector<float>& v, int de, int ate) { double e = 0.0; for (int i = juce::jmax (0, de); i < juce::jmin ((int) v.size(), ate); ++i) e += (double) v[(size_t) i] * v[(size_t) i]; return e; };
+        int pico = rampa;
+        for (int i = rampa; i < n; ++i)
+            if (std::abs (y[(size_t) i]) > std::abs (y[(size_t) pico]))
+                pico = i;
+        const int j = (int) (sr * 0.15);
+        const double antesDoPico = energia (y, pico - j, pico), depoisDoPico = energia (y, pico, pico + j), total = energia (y, rampa, n), entrou = energia (x, 0, rampa);
+        float salto = 0.0f;
+        for (int i = rampa + 1; i < n; ++i)
+            salto = juce::jmax (salto, std::abs (y[(size_t) i] - y[(size_t) (i - 1)]));
+        bool acabou = false;
+        {
+            std::vector<float> z ((size_t) bloco, 0.0f);
+            for (int k = 0; k < 2000 && ! rev.parado(); ++k)
+                rev.processa (z.data(), nullptr, bloco);
+            acabou = rev.parado();
+        }
+        std::printf ("      Delay Reverso: o pico volta aos %.2f s; energia antes do pico %.4f, depois %.4f; o que volta %.0f %% do que entrou; maior salto %.3f\n",
+                     (double) pico / sr, antesDoPico, depoisDoPico, 100.0 * total / entrou, salto);
+        verifica (depoisDoPico > 2.0 * antesDoPico && total > 0.4 * entrou && total < 1.6 * entrou && salto < 0.08f && acabou,
+                  "delay (v1.12): o Reverso devolve o som de trás para a frente, sem estalos nas emendas, e a cauda acaba");
+
+        auto brilho = [&] (int tipo, float tempoMs, float fita)
+        {
+            fx::Delay d;
+            d.prepare (sr);
+            fx::Delay::Ajustes a;
+            a.tempoMs = tempoMs;
+            a.repeticoes = 0.0f;
+            a.mistura = 1.0f;
+            a.fita = fita;
+            a.corteAgudos = fx::Delay::agudoDesligado;
+            a.corteGraves = fx::Delay::graveDesligado;
+            a.tipo = tipo;
+            std::vector<float> v ((size_t) (int) (sr * 1.5), 0.0f);
+            juce::Random r (7);
+            for (int i = 0; i < (int) (sr * 0.05); ++i)   // um estalido de ruído
+                v[(size_t) i] = 0.3f * (r.nextFloat() * 2.0f - 1.0f);
+            for (int pos = 0; pos < (int) v.size(); pos += bloco)
+            {
+                d.ajusta (a);
+                d.processa (v.data() + pos, nullptr, juce::jmin (bloco, (int) v.size() - pos));
+            }
+            // A repetição: a energia das diferenças (agudos) sobre a energia (tudo).
+            const int de = (int) (tempoMs * 0.001 * sr), ate = de + (int) (sr * 0.08);
+            double agudos = 0.0, tudo = 1.0e-20;
+            for (int i = de + 1; i < juce::jmin (ate, (int) v.size()); ++i)
+            {
+                agudos += juce::square ((double) v[(size_t) i] - v[(size_t) (i - 1)]);
+                tudo += juce::square ((double) v[(size_t) i]);
+            }
+            return agudos / tudo;
+        };
+        const double digital = brilho (fx::Delay::tipoDigital, 300.0f, 1.0f), fitaLimpa = brilho (fx::Delay::tipoFita, 300.0f, 0.0f);
+        const double analogCurto = brilho (fx::Delay::tipoAnalogico, 150.0f, 0.0f), analogLongo = brilho (fx::Delay::tipoAnalogico, 600.0f, 0.0f);
+        std::printf ("      Delay, brilho da repetição: Digital com Fita a 100 %% %.3f (a Fita a 0 %% %.3f); Analógico aos 150 ms %.3f, aos 600 ms %.3f\n", digital, fitaLimpa, analogCurto, analogLongo);
+        verifica (std::abs (digital / fitaLimpa - 1.0) < 0.05 && analogCurto < 0.5 * digital && analogLongo < 0.4 * analogCurto
+                      && std::abs (fx::Delay::corteAnalogico (0.3) - 3333.0) < 5.0,
+                  "delay (v1.12): o Digital é limpo com qualquer Fita, e o Analógico escurece as repetições, mais com o Tempo comprido");
     }
 
     {
@@ -13650,7 +13736,7 @@ int main (int argc, char** argv)
                 auto* c = dynamic_cast<juce::AudioParameterChoice*> (p.params.getParameter (id));
                 const auto& ordem = BactoneProcessor::getOrdemSync (id);
                 juce::StringArray vistas;
-                if (c == nullptr || ordem.size() != (size_t) c->choices.size() || ordem.front() != 0 || c->choices.size() != (q == "delay_sync" ? 9 : 12))
+                if (c == nullptr || ordem.size() != (size_t) c->choices.size() || ordem.front() != 0 || c->choices.size() != (q == "delay_sync" ? 10 : 12))
                     mal << q << " ";
                 else
                     for (const int i : ordem)
@@ -13664,7 +13750,7 @@ int main (int argc, char** argv)
                                 mal << q << "=" << c->choices[i] << " " << s << "s ";
                             vistas.add (c->choices[i]);
                         }
-                if (vistas.joinIntoString (",") != juce::String (q == "delay_sync" ? "" : "4 compassos,2 compassos,1 compasso,") + "1/2,1/4 pont.,1/4,1/4 terc.,1/8 pont.,1/8,1/8 terc.,1/16")
+                if (vistas.joinIntoString (",") != juce::String (q == "delay_sync" ? "1 compasso," : "4 compassos,2 compassos,1 compasso,") + "1/2,1/4 pont.,1/4,1/4 terc.,1/8 pont.,1/8,1/8 terc.,1/16")
                     mal << q << " fora de ordem ";
             }
             std::printf ("      Divisões que não batem certo: %s\n", mal.isEmpty() ? "nenhuma" : mal.toRawUTF8());
@@ -15715,7 +15801,7 @@ int main (int argc, char** argv)
         stage->abrePropriedades ("DELAY");
         stage->refresh ({}, {}, {}, {});
         const auto ids = prop.getKnobIds();
-        const bool delay = prop.getNumVozes() == 9 && prop.getVoz (1) != nullptr && prop.getVoz (1)->texto == "1/4"
+        const bool delay = prop.getNumVozes() == 10 && prop.getVoz (1) != nullptr && prop.getVoz (1)->texto == "1/4"
                            && ids.contains ("delay_time") && ids.contains ("delay_duck") && ids.contains ("delay_diffusion")
                            && ! prop.isCompacto() && ! stage->getPedalDesenhado().isVisible()
                            && prop.getOnde().contains ("no loop") && ! prop.getTirar().isVisible() && prop.getLigar().isVisible();
@@ -17265,7 +17351,7 @@ int main (int argc, char** argv)
         lingua::fixa (Lingua::en);
         const bool opcoesEn = tipo->getText (0.0f, 50) == "Room" && tipo->getValueForText ("room") < 0.01f
                               && tipo->getValueForText ("Sala") < 0.01f
-                              && portugues.params.getParameter ("delay_sync")->getText (0.625f, 50) == "1/16"
+                              && portugues.params.getParameter ("delay_sync")->getText (5.0f / 9.0f, 50) == "1/16"
                               && portugues.params.getParameter ("tuner_ref")->getText (portugues.params.getParameter ("tuner_ref")->convertTo0to1 (10.0f), 50) == "A = 440 Hz";
         juce::StringArray opcoesPorTraduzir;
         for (auto* param : portugues.getParameters())
@@ -17346,7 +17432,7 @@ int main (int argc, char** argv)
         std::printf ("      Nomes EN: vozes %s, titulo %s, onde %s, ligar %s, tirar %s\n", vozes().joinIntoString ("/").toRawUTF8(),
                      prop.getTituloMostrado().toRawUTF8(), prop.getOnde().toRawUTF8(), prop.getLigar().mostrado().toRawUTF8(), prop.getTirar().mostrado().toRawUTF8());
         const bool nomesEn = true
-                             && vozes().size() == 9 && vozes()[0] == "From tap" && vozes()[2] == "1/8 dot" && vozes()[4] == "1/8 trip"
+                             && vozes().size() == 10 && vozes()[0] == "From tap" && vozes()[2] == "1/8 dot" && vozes()[4] == "1/8 trip"
                              && prop.getTituloMostrado() == "DELAY"
                              && prop.getOnde().startsWith (juce::String::fromUTF8 ("1/8 dot · ")) && prop.getOnde().endsWith ("desligado")
                              && prop.getLigar().mostrado() == "DESLIGADO";
@@ -17355,8 +17441,8 @@ int main (int argc, char** argv)
                               && prop.getEstadoLooper() == "VAZIO";
         const bool anfitriaoEn = BactoneProcessor::parameterName ("delay_mix") == "Delay Mix" && delayNoAnfitriao() == "Delay Mix"
                                  && BactoneProcessor::parameterName ("delay_age") == "Delay Tape" && BactoneProcessor::parameterName ("delay_pingpong") == "Delay Width"
-                                 && p.params.getParameter ("delay_sync")->getText (0.25f, 50) == "1/8 dot"
-                                 && std::abs (p.params.getParameter ("delay_sync")->getValueForText ("1/8 pont.") - 0.25f) < 0.01f;
+                                 && p.params.getParameter ("delay_sync")->getText (2.0f / 9.0f, 50) == "1/8 dot"
+                                 && std::abs (p.params.getParameter ("delay_sync")->getValueForText ("1/8 pont.") - 2.0f / 9.0f) < 0.01f;
 
         // Todos os pedais e painéis: nenhum nome sem inglês (contam nas faltas) e nenhum com acentos.
         juce::StringArray comAcentos;
@@ -17410,11 +17496,11 @@ int main (int argc, char** argv)
         juce::ignoreUnused (bPt);
         const bool nomesPt = lingua::nomesEmPortugues() && marcada (stage->styleMenu().menu, texto)
                              
-                             && vozes().size() == 9 && vozes()[0] == "Do TAP" && vozes()[2] == "1/8 pont."
+                             && vozes().size() == 10 && vozes()[0] == "Do TAP" && vozes()[2] == "1/8 pont."
                              && prop.getOnde().startsWith (juce::String::fromUTF8 ("1/8 pont. · ")) && prop.getLigar().mostrado() == "DESLIGADO";
         const bool anfitriaoPt = BactoneProcessor::parameterName ("delay_mix") == "Delay Mistura" && delayNoAnfitriao() == "Delay Mistura"
                                  && BactoneProcessor::parameterName ("delay_age") == "Delay Fita" && BactoneProcessor::parameterName ("delay_pingpong") == "Delay Largura"
-                                 && p.params.getParameter ("delay_sync")->getText (0.25f, 50) == "1/8 pont.";
+                                 && p.params.getParameter ("delay_sync")->getText (2.0f / 9.0f, 50) == "1/8 pont.";
         p.getStateInformation (depois);
         const bool foraDoEstado = antes == depois && ! depois.toString().contains ("nomes");
 

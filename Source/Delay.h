@@ -78,7 +78,12 @@ namespace fx
         static constexpr float graveDesligado = 20.0f, agudoDesligado = 20000.0f;
         static constexpr float agudoOrigem = 4000.0f, graveOrigem = 100.0f;
         static constexpr float fitaOrigem = 0.35f, larguraOrigem = 0.5f;
-        static constexpr double maxSegundos = 2.0;
+        static constexpr double maxSegundos = 4.0;   // (v1.12; antes 2 s)
+        // (v1.12) O tipo: a Fita de sempre; o Analógico (uma linha de baldes: sem as oscilações da fita, e as repetições escurecem com o
+        // Tempo, porque o relógio anda mais devagar — 3,3 kHz aos 300 ms, 1,7 kHz aos 600 ms; o botão Fita fica a ser a saturação); o Digital
+        // (limpo, qualquer que seja o botão Fita). O Reverso é outra máquina (DelayReverso).
+        enum Tipo { tipoFita = 0, tipoAnalogico = 1, tipoDigital = 2, tipoReverso = 3 };
+        static double corteAnalogico (double tempoS) { return juce::jlimit (1500.0, 8000.0, 1000.0 / juce::jmax (0.01, tempoS)); }
         static constexpr float repeticoesDesligado = 0.8f;   // o teto das Repetições com o pedal desligado
         // O Tempo a que a perda de agudos e o realce dos graves são os de referência (a velocidade
         // «normal» da fita); mais comprido = fita mais devagar = mais escuro.
@@ -101,6 +106,7 @@ namespace fx
             float difusao = 0.0f;                 // 0 a 1
             float largura = larguraOrigem;        // 0 a 1 (só em estéreo)
             bool entra = true;                    // o pedal ligado: a guitarra entra na fita
+            int tipo = tipoFita;
         };
 
         void prepare (double sampleRate);
@@ -168,6 +174,7 @@ namespace fx
         float fitaAgora = 0.0f, misturaAgora = 0.0f, fbAgora = 0.0f, entraAgora = 0.0f, difAgora = 0.0f;
         float panA = 1.0f, panB = 1.0f, panAAlvo = 1.0f, panBAlvo = 1.0f, fbAlvo = 0.0f;
         // O realce dos graves (só no som que sai).
+        float analogAgora = 0.0f, analogAlvo = 0.0f;   // 1 no Analógico (desliza)
         float realceAgora = 0.0f, realceAlvo = 0.0f, bpA1 = 0.0f, bpA2 = 0.0f, bpG = 0.0f, bpK = 1.0f;
         // Os filtros do laço.
         float poloD = 0.5f, poloF = 0.5f, hpA = 1.0f, hpCorte = 0.0f;
@@ -175,6 +182,30 @@ namespace fx
         // Ducking.
         float envolvente = 0.0f, kAtaque = 0.0f, kLargar = 0.0f, duckAgora = 0.0f, kDuck = 1.0f;
         // Dormir quando a cauda acaba.
+        bool dormir = true;
+        juce::int64 silencio = 0;
+    };
+
+    // (v1.12) O delay ao contrário: o que se tocou volta de trás para a frente, aos bocados do tamanho do Tempo. Duas cabeças leem para
+    // trás, desencontradas meio bocado, cada uma com uma janela que fecha nas pontas (somadas dão sempre 1): não há estalos nas
+    // emendas. As Repetições voltam a entrar (cada volta vira o som outra vez). Em estéreo, um por lado.
+    class DelayReverso
+    {
+    public:
+        void prepare (double sampleRate);
+        void reset();
+        void ajusta (float tempoMs, float repeticoes, float mistura, float corteAgudos, bool entra);
+        void processa (float* esq, float* dir, int numAmostras);
+        bool parado() const { return dormir; }
+        static constexpr double maxBocado = 2.0;   // s
+
+    private:
+        double rate = 48000.0, fase = 0.0;
+        std::array<std::vector<float>, 2> som;
+        std::array<float, 2> lp {};
+        juce::uint32 escreve = 0, mascara = 0;
+        float nAlvo = 1.0f, nAgora = 1.0f, fbAlvo = 0.0f, fbAgora = 0.0f, misturaAlvo = 0.0f, misturaAgora = 0.0f, entraAlvo = 0.0f, entraAgora = 0.0f;
+        float polo = 1.0f, kSuave = 0.0f;
         bool dormir = true;
         juce::int64 silencio = 0;
     };

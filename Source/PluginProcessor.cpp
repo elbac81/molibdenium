@@ -12,7 +12,7 @@
 
 namespace
 {
-    constexpr double maxDelaySeconds = 2.0;
+    constexpr double maxDelaySeconds = fx::Delay::maxSegundos;   // (v1.12: 4 s; antes 2)
 
     // Os nomes dos parâmetros escrevem-se no código em UTF-8 (const char*) ou já como String.
     juce::String utf8 (const char* texto) { return juce::String::fromUTF8 (texto); }
@@ -141,7 +141,7 @@ static constexpr float movimentoBeats[] = { 0.0f, 0.5f, 1.0f, 2.0f, 4.0f, 8.0f, 
 const std::vector<int>& BactoneProcessor::getOrdemSync (const juce::String& id)
 {
     // Do TAP; 4, 2 e 1 compassos, 1/2; e cada figura com a pontuada antes e a tercina depois: 1/4 pont., 1/4, 1/4 terc., 1/8 pont., 1/8, 1/8 terc., 1/16.
-    static const std::vector<int> delay { 0, 6, 7, 1, 8, 2, 3, 4, 5 }, tremolo { 0, 11, 10, 9, 6, 7, 1, 8, 2, 3, 4, 5 }, movimento { 0, 6, 5, 4, 3, 7, 2, 8, 9, 1, 10, 11 };
+    static const std::vector<int> delay { 0, 9, 6, 7, 1, 8, 2, 3, 4, 5 }, tremolo { 0, 11, 10, 9, 6, 7, 1, 8, 2, 3, 4, 5 }, movimento { 0, 6, 5, 4, 3, 7, 2, 8, 9, 1, 10, 11 };
     static const std::vector<int> nenhuma;
     return id == "delay_sync" ? delay : id == "trem_sync" ? tremolo : id == "chorus_sync" || id == "phaser_sync" || id == "univibe_sync" ? movimento : nenhuma;
 }
@@ -655,7 +655,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("delay_mix",   "Delay Mistura", { 0.0f, 100.0f, 0.1f }, 25.0f, "%"));
     layout.add (choice ("delay_mode", "Delay Modo", StringArray { "Mono", "Ping-pong" }, 0));
     layout.add (choice ("delay_sync", "Delay Sincronia",
-                                                        StringArray { "Do TAP", "1/4", "1/8 pont.", "1/8", "1/8 terc.", "1/16", "1/2", "1/4 pont.", "1/4 terc." }, 0));   // (os compassos não cabem nos 2 s da linha de atraso)
+                                                        StringArray { "Do TAP", "1/4", "1/8 pont.", "1/8", "1/8 terc.", "1/16", "1/2", "1/4 pont.", "1/4 terc.", "1 compasso" }, 0));   // (v1.12: a linha de atraso tem 4 s e já cabe um compasso)
+    // v1.12: o tipo de máquina. De origem a Fita, a de sempre.
+    layout.add (choice ("delay_tipo", "Delay Tipo", StringArray { "Fita", String::fromUTF8 ("Analógico"), "Digital", "Reverso" }, 0));
     layout.add (toggle ("reverb_on",   "Reverb", false));
     layout.add (ranged ("reverb_size", "Reverb Sala", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     layout.add (ranged ("reverb_mix",  "Reverb Mistura", { 0.0f, 100.0f, 0.1f }, 20.0f, "%"));
@@ -1113,6 +1115,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     // Efeitos
     delay.prepare (sampleRate);
     delayCauda.prepare (sampleRate);
+    delayReverso.prepare (sampleRate);
     trocasDePresetVistas = trocasDePreset.load();
 
     reverbAlg.prepare (sampleRate, samplesPerBlock);
@@ -3423,7 +3426,7 @@ double BactoneProcessor::tempoBpm (double hostBpm) const
 float BactoneProcessor::delayTimeMs (double hostBpm) const
 {
     // Sincronia: uma figura do andamento. "Do TAP": o botão Tempo, em ms.
-    const int sync = juce::jlimit (0, 8, (int) rawParam ("delay_sync")->load());
+    const int sync = juce::jlimit (0, 9, (int) rawParam ("delay_sync")->load());
     if (sync == 0)
         return pDelayTime->load();
     // Uma figura que não caiba na linha de atraso (1/2 muito devagar) fica com metade: continua a tempo.
@@ -3503,9 +3506,14 @@ void BactoneProcessor::processDelay (juce::AudioBuffer<float>& buffer, int numCa
     }
     float* esq = buffer.getWritePointer (0);
     float* dir = numCanais >= 2 ? buffer.getWritePointer (1) : nullptr;
-    const auto a = delayAjustes();
+    auto a = delayAjustes();
+    // (v1.12) O Reverso é outra máquina: a guitarra entra só na do tipo escolhido e a outra acaba a cauda sozinha.
+    const bool reverso = a.tipo == fx::Delay::tipoReverso;
+    delayReverso.ajusta (a.tempoMs, a.repeticoes, a.mistura, a.corteAgudos, a.entra && reverso);
+    a.entra = a.entra && ! reverso;
     delay.ajusta (a);
     delay.processa (esq, dir, numAmostras);
+    delayReverso.processa (esq, dir, numAmostras);
     ultimosAjustesDelay = a;
     if (! delayCauda.parado())
     {
@@ -3527,6 +3535,7 @@ fx::Delay::Ajustes BactoneProcessor::delayAjustes() const
     a.difusao = rawParam ("delay_diffusion")->load() * 0.01f;
     a.largura = pingPongAgora();
     a.entra = pDelayOn->load() > 0.5f;
+    a.tipo = (int) rawParam ("delay_tipo")->load();
     return a;
 }
 
@@ -3625,6 +3634,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         saidaEstragada = false;
         ++saidasEstragadas;
         delay.reset();
+        delayReverso.reset();
         delayCauda.adormece();
         reverbAlg.reset();
         reverbDelay.reset();
