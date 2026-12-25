@@ -6670,6 +6670,63 @@ int main (int argc, char** argv)
     }
 
     {
+        // (v1.12) Os modos novos do Reverb. A Cortada: um bloco que não decai durante a duração (0,3 s com o Tamanho a meio) e 40 dB abaixo
+        // 0,25 s depois de acabar. A Catedral: a cauda dura mais do que a do Hall e é mais escura. Os dois ao volume do Hall (ruído, ±1,5 dB).
+        using R = fx::ReverbAlgoritmico;
+        const double sr = 48000.0;
+        const int bloco = 256;
+        auto impulso = [&] (int modo)
+        {
+            R r;
+            r.prepare (sr, bloco);
+            R::Ajustes aj;
+            aj.modo = modo;
+            std::vector<float> x ((size_t) (sr * 4.0), 0.0f), l (x.size()), d (x.size());
+            x[0] = 1.0f;
+            for (size_t pos = 0; pos < x.size(); pos += (size_t) bloco)
+                r.process (x.data() + pos, nullptr, l.data() + pos, d.data() + pos, (int) juce::jmin ((size_t) bloco, x.size() - pos), aj);
+            return l;
+        };
+        auto volume = [&] (int modo)
+        {
+            R r;
+            r.prepare (sr, bloco);
+            R::Ajustes aj;
+            aj.modo = modo;
+            juce::Random rng (3);
+            std::vector<float> x ((size_t) bloco), l ((size_t) bloco), d ((size_t) bloco);
+            double e = 1.0e-20;
+            for (int pos = 0; pos < (int) (sr * 4.0); pos += bloco)
+            {
+                for (auto& v : x) v = 0.1f * (rng.nextFloat() * 2.0f - 1.0f);
+                r.process (x.data(), nullptr, l.data(), d.data(), bloco, aj);
+                if (pos > (int) (sr * 2.0))
+                    for (float v : l) e += (double) v * v;
+            }
+            return 10.0 * std::log10 (e);
+        };
+        const auto db = [&] (const std::vector<float>& v, double de, double ate) { double e = 1.0e-30; for (size_t i = (size_t) (de * sr); i < (size_t) (ate * sr); ++i) e += (double) v[i] * v[i]; return 10.0 * std::log10 (e / ((ate - de) * sr)); };
+        auto agudos = [&] (const std::vector<float>& v, double de, double ate)
+        {
+            // Quanto da energia está acima de ~3 kHz (a diferença de amostras seguidas contra a soma).
+            double dif = 1.0e-30, tot = 1.0e-30;
+            for (size_t i = (size_t) (de * sr) + 1; i < (size_t) (ate * sr); ++i) { dif += (double) (v[i] - v[i - 1]) * (v[i] - v[i - 1]); tot += (double) v[i] * v[i]; }
+            return 10.0 * std::log10 (dif / tot);
+        };
+        const auto hall = impulso (R::modoHall), catedral = impulso (R::modoCatedral), cortada = impulso (R::modoCortada);
+        const double dur = R::duracaoCortada (0.5f);
+        const double cInicio = db (cortada, 0.05, 0.10), cFim = db (cortada, dur - 0.08, dur - 0.03), cDepois = db (cortada, dur + 0.25, dur + 0.30);
+        const double hallCai = db (hall, 0.2, 0.4) - db (hall, 2.0, 2.2), catCai = db (catedral, 0.2, 0.4) - db (catedral, 2.0, 2.2);
+        const double volCat = volume (R::modoCatedral) - volume (R::modoHall), volCor = volume (R::modoCortada) - volume (R::modoHall);
+        std::printf ("      Reverb Cortada: início %.1f dB, fim do bloco %.1f dB, 0,25 s depois %.1f dB; Catedral cai %.1f dB em 1,8 s (Hall %.1f); agudos aos 0,5 s: Catedral %.1f dB, Hall %.1f dB; volume Catedral %+.1f dB, Cortada %+.1f dB\n",
+                     cInicio, cFim, cDepois, catCai, hallCai, agudos (catedral, 0.5, 0.8), agudos (hall, 0.5, 0.8), volCat, volCor);
+        verifica (std::abs (cInicio - cFim) < 4.0 && cDepois < cFim - 40.0, "reverb (v1.12): a Cortada é um bloco que não decai e acaba de repente");
+        verifica (catCai < hallCai - 8.0 && agudos (catedral, 0.5, 0.8) < agudos (hall, 0.5, 0.8) && R::t60Modo (R::modoCatedral, 1.0f) > 11.0f,
+                  "reverb (v1.12): a Catedral dura mais do que o Hall e é mais escura");
+        verifica (std::abs (volCat) < 1.5 && std::abs (volCor) < 1.5 && R::numModos == 8, "reverb (v1.12): a Catedral e a Cortada ao volume do Hall");
+    }
+
+    {
         // (v1.12) Os modos novos do Tremolo. A Fotocélula fecha depressa e abre devagar (o volume passa mais tempo a subir do que a descer);
         // as Válvulas juntam harmónicos quando o volume desce; os dois ficam perto do volume do Normal. E o Slicer tem 12 padrões de 16 passos.
         const double sr = 48000.0;
@@ -11087,6 +11144,16 @@ int main (int argc, char** argv)
                 return Medida { 10.0 * std::log10 (v + 1.0e-20), 10.0 * std::log10 (m + 1.0e-20), 10.0 * std::log10 ((l + 1.0e-20) / (m + 1.0e-20)) };
             };
             const auto seco = mede (false, 0, 0.8f), classico = mede (true, 0, 0.8f), largo = mede (true, 1, 0.8f), largoDepressa = mede (true, 1, 5.0f);
+            // (v1.12) O Analógico: ao volume do som direto, abre mais do que o Clássico, e o atraso fica entre 0,5 e 5,5 ms.
+            {
+                const auto analogico = mede (true, 2, 0.8f), analogicoDepressa = mede (true, 2, 5.0f);
+                const float perto = fx::ChorusLargo::centroAnalogico - 1.3f * fx::ChorusLargo::balancoMs (1.0f), longe = fx::ChorusLargo::centroAnalogico + 1.3f * fx::ChorusLargo::balancoMs (1.0f);
+                std::printf ("      Chorus Analógico (volume, mono, largura, em dB): %+.1f %+.1f %.1f; a 5 Hz %+.1f; atraso de %.1f a %.1f ms\n", analogico.volume - seco.volume,
+                             analogico.mono - seco.mono, analogico.largura, analogicoDepressa.volume - seco.volume, perto, longe);
+                verifica (std::abs (analogico.volume - seco.volume) < 1.5 && std::abs (analogicoDepressa.volume - seco.volume) < 1.5 && analogico.largura > classico.largura + 1.0
+                              && analogico.mono > classico.mono - 1.5 && perto > 0.3f && longe < 5.6f,
+                          "chorus (v1.12): o Analógico fica ao volume do som direto, abre mais do que o Clássico e tem o atraso curto dos pedais de linha");
+            }
             float cents = 0.0f;
             for (float hz = 0.05f; hz <= 16.0f; hz *= 1.3f)
                 cents = juce::jmax (cents, 1200.0f * std::log2 (1.0f + juce::MathConstants<float>::twoPi * hz * fx::ChorusLargo::ampMs (hz, 1.0f) * 0.001f));

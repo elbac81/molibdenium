@@ -2258,8 +2258,11 @@ void ChorusLargo::prepare (double sampleRate)
     rate = sampleRate;
     tamanho = (int) (0.030 * sampleRate) + 8;
     linha.assign ((size_t) tamanho * 2, 0.0f);
-    for (auto* v : { &rateNow, &ampNow, &razaoB, &corNow })
+    for (auto* v : { &rateNow, &ampNow, &razaoB, &corNow, &balancoNow })
         v->reset (sampleRate, 0.05);
+    analogNow.reset (sampleRate, 0.03);
+    analogNow.setCurrentAndTargetValue (0.0f);
+    balancoNow.setCurrentAndTargetValue (balancoMs (0.35f));
     corNow.setCurrentAndTargetValue (0.0f);
     rateNow.setCurrentAndTargetValue (0.8f);
     ampNow.setCurrentAndTargetValue (ampMs (0.8f, 0.35f));
@@ -2298,8 +2301,10 @@ float ChorusLargo::le (double atrasado) const
     return a1 + 0.5f * f * (a2 - a0 + f * (2.0f * a0 - 5.0f * a1 + 4.0f * a2 - a3 + f * (3.0f * (a1 - a2) + a3 - a0)));
 }
 
-void ChorusLargo::process (const float* entra, float* esq, float* dir, int n, float rateHz, float profundidade, bool aTempo, float cor)
+void ChorusLargo::process (const float* entra, float* esq, float* dir, int n, float rateHz, float profundidade, bool aTempo, float cor, bool analogico)
 {
+    analogNow.setTargetValue (analogico ? 1.0f : 0.0f);
+    balancoNow.setTargetValue (balancoMs (profundidade));
     corNow.setTargetValue (juce::jlimit (0.0f, 1.0f, cor));
     rateNow.setTargetValue (juce::jlimit (0.02f, 16.0f, rateHz));
     ampNow.setTargetValue (ampMs (rateHz, profundidade));
@@ -2330,18 +2335,33 @@ void ChorusLargo::process (const float* entra, float* esq, float* dir, int n, fl
             a += 0.5 * co * std::sin (volta * vagarA);
             b += 0.5 * co * std::sin (volta * vagarB);
         }
-        const float kA = kAgudo * (1.0f - 0.45f * co);   // e as vozes escurecem
-        float l = le ((base[0] + a) * ms) + le ((base[2] + b) * ms), d = le ((base[1] - a) * ms) + le ((base[3] - b) * ms);
+        const float qual = analogNow.getNextValue(), balanco = balancoNow.getNextValue();
+        const float kA = kAgudo * (1.0f - 0.45f * co) * (1.0f - 0.4f * qual);   // e as vozes escurecem (as do Analógico já são mais escuras)
+        float l = 0.0f, d = 0.0f;
+        if (qual < 1.0f)
+        {
+            const float g = (1.0f - qual) * ganho * juce::MathConstants<float>::sqrt2 * 0.5f;
+            l = g * (le ((base[0] + a) * ms) + le ((base[2] + b) * ms));
+            d = g * (le ((base[1] - a) * ms) + le ((base[3] - b) * ms));
+        }
+        if (qual > 0.0f)
+        {
+            // O Analógico: o atraso anda em triângulo (o relógio da linha de baldes), um lado ao contrário do outro.
+            const double tri = 4.0 * std::abs (faseA - 0.5) - 1.0, anda = (double) balanco * tri * (1.0 + 0.3 * co);
+            const float g = qual * ganhoAnalogico;
+            l += g * le ((centroAnalogico + anda) * ms);
+            d += g * le ((centroAnalogico - anda) * ms);
+        }
         float* const vozes[2] { &l, &d };
         for (size_t c = 0; c < 2; ++c)
         {
             agudo[c] += kA * (*vozes[c] - agudo[c]);
             grave[c] += kGrave * (agudo[c] - grave[c]);
-            *vozes[c] = ganho * juce::MathConstants<float>::sqrt2 * 0.5f * (agudo[c] - grave[c]);
+            *vozes[c] = agudo[c] - grave[c];
         }
         voltaEsq = l;
         voltaDir = d;
-        const float meio = 0.5f * (l + d), lado = 0.5f * abre * (l - d);
+        const float meio = 0.5f * (l + d), lado = 0.5f * (abre + qual * (abreAnalogico - abre)) * (l - d);
         esq[i] = meio + lado;
         dir[i] = meio - lado;
     }

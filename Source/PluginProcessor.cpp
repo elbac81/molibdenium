@@ -793,7 +793,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (choice ("reverb_shimmer_int", "Reverb Intervalo do shimmer", StringArray { "Oitava (+12)", "Quinta (+7)" }, 0));
     layout.add (toggle ("reverb_hold", "Reverb Hold", false));
     // v0.58: o modo (Hall, Sala ou Ambiente; ver o Reverb.h).
-    layout.add (choice ("reverb_mode", "Reverb Modo", StringArray { "Hall", "Sala", "Ambiente", "Mola", "Plate", "Shimmer" }, 0));
+    layout.add (choice ("reverb_mode", "Reverb Modo", StringArray { "Hall", "Sala", "Ambiente", "Mola", "Plate", "Shimmer", "Catedral", "Cortada" }, 0));   // (v1.12: Catedral e Cortada)
     layout.add (ranged ("delay_lowcut", "Delay Corte de graves", hz (20.0f, 800.0f, 120.0f), fx::Delay::graveOrigem, "Hz"));
     layout.add (ranged ("delay_highcut", "Delay Corte de agudos", hz (1000.0f, 20000.0f, 4000.0f), fx::Delay::agudoOrigem, "Hz"));
     layout.add (ranged ("delay_duck", "Delay Ducking", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
@@ -958,7 +958,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { "tap_btn", 1 }, nome ("tap_btn", "Tap"), false, AudioParameterBoolAttributes().withAutomatable (false)));
     // v1.11: o Chorus largo, e o Phaser e o Univibe em estéreo. Um estado de antes com o pedal ligado fica com o Clássico e com a
     // Largura a 0 (soa igual; ver PresetManager::sanitise); com ele desligado, com os de origem.
-    layout.add (choice ("chorus_modo", "Chorus Modo", StringArray { String::fromUTF8 ("Clássico"), "Largo" }, 1));
+    layout.add (choice ("chorus_modo", "Chorus Modo", StringArray { String::fromUTF8 ("Clássico"), "Largo", String::fromUTF8 ("Analógico") }, 1));   // (v1.12: o Analógico)
     layout.add (ranged ("chorus_cor", "Chorus Cor", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));   // a dos três: a 0, limpo
     layout.add (ranged ("phaser_cor", "Phaser Cor", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     layout.add (ranged ("univibe_cor", "Univibe Cor", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
@@ -4210,7 +4210,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 const bool haClassico = chorusLargoMix.getCurrentValue() < 1.0f || aTrocar;
                 if (haLargo)
                     chorusLargo.process (chorusDry.getReadPointer (0), chorusEsq.getWritePointer (0), chorusEsq.getWritePointer (1), numSamples, chorusHz,
-                                         pChorusDepth->load() * 0.01f, chorusATempo, rawParam ("chorus_cor")->load() * 0.01f);
+                                         pChorusDepth->load() * 0.01f, chorusATempo, rawParam ("chorus_cor")->load() * 0.01f,
+                                         (int) rawParam ("chorus_modo")->load() == 2);
                 chorusSide.copyFrom (0, 0, buffer, 0, 0, numSamples);
                 if (haClassico)
                 {

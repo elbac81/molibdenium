@@ -5904,7 +5904,7 @@ namespace
     {
         auto* c = dynamic_cast<juce::AudioParameterChoice*> (p);
         // (v1.10: as divisões do andamento são até doze, e veem-se sempre todas)
-        return c != nullptr && c->choices.size() >= 2 && c->choices.size() <= (c->paramID.endsWith ("_sync") || c->paramID == "slicer_pattern" ? 12 : 6);
+        return c != nullptr && c->choices.size() >= 2 && c->choices.size() <= (c->paramID.endsWith ("_sync") || c->paramID == "slicer_pattern" || c->paramID == "reverb_mode" ? 12 : 6);
     }
 }
 

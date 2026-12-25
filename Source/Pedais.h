@@ -754,7 +754,12 @@ namespace fx
         void reset();
         // 'entra': a guitarra. esq e dir: as vozes de cada lado (sem o direto). profundidade de 0 a 1; aTempo: o 2.º par anda a metade.
         // cor (0 a 1): as vozes como as de uma linha analógica: dobram, escurecem, voltam um pouco para trás (cruzadas) e vagueiam.
-        void process (const float* entra, float* esq, float* dir, int numSamples, float rateHz, float profundidade, bool aTempo, float cor = 0.0f);
+        // (v1.12) analogico: em vez das quatro vozes, uma por lado como nos pedais de linha de baldes — atrasos curtos (cerca de 1,5 a 4,5 ms)
+        // que andam em triângulo, um lado ao contrário do outro, mais escuras. Trocar a tocar cruza os dois em 30 ms.
+        void process (const float* entra, float* esq, float* dir, int numSamples, float rateHz, float profundidade, bool aTempo, float cor = 0.0f,
+                      bool analogico = false);
+        static float balancoMs (float profundidade) { return 0.5f + 1.1f * juce::jlimit (0.0f, 1.0f, profundidade); }   // quanto anda o atraso do Analógico (com a Cor, 1,3 vezes: de 0,8 a 5 ms)
+        static constexpr float centroAnalogico = 2.9f, ganhoAnalogico = 1.0f, abreAnalogico = 1.3f;
         static float ampMs (float rateHz, float profundidade);   // quanto anda cada voz para cada lado (pública para os testes)
         static constexpr float ganho = 1.0f;    // para soar ao volume do som direto (medido com uma DI)
         static constexpr float abre = 1.6f;     // quanto se reforça a diferença entre os lados (em mono sai na soma)
@@ -764,7 +769,7 @@ namespace fx
         double rate = 48000.0, faseA = 0.0, faseB = 0.0;
         std::vector<float> linha;   // cada amostra escrita duas vezes: os troços a ler são sempre seguidos
         int tamanho = 0, pos = 0;
-        juce::SmoothedValue<float> rateNow, ampNow, razaoB, corNow;
+        juce::SmoothedValue<float> rateNow, ampNow, razaoB, corNow, analogNow, balancoNow;
         double vagarA = 0.0, vagarB = 0.0;
         float voltaEsq = 0.0f, voltaDir = 0.0f;
         std::array<float, 2> grave {}, agudo {};
