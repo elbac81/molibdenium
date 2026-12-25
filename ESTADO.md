@@ -32,7 +32,7 @@ feito e lançado. Nada decidido por fazer, a não ser:
 ## Por lançar (v1.12) (25/12/2026)
 
 - Segunda leva («Avança com tudo o que sugeriste»): Compressor (razão), Slicer (duração), Octaver/Pitch (mais vozes), EQ gráfico (10 bandas),
-  Reverb (dois modos ao mesmo tempo). Feitos: Compressor e Slicer. O limpa-ruído do NAM espera por uma gravação dele com 10 s de silêncio.
+  Reverb (dois modos ao mesmo tempo). Feitos: Compressor, Slicer, Pitch (Ataque) e EQ (10 bandas). Falta o Reverb com dois modos. O limpa-ruído do NAM espera por uma gravação dele com 10 s de silêncio.
 
 - Ele mandou «Avança com tudo, pela ordem que propões» (a do `docs/dsp/07-estado-da-arte-2026-12.md`). **Feito: 1. Univibe com o circuito medido; 2. Looper (estéreo, 2 min, Snap to bar, refazer); 3. Delay (tipos Fita, Analógico, Digital e Reverso; 4 s; 1 compasso); 4. Tremolo (Válvulas e Fotocélula) e Slicer (12 padrões); o
   Auto-wah ficou como estava («não está nada mau»); 5. Chorus Analógico; 6. Reverb (Catedral e Cortada); 7a. NAM: «Só as melhores capturas» no menu dos modelos.** Falta: 7b, o limpa-ruído por perfil (estudo). (lista antiga: 4. Tremolo/Auto-wah/Slicer, 5. Chorus BBD, 6. Reverb, 7. NAM. No fim de cada passo: uma linha e um áudio de antes e

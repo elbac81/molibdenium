@@ -6670,6 +6670,57 @@ int main (int argc, char** argv)
     }
 
     {
+        // (v1.12) As 10 bandas do EQ gráfico: de origem são as 7 (o de sempre); com o interruptor, o processador usa as 10 e a gaveta mostra-as.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, 48000.0, 256);
+        p.prepareToPlay (48000.0, 256);
+        auto editor = abreEditor (p);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        const bool sete = p.eqModo() == 2;
+        stage->abrePropriedades ("EQ");
+        const auto botoes7 = stage->getPainelPropriedades().getKnobs().size();
+        if (auto* q = p.params.getParameter ("geq_dez"))
+            q->setValueNotifyingHost (1.0f);
+        stage->refresh ({}, {}, {}, {});
+        const auto botoes10 = stage->getPainelPropriedades().getKnobs().size();
+        const bool dez = p.eqModo() == 1;
+        if (auto* q = p.params.getParameter ("geq_dez"))
+            q->setValueNotifyingHost (0.0f);
+        stage->refresh ({}, {}, {}, {});
+        std::printf ("      EQ: %d faders com as 7 bandas, %d com as 10, %d de volta\n", (int) botoes7, (int) botoes10, (int) stage->getPainelPropriedades().getKnobs().size());
+        verifica (sete && dez && botoes7 == 7 && botoes10 == 10 && stage->getPainelPropriedades().getKnobs().size() == 7 && p.eqModo() == 2,
+                  "EQ (v1.12): o interruptor das 10 bandas troca o modo e a gaveta mostra os 10 faders; de origem são as 7");
+    }
+
+    {
+        // (v1.12) O Ataque do Pitch: a 0 é o de sempre, amostra a amostra; com 400 ms, nos primeiros 50 ms depois da palhetada a voz
+        // transposta quase não se ouve (o som é o direto) e 0,8 s depois está inteira.
+        const double sr = 48000.0;
+        const int bloco = 256, n = (int) (sr * 2.0), inicio = (int) (sr * 0.5);
+        auto corre = [&] (float ataqueMs, bool chama)
+        {
+            fx::PitchShifter ps;
+            ps.prepare (sr);
+            std::vector<float> x ((size_t) n, 0.0f);
+            for (int i = inicio; i < n; ++i)
+                x[(size_t) i] = 0.3f * (float) std::sin (juce::MathConstants<double>::twoPi * 220.0 * (i - inicio) / sr);
+            for (int pos = 0; pos < n; pos += bloco)
+            {
+                if (chama)
+                    ps.ataque (ataqueMs);
+                ps.process (x.data() + pos, juce::jmin (bloco, n - pos), true, 12.0f, 0.0f, 1.0f);   // só a voz transposta
+            }
+            return x;
+        };
+        const auto semChamar = corre (0.0f, false), zero = corre (0.0f, true), lento = corre (400.0f, true);
+        const auto db = [&] (const std::vector<float>& v, double de, double ate) { double e = 1.0e-20; for (int i = inicio + (int) (de * sr); i < inicio + (int) (ate * sr); ++i) e += (double) v[(size_t) i] * v[(size_t) i]; return 10.0 * std::log10 (e / ((ate - de) * sr)); };
+        std::printf ("      Pitch Ataque 400 ms: a voz aos 40-90 ms %.1f dB (sem ataque %.1f), aos 0,9-1,2 s %.1f dB (sem ataque %.1f)\n",
+                     db (lento, 0.04, 0.09), db (zero, 0.04, 0.09), db (lento, 0.9, 1.2), db (zero, 0.9, 1.2));
+        verifica (zero == semChamar && db (lento, 0.04, 0.09) < db (zero, 0.04, 0.09) - 15.0 && std::abs (db (lento, 0.9, 1.2) - db (zero, 0.9, 1.2)) < 0.5,
+                  "pitch (v1.12): com o Ataque a voz transposta entra devagar depois da palhetada; a 0 é o de sempre");
+    }
+
+    {
         // (v1.12) A razão do Compressor. Auto é o de sempre, amostra a amostra; com a razão fixa, uma nota forte desce mais a 20:1 do que a 4:1
         // e o volume de uma guitarra normal fica perto (a compensação acompanha); trocar a tocar não dá salto.
         const double sr = 48000.0;
@@ -6706,7 +6757,8 @@ int main (int argc, char** argv)
             salto = juce::jmax (salto, (double) std::abs (troca[(size_t) i] - 2.0f * troca[(size_t) i - 1] + troca[(size_t) i - 2]));
         std::printf ("      Compressor, nota forte: 4:1 %.1f dB, 20:1 %.1f dB; guitarra normal: Auto %.1f, 4:1 %.1f, 20:1 %.1f dB; trocar de 4:1 para 20:1: maior salto %.5f\n",
                      forte4, forte20, normalAuto, normal4, normal20, salto);
-        verifica (igual && forte20 < forte4 - 3.0 && std::abs (normal4 - normalAuto) < 3.0 && std::abs (normal20 - normalAuto) < 3.0 && salto < 0.004,
+        // (a nota forte contra a guitarra normal: a 4:1 ficam ~5 dB uma da outra, a 20:1 ~1 dB)
+        verifica (igual && (forte20 - normal20) < (forte4 - normal4) - 2.5 && std::abs (normal4 - normalAuto) < 3.0 && std::abs (normal20 - normalAuto) < 3.0 && salto < 0.004,
                   "compressor (v1.12): a razão fixa aperta mais as notas fortes, ao volume do Auto numa guitarra normal, e trocar a tocar não dá salto");
     }
 

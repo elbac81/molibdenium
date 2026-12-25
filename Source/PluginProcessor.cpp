@@ -645,6 +645,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // interruptor): no loop, depois do modelo (o de sempre), ou em frente do amp, a entrar no modelo;
     // v0.29: em POST, no fim de tudo (pedido do utilizador). A opção nova vai no fim: os índices
     // de antes não mudam.
+    // (v1.12) As 10 bandas (100 Hz a 6,3 kHz, de 2/3 de oitava, ±12 dB) em vez das 7: um interruptor novo, para os estados de antes
+    // (com o "geq_bands" que tiverem) continuarem nas 7. Cada modo guarda os seus faders.
+    layout.add (toggle ("geq_dez", juce::String::fromUTF8 ("EQ gráfico 10 bandas").toRawUTF8(), false));
     layout.add (choice ("geq_pos", juce::String::fromUTF8 ("EQ gráfico Posição"),
                                                         juce::StringArray { "Loop", "Frente do amp", "Post" }, 0));
 
@@ -856,6 +859,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("pitch_mix", "Pitch Mistura", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     layout.add (toggle ("pitch_v2", "Pitch 2.ª voz", false));   // v0.95: o harmonizador
     layout.add (ranged ("pitch_semi2", "Pitch Semitons 2.ª voz", { -24.0f, 24.0f, 1.0f }, 7.0f, "st"));
+    {
+        NormalisableRange<float> ataque (0.0f, 1000.0f, 1.0f);   // (v1.12) 0 = desligado
+        ataque.setSkewForCentre (200.0f);
+        layout.add (ranged ("pitch_attack", "Pitch Ataque", ataque, 0.0f, "ms"));
+    }
     // Slicer (no loop): cortes a tempo, por padrões de passos.
     layout.add (toggle ("slicer_on", "Slicer", false));
     layout.add (choice ("slicer_div", juce::String::fromUTF8 ("Slicer Divisão").toRawUTF8(), slicerDivNames, 2));
@@ -4119,6 +4127,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
             }
             case pPitch:   // v0.34
                 pitchShifter.segundaVoz (rawParam ("pitch_v2")->load() > 0.5f, rawParam ("pitch_semi2")->load());
+                pitchShifter.ataque (rawParam ("pitch_attack")->load());
                 pitchShifter.process (mono.getChannelPointer (0), numSamples, rawParam ("pitch_on")->load() > 0.5f,
                                       rawParam ("pitch_semi")->load(), rawParam ("pitch_cents")->load(),
                                       rawParam ("pitch_mix")->load() * 0.01f);

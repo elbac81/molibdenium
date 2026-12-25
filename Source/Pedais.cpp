@@ -3924,6 +3924,12 @@ void PitchShifter::prepare (double sampleRate)
     peso2.setCurrentAndTargetValue (0.0f);
     mixNow.reset (sampleRate, 0.05);
     mixNow.setCurrentAndTargetValue (0.5f);
+    kRapido = 1.0f - std::exp (-1.0f / (0.010f * (float) sampleRate));
+    kLento = 1.0f - std::exp (-1.0f / (0.150f * (float) sampleRate));
+    kSobeLento = 1.0f - std::exp (-1.0f / (0.030f * (float) sampleRate));
+    incha = 1.0f;
+    envRapido = envLento = 0.0f;
+    aDescer = false;
     razaoAgora = 2.0;
     poeFiltro (razaoAgora, true);
     reset();
@@ -4018,6 +4024,24 @@ void PitchShifter::process (float* d, int n, bool on, float semitons, float cent
             const float v2 = motor2.process (lp4.process (lp3.process (x)));
             const float w = peso2.getNextValue();
             voz = (1.0f - w * 0.2928932f) * voz + w * 0.70710678f * v2;
+        }
+        if (ataqueMs > 0.0f || incha < 1.0f)
+        {
+            // A palhetada: o nível rápido salta acima do lento. Calada (abaixo de -50 dB), as vozes ficam em baixo.
+            const float a = std::abs (x);
+            envRapido = a > envRapido ? a : envRapido + kRapido * (a - envRapido);
+            envLento += (envRapido > envLento ? kSobeLento : kLento) * (envRapido - envLento);
+            if (ataqueMs > 0.0f && envRapido > 0.01f && envRapido > 2.2f * envLento)
+                aDescer = true;
+            const float cai = 1.0f / (0.005f * (float) rate);
+            if (aDescer || (ataqueMs > 0.0f && envLento < 0.003f))
+            {
+                incha = juce::jmax (0.0f, incha - cai);
+                aDescer = aDescer && incha > 0.0f;
+            }
+            else
+                incha = juce::jmin (1.0f, incha + (ataqueMs > 0.0f ? 1.0f / (ataqueMs * 0.001f * (float) rate) : cai));
+            voz *= incha * incha;
         }
         const float m = mixNow.getNextValue();
         const float wet = mixGain (m) * ((1.0f - m) * x + m * voz);

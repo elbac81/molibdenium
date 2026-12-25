@@ -334,7 +334,7 @@ public:
     static const char* eqBandaNome (int modo, int b) { return modo == 1 ? graphicEq10Names[(size_t) b] : modo == 2 ? graphicEq7Names[(size_t) b] : graphicEqNames[(size_t) b]; }
     // v0.49: só o de 7 bandas (o Seven Sisters). O "geq_bands" fica para os presets antigos, que
     // passam às 7 bandas ao carregar (PresetManager::sanitise).
-    int eqModo() const { return 2; }
+    int eqModo() const { return params.getRawParameterValue ("geq_dez")->load() > 0.5f ? 1 : 2; }   // (v1.12) 7 bandas, ou 10 com o interruptor
     static const juce::StringArray synthWaveNames, synthPosNames, octModeNames;   // octModeNames: os modos do Octaver
     static const juce::StringArray octKeyNames;   // as teclas de oitava do Octaver: Segurar ou Trinco
     float getSynthHz() const { return guitarSynth.getTrackedHz(); }

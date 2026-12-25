@@ -5784,7 +5784,8 @@ namespace
                                                                        { "awah_level", "Volume" },
                                                                        { "awah_controlo", "Controlo" } } };
     else if (key == "PITCH")        e = { "pitch_on", { { "pitch_semi", "Semitons" }, { "pitch_cents", "Afinação fina (cents)" },
-                                                                        { "pitch_mix", "Mistura" }, { "pitch_v2", "2.ª voz" }, { "pitch_semi2", "Semitons (2.ª voz)" } } };
+                                                                        { "pitch_mix", "Mistura" }, { "pitch_v2", "2.ª voz" }, { "pitch_semi2", "Semitons (2.ª voz)" },
+                                                                        { "pitch_attack", "Ataque" } } };
     else if (key == "FLANGER")      e = { "flanger_on", { { "flanger_sync", "Sincronia (lento: jato)" }, { "flanger_rate", "Velocidade (livre)" },
                                                                           { "flanger_depth", "Profundidade" }, { "flanger_fb", "Realimentação" },
                                                                           { "flanger_delay", "Atraso" }, { "flanger_mix", "Mistura" } } };
@@ -5848,7 +5849,7 @@ namespace
     }
     else if (key == "EQ")
     {
-        e = { "geq_on", {} };
+        e = { "geq_on", { { "geq_dez", "10 bandas" } } };   // (v1.12) as 10 bandas já existiam, sem maneira de lá chegar
         for (int b = 0; b < fx::GraphicEq::bandCount (eqModo); ++b)
             e.items.push_back ({ BactoneProcessor::eqBandaId (eqModo, b), BactoneProcessor::eqBandaNome (eqModo, b) });
         e.titulo = juce::String::fromUTF8 ("EQ GRÁFICO");
@@ -6227,9 +6228,10 @@ void PainelPropriedades::mostra (const juce::String& novo)
         // As vozes do EQ são onde entra (FRENTE · LOOP · POST); as 7 bandas são botões.
         vozParam = "geq_pos";
         feitos.add ("geq_pos");
-        for (int b = 0; b < 7; ++b)
+        feitos.add ("geq_dez");
+        for (int b = 0; b < fx::GraphicEq::bandCount (eqModo); ++b)   // (v1.12) 7, ou 10 com o interruptor
         {
-            const auto pid = BactoneProcessor::eqBandaId (2, b);
+            const auto pid = BactoneProcessor::eqBandaId (eqModo, b);
             if (auto* par = param (pid))
             {
                 // «EQ 7 bandas 100 Hz» / «7-Band EQ 100 Hz» -> «100 HZ» (já na língua dos nomes)
@@ -6318,6 +6320,19 @@ void PainelPropriedades::mostra (const juce::String& novo)
         };
         addAndMakeVisible (*b);
         acoes.push_back (std::move (b));
+        // (v1.12) «10 bandas»: troca as 7 de oitava pelas 10 de 2/3 de oitava (cada modo guarda os seus faders); a gaveta refaz-se.
+        auto d = std::make_unique<PilulaTexto> (N ("10 BANDAS"));
+        d->peso = 800;
+        d->traduzido = true;
+        d->escolhida = eqModo == 1;
+        d->setComponentID ("eq_dez:");
+        d->onClick = [this]
+        {
+            if (auto* par = proc.params.getParameter ("geq_dez"))
+                par->setValueNotifyingHost (par->getValue() > 0.5f ? 0.0f : 1.0f);
+        };
+        addAndMakeVisible (*d);
+        acoes.push_back (std::move (d));
     }
     if (id == "LOOPER")
     {

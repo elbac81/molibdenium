@@ -493,7 +493,7 @@ juce::String PedalDesenhado::assinatura() const
         s << (luzAcesa (i) ? '1' : '0');
     if (id == "OVERDRIVE")
         s << 'c' << juce::roundToInt (proc.luzCorteOd() * 8.0f);   // (v0.91) a luz de corte
-    if (auto* p = param ("geq_bands"))
+    if (auto* p = param ("geq_dez"))
         s << 'b' << p->getValue();
     if (auto* p = param ("delay_sync"))
         s << 's' << p->getValue();
@@ -715,8 +715,8 @@ void PedalDesenhado::paint (juce::Graphics& g)
     {
         // As 7 bandas: a curva pelos cursores, os cursores e os valores por baixo. Com 5 ou 10 bandas
         // escolhidas, os faders ficam esbatidos (um toque passa às 7).
-        auto* bandas = param ("geq_bands");
-        const bool sete = bandas == nullptr || juce::roundToInt (bandas->convertFrom0to1 (bandas->getValue())) == 2;
+        auto* dez = param ("geq_dez");   // (v1.12) com as 10 bandas ligadas na gaveta
+        const bool sete = dez == nullptr || dez->getValue() < 0.5f;
         const float alfa = sete ? 1.0f : 0.35f;
         std::array<juce::Point<float>, 7> pts;
         for (int b = 0; b < 7; ++b)
@@ -785,8 +785,8 @@ void PedalDesenhado::mouseDown (const juce::MouseEvent& e)
     else if (alvo.tipo == Tipo::fader)
     {
         // Os faders do EQ: tocar passa às 7 bandas e o cursor vai para onde se tocou.
-        if (auto* b = param ("geq_bands"); b != nullptr && juce::roundToInt (b->convertFrom0to1 (b->getValue())) != 2)
-            poe ("geq_bands", b->convertTo0to1 (2.0f));
+        if (auto* b = param ("geq_dez"); b != nullptr && b->getValue() > 0.5f)
+            poe ("geq_dez", 0.0f);
         if (auto* p = param (BactoneProcessor::eqBandaId (2, alvo.i)))
             p->beginChangeGesture();
         mouseDrag (e);
