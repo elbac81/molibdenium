@@ -760,6 +760,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("comp_mix", "Compressor Mistura", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));
     // v0.98: o filtro do detetor (passa-alto; 20 Hz = desligado, o de sempre).
     layout.add (ranged ("comp_filtro", "Compressor Filtro", hz (20.0f, 400.0f, 100.0f), 20.0f, "Hz"));
+    // (v1.12) A razão: Auto = a do Sustain (o de sempre); as outras fixam-na e o Sustain só desce o limiar.
+    layout.add (choice ("comp_ratio", juce::String::fromUTF8 ("Compressor Razão").toRawUTF8(), StringArray { "Auto", "4:1", "8:1", "12:1", "20:1" }, 0));
     // v0.25: a Qualidade do Overdrive e do Fuzz (sobreamostragem: menos aliasing, um pouco de
     // latência). Normal é o som de sempre.
     layout.add (choice ("od_quality", "Overdrive Qualidade", odQualityNames, 0));
@@ -863,6 +865,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // v0.96: a forma de cada passo e os passos a alternar entre a esquerda e a direita.
     layout.add (choice ("slicer_forma", "Slicer Forma", StringArray { "Corte", "Decaimento", "Crescendo" }, 0));
     layout.add (ranged ("slicer_estereo", juce::String::fromUTF8 ("Slicer Estéreo").toRawUTF8(), { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
+    layout.add (ranged ("slicer_duty", juce::String::fromUTF8 ("Slicer Duração").toRawUTF8(), { 10.0f, 100.0f, 0.1f }, 100.0f, "%"));   // (v1.12) 100 = o passo todo
 
     // v0.37: o modo de um só botão do Looper (ver loop::BotaoUnico) e o botão que o MIDI learn liga a
     // um pedal (não é automatizável: o anfitrião não carrega em botões de pé).
@@ -3916,7 +3919,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 compressor.process (mono.getChannelPointer (0), numSamples, pCompOn->load() > 0.5f,
                                     pCompSustain->load(), pCompLevel->load(), rawParam ("comp_attack")->load(),
                                     rawParam ("comp_release")->load(), rawParam ("comp_mix")->load() * 0.01f,
-                                    rawParam ("comp_filtro")->load());
+                                    rawParam ("comp_filtro")->load(),
+                                    std::array<float, 5> { 0.0f, 4.0f, 8.0f, 12.0f, 20.0f }[(size_t) juce::jlimit (0, 4, (int) rawParam ("comp_ratio")->load())]);
                 if (igualarComp.depois (mono.getChannelPointer (0), numSamples, pCompOn->load() > 0.5f, getSampleRate()))
                     triggerAsyncUpdate();
                 break;
@@ -4280,7 +4284,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 slicer.ouveGuitarra (arpInput.getReadPointer (0), numSamples, autoWah.getForca());
             slicer.process (mono.getChannelPointer (0), chorusSide.getWritePointer (0), numSamples, v ("slicer_on") > 0.5f,
                             slicerPassoHz (hostBpmNow), (int) v ("slicer_pattern"), v ("slicer_depth") * 0.01f, v ("slicer_smooth"),
-                            (int) v ("slicer_forma"), numOut >= 2 ? v ("slicer_estereo") * 0.01f : 0.0f);
+                            (int) v ("slicer_forma"), numOut >= 2 ? v ("slicer_estereo") * 0.01f : 0.0f, v ("slicer_duty") * 0.01f);
         }
         else
         {

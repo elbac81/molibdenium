@@ -6670,6 +6670,47 @@ int main (int argc, char** argv)
     }
 
     {
+        // (v1.12) A razão do Compressor. Auto é o de sempre, amostra a amostra; com a razão fixa, uma nota forte desce mais a 20:1 do que a 4:1
+        // e o volume de uma guitarra normal fica perto (a compensação acompanha); trocar a tocar não dá salto.
+        const double sr = 48000.0;
+        const int bloco = 256, n = (int) (sr * 2.0);
+        auto corre = [&] (float nivel, float racioDe, float racioPara)
+        {
+            fx::Compressor c;
+            c.prepare (sr);
+            std::vector<float> x ((size_t) n);
+            for (int i = 0; i < n; ++i)
+                x[(size_t) i] = nivel * (float) std::sin (juce::MathConstants<double>::twoPi * 220.0 * i / sr);
+            for (int pos = 0; pos < n; pos += bloco)
+                c.process (x.data() + pos, juce::jmin (bloco, n - pos), true, 6.0f, 5.0f, 5.0f, 150.0f, 1.0f, 20.0f, pos < n / 2 ? racioDe : racioPara);
+            return x;
+        };
+        auto semRacio = [&]
+        {
+            fx::Compressor c;
+            c.prepare (sr);
+            std::vector<float> x ((size_t) n);
+            for (int i = 0; i < n; ++i)
+                x[(size_t) i] = 0.5f * (float) std::sin (juce::MathConstants<double>::twoPi * 220.0 * i / sr);
+            for (int pos = 0; pos < n; pos += bloco)
+                c.process (x.data() + pos, juce::jmin (bloco, n - pos), true, 6.0f, 5.0f);
+            return x;
+        };
+        const auto rms = [&] (const std::vector<float>& v) { double e = 1.0e-20; for (int i = n * 3 / 4; i < n; ++i) e += (double) v[(size_t) i] * v[(size_t) i]; return 10.0 * std::log10 (e / (n / 4)); };
+        const bool igual = corre (0.5f, 0.0f, 0.0f) == semRacio();
+        const double forte4 = rms (corre (0.7f, 4.0f, 4.0f)), forte20 = rms (corre (0.7f, 20.0f, 20.0f));
+        const double normalAuto = rms (corre (0.08f, 0.0f, 0.0f)), normal4 = rms (corre (0.08f, 4.0f, 4.0f)), normal20 = rms (corre (0.08f, 20.0f, 20.0f));
+        const auto troca = corre (0.5f, 4.0f, 20.0f);
+        double salto = 0.0;
+        for (int i = n / 2 - 200; i < n / 2 + (int) (sr * 0.2); ++i)
+            salto = juce::jmax (salto, (double) std::abs (troca[(size_t) i] - 2.0f * troca[(size_t) i - 1] + troca[(size_t) i - 2]));
+        std::printf ("      Compressor, nota forte: 4:1 %.1f dB, 20:1 %.1f dB; guitarra normal: Auto %.1f, 4:1 %.1f, 20:1 %.1f dB; trocar de 4:1 para 20:1: maior salto %.5f\n",
+                     forte4, forte20, normalAuto, normal4, normal20, salto);
+        verifica (igual && forte20 < forte4 - 3.0 && std::abs (normal4 - normalAuto) < 3.0 && std::abs (normal20 - normalAuto) < 3.0 && salto < 0.004,
+                  "compressor (v1.12): a razão fixa aperta mais as notas fortes, ao volume do Auto numa guitarra normal, e trocar a tocar não dá salto");
+    }
+
+    {
         // (v1.12) Os modos novos do Reverb. A Cortada: um bloco que não decai durante a duração (0,3 s com o Tamanho a meio) e 40 dB abaixo
         // 0,25 s depois de acabar. A Catedral: a cauda dura mais do que a do Hall e é mais escura. Os dois ao volume do Hall (ruído, ±1,5 dB).
         using R = fx::ReverbAlgoritmico;
@@ -6780,6 +6821,30 @@ int main (int argc, char** argv)
             vistos.add (pd);
         }
         verifica (padroes, "slicer (v1.12): doze padrões de 16 passos, todos diferentes");
+        {
+            // (v1.12) A Duração: a 100 % é o de sempre, amostra a amostra; a 50 % o som está aberto cerca de metade do tempo dos passos que
+            // soam (padrão Corrida, 14 de 16) e o volume médio fica perto.
+            auto fatia = [&] (float duracao, bool comParametro)
+            {
+                fx::Slicer s;
+                s.prepare (sr);
+                std::vector<float> x ((size_t) n, 0.25f), lado ((size_t) n, 0.0f);
+                for (int pos = 0; pos < n; pos += bloco)
+                {
+                    if (comParametro)
+                        s.process (x.data() + pos, lado.data() + pos, juce::jmin (bloco, n - pos), true, 8.0, 10, 1.0f, 3.0f, fx::Slicer::corte, 0.0f, duracao);
+                    else
+                        s.process (x.data() + pos, lado.data() + pos, juce::jmin (bloco, n - pos), true, 8.0, 10, 1.0f, 3.0f);
+                }
+                return x;
+            };
+            const auto inteiro = fatia (1.0f, true), deSempre = fatia (1.0f, false), metade = fatia (0.5f, true);
+            auto aberto = [&] (const std::vector<float>& v) { const float teto = *std::max_element (v.begin(), v.end()); int c = 0; for (float a : v) c += a > 0.5f * teto ? 1 : 0; return (double) c / (double) v.size(); };
+            const double potInteiro = 10.0 * std::log10 (energia (inteiro, 0, n)), potMetade = 10.0 * std::log10 (energia (metade, 0, n));
+            std::printf ("      Slicer Duração: aberto %.0f %% do tempo a 100 %% e %.0f %% a 50 %%; volume %+.1f dB\n", 100.0 * aberto (inteiro), 100.0 * aberto (metade), potMetade - potInteiro);
+            verifica (inteiro == deSempre && std::abs (aberto (inteiro) - 14.0 / 16.0) < 0.04 && std::abs (aberto (metade) - 7.0 / 16.0) < 0.05 && std::abs (potMetade - potInteiro) < 2.5,
+                      "slicer (v1.12): a Duração encurta cada passo, com o volume perto, e a 100 % é o de sempre");
+        }
     }
 
     {

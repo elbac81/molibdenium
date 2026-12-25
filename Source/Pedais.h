@@ -1102,8 +1102,10 @@ namespace fx
         // passoHz: passos por segundo (a Divisão ao andamento); depth 0..1; suavidadeMs 0,5..30;
         // forma 0 a 2; estereo 0..1.
         void process (float* mid, float* side, int numSamples, bool on, double passoHz, int padraoN,
-                      float depth, float suavidadeMs, int forma = corte, float estereo = 0.0f);
-        static float ganhoMedio (int padraoN, float depth, int forma = corte);   // o acerto de volume (linear)
+                      float depth, float suavidadeMs, int forma = corte, float estereo = 0.0f, float duracao = 1.0f);
+        // (v1.12) duracao: a parte de cada passo que soa (0,1 a 1; 1 = o passo todo, o de sempre). Com menos, cada passo fecha antes
+        // do fim, mesmo com outro que soa a seguir: notas mais curtas e secas.
+        static float ganhoMedio (int padraoN, float depth, int forma = corte, float duracao = 1.0f);   // o acerto de volume (linear)
         static float envolvente (int forma, float dentro);   // a forma num passo que soa (dentro: 0 a 1)
         int getPasso() const { return (int) passoPos; }
         // (v1.08) Antes do process() de cada bloco. A guitarra à entrada da fila; 'forca': o nível a que se costuma tocar.
@@ -1567,7 +1569,10 @@ namespace fx
         static constexpr float filtroDesligado = 25.0f;
         void process (float* data, int numSamples, bool on, float sustain, float level,
                       float attackMs = defaultAttackMs, float releaseMs = defaultReleaseMs, float mix = 1.0f,
-                      float filtroHz = 20.0f);
+                      float filtroHz = 20.0f, float racioFixo = 0.0f);
+        // (v1.12) racioFixo: 0 = o rácio vem do Sustain (2:1 a 10:1, o de sempre); acima de 1, é esse (4, 8, 12 ou 20:1) e o Sustain só
+        // desce o limiar. A compensação de volume acompanha.
+        static float compensacaoDb (float sustain, float racioFixo);
         // A maior redução de ganho do último bloco (dB, 0 ou negativa).
         float getGainReductionDb() const { return reductionDb.load(); }
 
@@ -1585,12 +1590,12 @@ namespace fx
         double rate = 48000.0;
         Bypass bypass;
         float envDb = -120.0f, attack = 0.0f, release = 0.0f, attackMsNow = -1.0f, releaseMsNow = -1.0f;
-        juce::SmoothedValue<float> makeup, mixNow, sustainNow;
+        juce::SmoothedValue<float> makeup, mixNow, sustainNow, racioNow;
         std::atomic<float> reductionDb { 0.0f };
         float picoAgora = 0.0f, picoAntes = 0.0f;   // o maior deste bocado e o do anterior
         int picoConta = 0, picoJanela = 408;
         float hpS1 = 0.0f, hpS2 = 0.0f;   // o passa-alto do detetor (SVF TPT)
-        bool filtroLigado = false;
+        bool filtroLigado = false, eraFixo = false;
     };
 
     class Wah

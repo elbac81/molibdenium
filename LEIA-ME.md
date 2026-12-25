@@ -17,6 +17,9 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
   cauda). A linha de atraso passou de 2 para **4 s** e a Sincronia ganhou **1 compasso**.
 - **Chorus Analógico** (`chorus_modo` = 2; no `fx::ChorusLargo`): uma voz por lado, como nos pedais de linha de baldes — o atraso anda em triângulo à
   volta dos 2,9 ms (±0,5 a ±1,6 ms com a Profundidade; com a Cor, 1,3 vezes), um lado ao contrário do outro, mais escuras. Trocar entre o Largo e o Analógico cruza os dois.
+- **Compressor: a Razão** (`comp_ratio`: Auto, 4:1, 8:1, 12:1, 20:1). Auto é o de sempre (a razão sobe com o Sustain, de 2:1 a 10:1); com a razão
+  fixa o Sustain só desce o limiar e a compensação de volume acompanha. Trocar a tocar desliza em 50 ms. (O medidor da redução já existia.)
+- **Slicer: a Duração** (`slicer_duty`, 10 a 100 %): quanto de cada passo soa; a 100 % é o de sempre. O acerto de volume conta com ela.
 - **Lista do amp: «Só as melhores capturas»** (opção 16 do menu dos modelos, só aparece se algum modelo tiver nota): ficam as ótimas e as boas (ESR
   abaixo de 0,035) e o modelo que está a tocar; diz quantos ficaram escondidos. Guarda-se num ficheiro vazio `.so-melhores` na pasta dos modelos.
   A procura continua a achar todos.

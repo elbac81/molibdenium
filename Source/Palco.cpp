@@ -5749,7 +5749,8 @@ namespace
         e.titulo = key;
     if (key == "COMPRESSOR")   e = { "comp_on", { { "comp_sustain", "Sustain" }, { "comp_level", "Nível" },
                                                                        { "comp_attack", "Ataque" }, { "comp_release", "Libertação" },
-                                                                       { "comp_mix", "Mistura (em paralelo)" }, { "comp_filtro", "Filtro (graves)" } } };
+                                                                       { "comp_mix", "Mistura (em paralelo)" }, { "comp_filtro", "Filtro (graves)" },
+                                                                       { "comp_ratio", "Razão" } } };
     else if (key == "OCTAVER")      e = { "oct_on", { { "oct_mode", "Modo" }, { "oct_level", "Oitava abaixo" }, { "oct_up_mix", "Oitava acima" },
                                                                       { "oct_dry", "Direto" } } };
     else if (key == "FUZZ")         e = { "fuzz_on", { { "fuzz_drive", "Drive" }, { "fuzz_tone", "Tom" }, { "fuzz_level", "Nível" },
@@ -5789,7 +5790,7 @@ namespace
                                                                           { "flanger_delay", "Atraso" }, { "flanger_mix", "Mistura" } } };
     else if (key == "SLICER")       e = { "slicer_on", { { "slicer_div", "Divisão" }, { "slicer_pattern", "Padrão" },
                                                                          { "slicer_depth", "Profundidade" }, { "slicer_smooth", "Suavidade" },
-                                                                         { "slicer_forma", "Forma" }, { "slicer_estereo", "Estéreo" },
+                                                                         { "slicer_forma", "Forma" }, { "slicer_estereo", "Estéreo" }, { "slicer_duty", "Duração" },
                                                                          { "slicer_ao_tocar", "Recomeça ao tocar" } } };
     else if (key == "PARAM EQ")
     {
@@ -5904,7 +5905,7 @@ namespace
     {
         auto* c = dynamic_cast<juce::AudioParameterChoice*> (p);
         // (v1.10: as divisões do andamento são até doze, e veem-se sempre todas)
-        return c != nullptr && c->choices.size() >= 2 && c->choices.size() <= (c->paramID.endsWith ("_sync") || c->paramID == "slicer_pattern" || c->paramID == "reverb_mode" ? 12 : 6);
+        return c != nullptr && c->paramID != "comp_ratio" && c->choices.size() >= 2 && c->choices.size() <= (c->paramID.endsWith ("_sync") || c->paramID == "slicer_pattern" || c->paramID == "reverb_mode" ? 12 : 6);
     }
 }
 

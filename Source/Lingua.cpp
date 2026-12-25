@@ -743,7 +743,7 @@ namespace
     const Par parametros[] = {
         { "Gate", "Gate" }, { "Gate Limiar", "Gate Threshold" }, { "Gate Fecho", "Gate Release" },
         { "Gate Redução de chiado", "Gate Hiss Reduction" }, { "Filtro de zumbido", "Hum Filter" },
-        { "Gate Range", "Gate Range" }, { "Gate Razão", "Gate Ratio" }, { "Gate Retenção", "Gate Hold" }, { "Gate Auto", "Gate Auto" },
+        { "Gate Range", "Gate Range" }, { "Gate Razão", "Gate Ratio" }, { "Compressor Razão", "Compressor Ratio" }, { "Gate Retenção", "Gate Hold" }, { "Gate Auto", "Gate Auto" },
         { "Modelo NAM seguinte", "Next NAM Model" }, { "Modelo NAM anterior", "Previous NAM Model" },
         { "Boost", "Boost" }, { "Boost Nível", "Boost Level" }, { "Boost Tipo", "Boost Type" }, { "Boost Foco", "Boost Focus" }, { "Boost Graves", "Boost Bass" }, { "Boost Agudos", "Boost Treble" }, { "Boost Saturação", "Boost Saturation" }, { "Boost Mistura", "Boost Mix" }, { "Boost Alimentação", "Boost Supply" },
         { "Compressor", "Compressor" }, { "Compressor Sustain", "Compressor Sustain" }, { "Compressor Nível", "Compressor Level" },
@@ -849,7 +849,7 @@ namespace
         { "Auto-wah Volume", "Auto-wah Volume" },
         { "Pitch", "Pitch" }, { "Pitch Semitons", "Pitch Semitones" }, { "Pitch Afinação fina", "Pitch Fine Tune" }, { "Pitch Mistura", "Pitch Mix" }, { "Pitch 2.ª voz", "Pitch 2nd Voice" }, { "Pitch Semitons 2.ª voz", "Pitch 2nd Voice Semitones" },
         { "Slicer", "Slicer" }, { "Slicer Divisão", "Slicer Division" }, { "Slicer Padrão", "Slicer Pattern" },
-        { "Slicer Profundidade", "Slicer Depth" }, { "Slicer Suavidade", "Slicer Smoothing" }, { "Slicer Forma", "Slicer Shape" }, { "Slicer Estéreo", "Slicer Stereo" },
+        { "Slicer Profundidade", "Slicer Depth" }, { "Slicer Duração", "Slicer Length" }, { "Slicer Suavidade", "Slicer Smoothing" }, { "Slicer Forma", "Slicer Shape" }, { "Slicer Estéreo", "Slicer Stereo" },
         // v0.37 (fase 3): o modo de um só botão do Looper
         { "Loop Um só botão MIDI", "Loop One-Button MIDI" }, { "Loop Botão MIDI", "Loop MIDI Button" },
     };

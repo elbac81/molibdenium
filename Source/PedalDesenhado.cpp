@@ -191,7 +191,7 @@ juce::StringArray PedalDesenhado::paramsNaCara (const juce::String& id)
     if (it != botoesDe().end())
         l = it->second;
     if (id == "OCTAVER")   l.add ("oct_mode");   // (13/12/2026: o Dry Cut saiu)
-    if (id == "COMPRESSOR") l.add ("comp_filtro");   // (v1.08: sem «Todos os ajustes ›» não se chegava a ele)
+    if (id == "COMPRESSOR") l.addArray ({ "comp_filtro", "comp_ratio" });   // (v1.08: sem «Todos os ajustes ›» não se chegava a ele)
     if (id == "TREMOLO")   l.addArray ({ "trem_wave", "trem_sync", "trem_modo" });
     // (v1.08, pedido do utilizador: «põe à vista») Existiam desde as v0.95 a v0.97 e só o «Todos os ajustes ›», que saiu, os mostrava.
     if (id == "DELAY")     l.addArray ({ "delay_sync", "delay_tipo" });   // (v1.12: a Sincronia primeiro, nas pílulas; o Tipo no 2.º seletor)
