@@ -4104,6 +4104,10 @@ void Slicer::prepare (double sampleRate)
 {
     rate = sampleRate;
     envDesce = 1.0f - std::exp (-1.0f / (0.05f * (float) sampleRate));
+    kLentoSobe = 1.0f - std::exp (-1.0f / (0.03f * (float) sampleRate));
+    kLentoDesce = 1.0f - std::exp (-1.0f / (0.06f * (float) sampleRate));   // (60 ms e 1,6 vezes: na DI apanha as palhetadas todas, sem falsas)
+    envLento = 0.0f;
+    semPalhetada = 0;
     env = 0.0f;
     pausa = entrada = 0;
     recomeca = false;
@@ -4131,6 +4135,15 @@ void Slicer::ouveGuitarra (const float* d, int n, float forca)
         {
             recomeca = recomeca || pausa > (int) (0.3 * rate);
             pausa = 0;
+        }
+        // (v1.12) Uma palhetada a meio da frase: o nível salta para mais de 1,6 vezes o que vinha a soar. O padrão recomeça aí, e o
+        // ataque da nota ouve-se sempre (antes, uma nota tocada num passo calado ficava sem ataque).
+        envLento += (env > envLento ? kLentoSobe : kLentoDesce) * (env - envLento);
+        semPalhetada = juce::jmin (semPalhetada + 1, 1 << 30);
+        if (env > 2.5f * baixo && env > 1.6f * envLento && semPalhetada > (int) (0.08 * rate))
+        {
+            recomeca = true;
+            semPalhetada = 0;
         }
     }
 }

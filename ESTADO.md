@@ -31,6 +31,12 @@ feito e lançado. Nada decidido por fazer, a não ser:
 
 ## Por lançar (v1.12) (25/12/2026)
 
+- 26/12: ele pediu «tudo» menos o Mac («versão mac ainda não»). Feito: o Slicer recomeça a cada palhetada (medido: 4 de 10 ataques da frase dele
+  ficavam cortados; agora 10 em 10); as notas da 1.12 no `Novidades.h` e o número 1.12.0 no CMake (sem lançar). Ficaram de fora, ditos a ele: a
+  quinta no Octaver (a oitava acima usa o motor do Pitch, que ele rejeitou) e o Phaser de circuito (sem valores medidos: o dafx.de falha no
+  proxy e o electrosmash não está na lista de sítios permitidos). Ao lançar falta só: o título do LEIA-ME e do ESTADO, o site (tirar a Library e o
+  Pitch, capturas, «New in 1.12») e o fluxo «Versão».
+
 - Segunda leva («Avança com tudo o que sugeriste»): Compressor (razão), Slicer (duração), Octaver/Pitch (mais vozes), EQ gráfico (10 bandas),
   Reverb (dois modos ao mesmo tempo). Feitos: Compressor (razão), Slicer (duração), EQ (10 bandas) e Reverb (dois modos).
 - Ele ouviu os áudios do Slicer e do Pitch e disse que «estão uma merda», mesmo refeitos a tempo. **Mandou eliminar o Pitch** (saiu, como o Flanger:

@@ -28,6 +28,9 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
 - **Sem Pitch** (pedido do utilizador, 25/12/2026: «remove o pitch, elimina esse pedal»): saiu como o Fuzz e o Flanger (`pitchDisponivel`). Não
   aparece nas filas nem nos menus, não tem tecla, não processa; um preset antigo com ele ligado abre e soa sem ele. O código fica e os testes
   continuam a conferi-lo. (O Ataque que se lhe tinha juntado nesta leva foi tirado antes de sair.)
+- **Slicer: cada palhetada recomeça o padrão** (com o «Recomeça ao tocar», que já vem ligado; antes só recomeçava depois de 0,3 s de pausa): o
+  nível da guitarra a saltar para mais de 1,6 vezes o que vinha a soar (seguido com 60 ms de descida), com 80 ms de intervalo mínimo. Medido com a DI: antes, 4 de 10 notas da
+  frase ficavam sem ataque (caíam num passo calado); agora ouvem-se as 10. Preso ao compasso da DAW ou do metrónomo não recomeça, como antes.
 - **Slicer: a Duração** (`slicer_duty`, 10 a 100 %): quanto de cada passo soa; a 100 % é o de sempre. Não compensa o volume (a primeira versão compensava e os cortes curtos batiam no limitador).
 - **Lista do amp: «Só as melhores capturas»** (opção 16 do menu dos modelos, só aparece se algum modelo tiver nota): ficam as ótimas e as boas (ESR
   abaixo de 0,035) e o modelo que está a tocar; diz quantos ficaram escondidos. Guarda-se num ficheiro vazio `.so-melhores` na pasta dos modelos.
