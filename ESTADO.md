@@ -29,6 +29,12 @@ feito e lançado. Nada decidido por fazer, a não ser:
   O «RAT Emissary» parece feito com um simulador de amp. **Não mexer sem ele dizer; não vender antes de resolver.**
 - A lista dos amps com uma linha por aparelho (mesma pasta + mesmo aparelho nos metadados: 634 → 74 linhas) ficou adiada por ele.
 
+## Por lançar (v1.13) (26/12/2026)
+
+- Ele disse «sim» a: acertar os picos da Fotocélula, o volume do Slicer e conferir os patches antigos. Feito (ver o LEIA-ME). A comparação
+  1.11/1.12 fez-se com uma árvore à parte (`git worktree` no 1319b84) e o `--processa`; deu igual em tudo menos no Slicer (de propósito).
+- Disse-lhe «3 a 5 dB» para o ataque do Slicer; a medida certa era +2,7 a +5,4 dB (a primeira referência estava mal). Corrigir se vier a propósito.
+
 ## v1.12, lançada a 26/12/2026
 
 - Lançada a pedido dele («podes fazer isso do site e da library sem o pitch»): fluxo «Versão» no `main` (8a056fd) e o site com «New in 1.12»,

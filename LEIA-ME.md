@@ -2,6 +2,17 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Por lançar (v1.13)
+
+- **Tremolo Fotocélula sem ganho a mais**: a lâmpada acende de 55 a 95 % da onda (era de 30 a 70 %) e a célula abre em 50 ms (eram 90). Ficava
+  fechada tempo a mais e compensava-se com +3,5 dB, que punha os picos acima dos do Normal e acendia o limitador. Agora fica a menos de 1 dB do
+  Normal de 3 a 5 Hz sem ganho nenhum (com a DI: −1,0 dB contra −0,7 do Normal; picos 0,79 contra 0,89).
+- **Slicer: metade da compensação de volume** (o expoente passou de −0,45 para −0,225, teto 2): desde a v1.12 o ataque de cada nota cai sempre num
+  passo que soa, e saía +2,7 dB (Alternado) a +5,4 dB (Pulsos) acima do som sem o pedal; agora +1,4 a +2,7 dB, e a média fica 0 a 3,3 dB abaixo.
+- **1.12 contra 1.11, som com som** (a DI, modelo limpo + IR, cada pedal ligado sozinho, depois dos primeiros 0,5 s): iguais amostra a amostra no
+  Compressor, Overdrive, Octaver, Chorus Clássico, Tremolo, Reverb, Phaser, Auto-wah, Boost, Univibe (Suave), EQ gráfico e paramétrico e sem
+  pedais; o Chorus Largo difere a −136 dB (arredondamento); o Delay só no eco do arranque. O Slicer muda de propósito.
+
 ## Novidades da v1.12 (26/12/2026)
 
 - **Univibe com o circuito medido** (`univibe_modelo`: Original, o de origem, ou Suave, o de antes; `fx::Univibe::medido`): os quatro andares com os

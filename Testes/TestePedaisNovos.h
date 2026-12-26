@@ -808,7 +808,16 @@ static void testaPedaisNovos (double sr, int bloco)
         verifica (igual, "slicer: desligado não mexe no som");
         verifica (padroes && meiaCerta, "slicer: a meio de cada passo o ganho é o do padrão, nos 6 padrões (e a meia profundidade, metade)");
         verifica (passo3 <= limite3 && passo05 <= limite05, "slicer: os cortes têm a rampa da Suavidade (sem saltos: sem estalos)");
-        verifica (std::abs (piorVol) <= 1.0 && std::abs (volMeia) <= 1.0, "slicer: o volume ligado fica a ±1 dB do desligado em todos os padrões");
+        // (v1.13) Metade da compensação: a média fica até 3,5 dB abaixo do direto (era ±1 dB), para o ataque de cada nota, que desde a
+        // v1.12 cai sempre num passo que soa, não sair 3 a 5 dB acima do som sem o pedal.
+        verifica (piorVol <= 0.5 && piorVol >= -3.5 && std::abs (volMeia) <= 1.5, "slicer: o volume ligado fica entre -3,5 e +0,5 dB do desligado em todos os padrões");
+        {
+            float maior = 0.0f;
+            for (int p = 0; p < S::numPadroes; ++p)
+                maior = juce::jmax (maior, S::ganhoMedio (p, 1.0f));
+            std::printf ("      Slicer: o ganho dos passos que soam vai até %+.1f dB (Alternado %+.1f dB)\n", 20.0f * std::log10 (maior), 20.0f * std::log10 (S::ganhoMedio (0, 1.0f)));
+            verifica (maior < 1.42f && S::ganhoMedio (0, 1.0f) < 1.2f, "slicer (v1.13): os passos que soam não passam de +3 dB acima do som sem o pedal (+1,4 dB no Alternado)");
+        }
         verifica (semNaN, "slicer: ruído ±1 a 50 passos por segundo: sem NaN");
         verificaTempo (cpuLigado < 2.0 && cpuDesligado < 0.05 * cpuLigado, "slicer: menos de 2 % de um bloco; desligado não gasta nada");
     }
@@ -857,7 +866,7 @@ static void testaPedaisNovos (double sr, int bloco)
         std::printf ("      Slicer (v0.96): Decaimento início %.3f fim %.3f; Crescendo início %.3f fim %.3f; volume %+.2f / %+.2f dB; "
                      "Estéreo: 1.º passo L %.3f R %.3f, 2.º L %.3f R %.3f\n", di, df, ci, cf, volDec, volCre, l1, r1, l2, r2);
         verifica (di > 3.0 * df && cf > 3.0 * ci, "slicer (v0.96): o Decaimento morre ao longo do passo e o Crescendo nasce");
-        verifica (std::abs (volDec) <= 1.5 && std::abs (volCre) <= 1.5, "slicer (v0.96): com as formas o volume fica a ±1,5 dB do direto");
+        verifica (volDec <= 0.5 && volDec >= -4.5 && volCre <= 0.5 && volCre >= -6.0, "slicer (v0.96; v1.13: metade da compensação): com as formas o volume fica até 6 dB abaixo do direto, nunca acima");
         verifica (r1 > 10.0f * std::abs (l1) && l2 > 10.0f * std::abs (r2) && ladoQuieto && finito,
                   "slicer (v0.96): no Estéreo os passos alternam entre a direita e a esquerda; a 0 não há lado");
     }

@@ -1784,8 +1784,8 @@ void Tremolo::prepare (double sampleRate)
     modoFade.setCurrentAndTargetValue (1.0f);
     modoNow = modoFrom = normal;
     coefGrave = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * corteHarmonico / (float) sampleRate);
-    kFecha = 1.0f - std::exp (-1.0f / (0.005f * (float) sampleRate));   // a fotocélula: 5 ms a fechar, 90 ms a abrir
-    kAbre = 1.0f - std::exp (-1.0f / (0.09f * (float) sampleRate));
+    kFecha = 1.0f - std::exp (-1.0f / (0.005f * (float) sampleRate));   // a fotocélula: 5 ms a fechar, 50 ms a abrir
+    kAbre = 1.0f - std::exp (-1.0f / (0.05f * (float) sampleRate));
     fotoLuz = 0.0f;
     reset();
 }
@@ -1847,10 +1847,11 @@ void Tremolo::process (float* mid, float* side, int n, bool on, float rateHz, fl
             phase -= 1.0;
         const float d = bypass.next() * depthNow.getNextValue();
         const float g = 1.0f - d * lfo, gOposto = 1.0f - d * (1.0f - lfo);
-        // A fotocélula: a lâmpada só acende a partir de certa tensão (de 30 a 70 % da onda) e a fotorresistência fecha depressa (o volume
-        // desce) e abre devagar.
+        // A fotocélula: a lâmpada só acende a partir de certa tensão (de 55 a 95 % da onda) e a fotorresistência fecha depressa (o volume
+        // desce) e abre devagar. (v1.13: acendia de 30 a 70 % e abria em 90 ms; ficava fechada tempo a mais e era preciso subir o som
+        // 3,5 dB, com os picos acima dos do Normal. Assim fica ao volume do Normal sem ganho nenhum: a menos de 1 dB de 3 a 5 Hz.)
         {
-            const float t = juce::jlimit (0.0f, 1.0f, (lfo - 0.3f) * 2.5f), lampada = t * t * (3.0f - 2.0f * t);
+            const float t = juce::jlimit (0.0f, 1.0f, (lfo - 0.55f) * 2.5f), lampada = t * t * (3.0f - 2.0f * t);
             fotoLuz += (lampada > fotoLuz ? kFecha : kAbre) * (lampada - fotoLuz);
         }
         const float m = mid[i], s = side != nullptr ? side[i] : 0.0f;
@@ -1883,8 +1884,7 @@ void Tremolo::process (float* mid, float* side, int n, bool on, float rateHz, fl
             }
             else if (qual == fotocelula)
             {
-                // (passa mais tempo fechada do que o Normal: o acerto repõe o volume, medido com uma DI)
-                const float gf = (1.0f - d * fotoLuz) * (1.0f + 0.5f * d);   // (a meio caminho entre um tom contínuo e a DI)
+                const float gf = 1.0f - d * fotoLuz;   // (v1.13) sem ganho a mais: os picos são os do Normal
                 mo = m * gf;
                 so = s * gf;
             }
@@ -4097,7 +4097,10 @@ float Slicer::ganhoMedio (int p, float depth, int forma, float duracao)
     // ficava acima do direto.)
     // (v0.96: o chão e o teto desceram e subiram para as formas, que tiram mais som; o Corte nunca
     // passa de 0,25 nem chega a 2, por isso não muda.)
-    return juce::jmin (3.2f, std::pow (juce::jmax (potencia, 0.08f), -0.45f));
+    // (v1.13) Metade da compensação de antes (o expoente era -0,45, quase a potência toda): desde que cada palhetada recomeça o padrão,
+    // o ataque de cada nota cai sempre num passo que soa, e saía 3 a 5 dB acima do som sem o pedal (medido com uma DI). Assim o
+    // ataque fica ~1,5 dB acima e a média ~1,5 dB abaixo, no padrão Alternado.
+    return juce::jmin (2.0f, std::pow (juce::jmax (potencia, 0.08f), -0.225f));
 }
 
 void Slicer::prepare (double sampleRate)
