@@ -29,7 +29,12 @@ feito e lançado. Nada decidido por fazer, a não ser:
   O «RAT Emissary» parece feito com um simulador de amp. **Não mexer sem ele dizer; não vender antes de resolver.**
 - A lista dos amps com uma linha por aparelho (mesma pasta + mesmo aparelho nos metadados: 634 → 74 linhas) ficou adiada por ele.
 
-## Por lançar (v1.12) (25/12/2026)
+## v1.12, lançada a 26/12/2026
+
+- Lançada a pedido dele («podes fazer isso do site e da library sem o pitch»): fluxo «Versão» no `main` (8a056fd) e o site com «New in 1.12»,
+  sem a Library e sem o Pitch, capturas novas (as mesmas opções de sempre: `--maquete --nam-exemplos --lingua en --niveis -9 -8 --ambiente grafite`).
+- Por afinar com ele: a Fotocélula do Tremolo tem os picos ~3,5 dB acima do Normal com a Profundidade no máximo (o volume médio bate certo); numa
+  captura com o sinal de exemplo acendeu o limitador de saída. O Slicer: ele ainda não disse se gosta com o recomeço a cada palhetada.
 
 - 26/12: ele pediu «tudo» menos o Mac («versão mac ainda não»). Feito: o Slicer recomeça a cada palhetada (medido: 4 de 10 ataques da frase dele
   ficavam cortados; agora 10 em 10); as notas da 1.12 no `Novidades.h` e o número 1.12.0 no CMake (sem lançar). Ficaram de fora, ditos a ele: a
