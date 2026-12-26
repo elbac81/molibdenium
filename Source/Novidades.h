@@ -19,6 +19,24 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "1.12", {
+                { "Delay com quatro tipos (Tape, Analog, Digital e Reverse), até 4 segundos, e a divisão de 1 compasso.",
+                  "Delay now has four types (Tape, Analog, Digital and Reverse), up to 4 seconds, and a 1-bar note value." },
+                { "Looper em estéreo, com 2 minutos, «Snap to bar» (fecha a volta ao compasso) e refazer a última camada.",
+                  "Stereo Looper with 2 minutes, \"Snap to bar\" (closes the loop on the bar) and redo for the last layer." },
+                { "Modos novos: Univibe Original (o circuito do pedal), Chorus Analog, Tremolo Tubes e Photocell.",
+                  "New modes: Univibe Original (the pedal's circuit), Chorus Analog, Tremolo Tubes and Photocell." },
+                { "Reverb com Cathedral e Gated, e dois modos ao mesmo tempo (2nd mode e Balance).",
+                  "Reverb gains Cathedral and Gated, and two modes at once (2nd mode and Balance)." },
+                { "Slicer: 12 padrões, botão Length, e cada palhetada recomeça o padrão, para o ataque das notas se ouvir sempre.",
+                  "Slicer: 12 patterns, a Length knob, and every pick restarts the pattern so note attacks always come through." },
+                { "Compressor com o botão Ratio, e o EQ com 10 bandas (botão «10 bands»).",
+                  "Compressor gets a Ratio knob, and the EQ gets 10 bands (the \"10 bands\" button)." },
+                { "No menu dos modelos do amp: «Only the best captures» esconde as capturas mais fracas.",
+                  "In the amp's model menu: \"Only the best captures\" hides the weaker captures." },
+                { "Saíram o separador Library e o pedal Pitch. Os teus patches soam como soavam (os que tinham o Pitch soam sem ele).",
+                  "The Library tab and the Pitch pedal are gone. Your patches sound the way they did (those with Pitch play without it)." },
+            } },
             { "1.11", {
                 { "Ecrã novo para juntar um pedal: tocas no «+», vês o que cada um faz e escolhes se entra em frente do amp ou no loop.",
                   "New screen to add a pedal: tap the \"+\", see what each one does and choose whether it goes in front of the amp or in the loop." },
