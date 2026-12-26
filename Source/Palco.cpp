@@ -5288,6 +5288,7 @@ namespace
             fx::ParametricEq::Settings s;
             s.hpHz = v ("peq_hp"); s.lowHz = v ("peq_low_freq"); s.lowDb = v ("peq_low_gain");
             s.midHz = v ("peq_mid_freq"); s.midDb = v ("peq_mid_gain"); s.midQ = v ("peq_mid_q");
+            s.mid2Hz = v ("peq_mid2_freq"); s.mid2Db = v ("peq_mid2_gain"); s.mid2Q = v ("peq_mid2_q");
             s.highHz = v ("peq_high_freq"); s.highDb = v ("peq_high_gain"); s.lpHz = v ("peq_lp");
             return s;
         }
@@ -5796,7 +5797,9 @@ namespace
     {
         e = { "peq_on", { { "peq_hp", "Passa-alto (no mínimo: desligado)" }, { "peq_low_freq", "Graves: frequência" },
                                           { "peq_low_gain", "Graves" }, { "peq_mid_freq", "Médios: frequência" }, { "peq_mid_gain", "Médios" },
-                                          { "peq_mid_q", "Médios: Q (largura)" }, { "peq_high_freq", "Agudos: frequência" },
+                                          { "peq_mid_q", "Médios: Q (largura)" },
+                                          { "peq_mid2_freq", "Médios 2: frequência" }, { "peq_mid2_gain", "Médios 2" }, { "peq_mid2_q", "Médios 2: Q (largura)" },
+                                          { "peq_high_freq", "Agudos: frequência" },
                                           { "peq_high_gain", "Agudos" }, { "peq_lp", "Passa-baixo (no máximo: desligado)" } } };
     }
     else if (key == "TREMOLO")      e = { "trem_on", { { "trem_modo", "Modo" }, { "trem_wave", "Onda" }, { "trem_sync", "Sincronia" },
@@ -6933,6 +6936,10 @@ void PainelPropriedades::resized()
         // não podem encolher abaixo dos 44 px.
         if ((seletor2 != nullptr && ! seletoresEmpilhados()) || visorNam != nullptr)
             divisoria = juce::jmax (divisoria, juce::jmin (juce::roundToInt (500.0f * k), juce::roundToInt ((float) r.getWidth() * 0.4f)));
+        // (v1.13) Muitos botões e nada na coluna da esquerda além do nome (o EQ paramétrico, com doze): a coluna encolhe até ao nome,
+        // para os botões não ficarem pequenos na janela pequena.
+        if (knobs.size() >= 10 && seletor == nullptr && seletor2 == nullptr && visorNam == nullptr && acoes.empty())
+            divisoria = juce::jmin (divisoria, juce::jmax (precisa, juce::roundToInt (170.0f * k)));
         // (v1.12) Uma 2.ª lista comprida (os doze padrões do Slicer) com poucos botões: a coluna vai até mais de metade.
         if (seletor2 != nullptr && seletor2->nomes.size() >= 8 && knobs.size() <= 5)
             divisoria = juce::jmax (divisoria, juce::jmin (juce::roundToInt (660.0f * k), juce::roundToInt ((float) r.getWidth() * 0.56f)));
@@ -7166,6 +7173,15 @@ void PainelPropriedades::resized()
             passosArp->setBounds (juce::Rectangle<int>::leftTopRightBottom (direita.getX(), juce::roundToInt (10.0f * k),
                                                                             r.getRight() - juce::roundToInt (20.0f * k), juce::roundToInt (38.0f * k)));
         }
+        // (v1.13) Muitos botões sem nada na coluna da esquerda (o EQ paramétrico, com doze): se não chegam aos 44 px, a gaveta deixa de
+        // ter coluna — o nome fica por cima e os botões ocupam a largura toda.
+        semColuna = false;
+        if (passosArp == nullptr && seletor == nullptr && seletor2 == nullptr && visorNam == nullptr && acoes.empty()
+            && (float) a.getWidth() / (float) knobs.size() - 22.0f < 44.0f)
+        {
+            semColuna = true;
+            a = juce::Rectangle<int>::leftTopRightBottom (x0, juce::roundToInt (58.0f * k), r.getWidth() - x0, r.getHeight() - juce::roundToInt (6.0f * k));
+        }
         // (v0.85) Se os botões ficavam com menos de 44 px, o arpejador passa a duas páginas
         // (os 8 de sempre e os do sequenciador) e «MAIS ›» troca de uma para a outra.
         std::vector<AmpKnob*> vistos;
@@ -7233,7 +7249,8 @@ void PainelPropriedades::paint (juce::Graphics& g)
     const float k = juce::jlimit (0.7f, 1.2f, juce::jmin (r.getHeight() / 186.0f, r.getWidth() / 1100.0f));
     desenhaCartao (g, r, 8.0f);
     g.setColour (borda);
-    g.fillRect (juce::Rectangle<float> ((float) divisoria, 20.0f * k, 1.0f, r.getHeight() - 40.0f * k));
+    if (! semColuna)
+        g.fillRect (juce::Rectangle<float> ((float) divisoria, 20.0f * k, 1.0f, r.getHeight() - 40.0f * k));
     if (id.isEmpty())
         return;
     const float x0 = 24.0f * k;
@@ -7260,7 +7277,10 @@ void PainelPropriedades::paint (juce::Graphics& g)
     if (ruido.isNotEmpty())   // (v1.06) o ruído do ajuste do Overdrive: uma nota ao lado do ON
         g.drawFittedText (ruido, juce::Rectangle<int>::leftTopRightBottom (ligar.getRight() + juce::roundToInt (14.0f * k), ligar.getY(), divisoria - juce::roundToInt (x0), ligar.getBottom()),
                           juce::Justification::centredLeft, 1, 0.7f);
-    if (seletor == nullptr && visorNam == nullptr && reducaoArea.isEmpty())   // (v0.72: com o seletor rotativo a linha «modo · no loop · ligado» sai, como na maqueta)
+    if (semColuna)   // (v1.13) sem coluna: «no loop · ligado» ao lado do ON
+        g.drawFittedText (onde, juce::Rectangle<int> (ligar.getRight() + juce::roundToInt (14.0f * k), ligar.getY(), juce::roundToInt (220.0f * k), ligar.getHeight()),
+                          juce::Justification::centredLeft, 1, 0.8f);
+    else if (seletor == nullptr && visorNam == nullptr && reducaoArea.isEmpty())   // (v0.72: com o seletor rotativo a linha «modo · no loop · ligado» sai, como na maqueta)
         g.drawFittedText (onde, juce::Rectangle<float> (x0, 62.0f * k, (float) divisoria - x0 * 1.5f, 16.0f * k).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
     if (! reducaoArea.isEmpty())
     {

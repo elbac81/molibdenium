@@ -747,6 +747,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
         NormalisableRange<float> q (0.3f, 8.0f, 0.01f);
         q.setSkewForCentre (1.5f);
         layout.add (ranged ("peq_mid_q", juce::String::fromUTF8 ("EQ paramétrico Médios Q").toRawUTF8(), q, 1.0f, ""));
+        // (v1.13) O segundo sino de médios (de origem a 2 kHz, 0 dB: não mexe).
+        layout.add (ranged ("peq_mid2_freq", juce::String::fromUTF8 ("EQ paramétrico Médios 2 frequência").toRawUTF8(), hz (300.0f, 8000.0f, 2000.0f), 2000.0f, "Hz"));
+        layout.add (ranged ("peq_mid2_gain", juce::String::fromUTF8 ("EQ paramétrico Médios 2").toRawUTF8(), { -15.0f, 15.0f, 0.1f }, 0.0f, "dB"));
+        layout.add (ranged ("peq_mid2_q", juce::String::fromUTF8 ("EQ paramétrico Médios 2 Q").toRawUTF8(), q, 1.0f, ""));
     }
     layout.add (ranged ("peq_high_freq", juce::String::fromUTF8 ("EQ paramétrico Agudos frequência").toRawUTF8(), hz (1000.0f, 10000.0f, 3500.0f), 4000.0f, "Hz"));
     layout.add (ranged ("peq_high_gain", juce::String::fromUTF8 ("EQ paramétrico Agudos").toRawUTF8(), { -15.0f, 15.0f, 0.1f }, 0.0f, "dB"));
@@ -4194,6 +4198,9 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 peq.midHz = v ("peq_mid_freq");
                 peq.midDb = v ("peq_mid_gain");
                 peq.midQ = v ("peq_mid_q");
+                peq.mid2Hz = v ("peq_mid2_freq");
+                peq.mid2Db = v ("peq_mid2_gain");
+                peq.mid2Q = v ("peq_mid2_q");
                 peq.highHz = v ("peq_high_freq");
                 peq.highDb = v ("peq_high_gain");
                 peq.lpHz = v ("peq_lp");

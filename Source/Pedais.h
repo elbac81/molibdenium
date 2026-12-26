@@ -1144,9 +1144,11 @@ namespace fx
         {
             float hpHz = 20.0f, lowHz = 100.0f, lowDb = 0.0f, midHz = 800.0f, midDb = 0.0f, midQ = 1.0f,
                   highHz = 4000.0f, highDb = 0.0f, lpHz = 20000.0f;
+            // (v1.13) Um segundo sino de médios (médios-agudos); a 0 dB não mexe em nada (o som de antes, amostra a amostra).
+            float mid2Hz = 2000.0f, mid2Db = 0.0f, mid2Q = 1.0f;
         };
         static constexpr float hpOff = 20.0f, lpOff = 20000.0f;
-        static constexpr int numFilters = 5;
+        static constexpr int numFilters = 6;   // (v1.13) o 6.º é o segundo sino
 
         void prepare (double sampleRate);
         void reset();
@@ -1164,7 +1166,7 @@ namespace fx
 
         double rate = 48000.0;
         Bypass bypass;
-        std::array<juce::SmoothedValue<float>, 11> now;   // os 9 botões e quanto o passa-alto e o passa-baixo estão ligados
+        std::array<juce::SmoothedValue<float>, 14> now;   // os 9 botões, quanto o passa-alto e o passa-baixo estão ligados e os 3 do 2.º sino
         std::array<std::array<float, 5>, numFilters> c {};   // g k m0 m1 m2 (ver desenhaTpt)
         std::array<std::array<float, 3>, numFilters> a {};   // os três coeficientes que saem de g e k
         void contas();

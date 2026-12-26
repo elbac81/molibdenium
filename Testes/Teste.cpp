@@ -6702,6 +6702,38 @@ int main (int argc, char** argv)
     }
 
     {
+        // (v1.13) O segundo sino de médios do EQ paramétrico: a 0 dB é o de sempre, amostra a amostra; com +9 dB a 2,5 kHz (Q 2) a resposta
+        // sobe 9 dB aí e não mexe uma oitava e meia ao lado; e o que sai do filtro bate com a resposta calculada.
+        using E = fx::ParametricEq;
+        const double sr = 48000.0;
+        const int bloco = 256, n = (int) (sr * 1.0);
+        E::Settings um;
+        um.midHz = 700.0f; um.midDb = 5.0f; um.lowDb = 3.0f;
+        auto dois = um;
+        dois.mid2Hz = 2500.0f; dois.mid2Db = 9.0f; dois.mid2Q = 2.0f;
+        auto zero = um;
+        zero.mid2Hz = 5000.0f; zero.mid2Q = 4.0f;   // a 0 dB, a frequência e o Q não contam
+        auto passa = [&] (const E::Settings& s, double hz)
+        {
+            E eq;
+            eq.prepare (sr);
+            std::vector<float> x ((size_t) n);
+            for (int i = 0; i < n; ++i)
+                x[(size_t) i] = 0.2f * (float) std::sin (juce::MathConstants<double>::twoPi * hz * i / sr);
+            for (int pos = 0; pos < n; pos += bloco)
+                eq.process (x.data() + pos, juce::jmin (bloco, n - pos), true, s);
+            return x;
+        };
+        const auto rms = [&] (const std::vector<float>& v) { double e = 1.0e-20; for (int i = n / 2; i < n; ++i) e += (double) v[(size_t) i] * v[(size_t) i]; return 10.0 * std::log10 (e / (n / 2)); };
+        const bool igual = passa (um, 1000.0) == passa (zero, 1000.0);
+        const double sobe = E::responseDb (sr, dois, 2500.0) - E::responseDb (sr, um, 2500.0), aoLado = E::responseDb (sr, dois, 7000.0) - E::responseDb (sr, um, 7000.0);
+        const double medido = rms (passa (dois, 2500.0)) - rms (passa (um, 2500.0));
+        std::printf ("      EQ paramétrico, 2.º sino (+9 dB a 2,5 kHz, Q 2): a resposta sobe %.2f dB aí e %.2f dB a 7 kHz; medido com um seno %.2f dB\n", sobe, aoLado, medido);
+        verifica (igual && std::abs (sobe - 9.0) < 0.1 && std::abs (aoLado) < 1.0 && std::abs (medido - 9.0) < 0.2,
+                  "EQ paramétrico (v1.13): o segundo sino de médios sobe o que diz, onde diz, e a 0 dB é o som de sempre");
+    }
+
+    {
         // (v1.12) As 10 bandas do EQ gráfico: de origem são as 7 (o de sempre); com o interruptor, o processador usa as 10 e a gaveta mostra-as.
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, 48000.0, 256);
@@ -14712,9 +14744,18 @@ int main (int argc, char** argv)
                 std::vector<stage::AmpKnob*> botoes { stage->getAmpCombo()->gateKnob.get() };
                 for (auto& k : stage->getAmpCombo()->knobs)
                     botoes.push_back (k.get());
-                for (const char* id : { "DELAY", "OVERDRIVE", "PARAM EQ", "ARPEJO", "AUTO-WAH" })
+                // (v1.13) Todas as gavetas dos pedais, e o Reverb no pior caso (a Mola com um 2.º modo: nove botões). Antes só cinco.
+                for (const char* id : { "DELAY", "OVERDRIVE", "PARAM EQ", "ARPEJO", "AUTO-WAH", "COMPRESSOR", "OCTAVER", "BOOST", "PEDAL NAM",
+                                        "SINTETIZADOR", "PHASER", "UNIVIBE", "CHORUS", "TREMOLO", "SLICER", "REVERB", "REVERB+" })
                 {
-                    stage->abrePropriedades (id);
+                    const bool piorReverb = juce::String (id) == "REVERB+";
+                    if (auto* q = p.params.getParameter ("reverb_mode"))
+                        q->setValueNotifyingHost (q->convertTo0to1 (piorReverb ? 3.0f : 0.0f));
+                    if (auto* q = p.params.getParameter ("reverb_mode2"))
+                        q->setValueNotifyingHost (q->convertTo0to1 (piorReverb ? 1.0f : 0.0f));
+                    if (piorReverb)
+                        stage->refresh ({}, {}, {}, {});
+                    stage->abrePropriedades (piorReverb ? "REVERB" : id);
                     for (auto* k : stage->getPainelPropriedades().getKnobs())
                         botoes.push_back (k);
                     for (auto* k : botoes)
