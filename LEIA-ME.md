@@ -2,7 +2,7 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
-## Por lançar (v1.12)
+## Novidades da v1.12 (26/12/2026)
 
 - **Univibe com o circuito medido** (`univibe_modelo`: Original, o de origem, ou Suave, o de antes; `fx::Univibe::medido`): os quatro andares com os
   condensadores, os ganhos e as fotorresistências medidos num pedal verdadeiro (Darabundit, Wedelich e Bischoff, DAFx 2019). Em repouso os andares ficam em
