@@ -2,7 +2,7 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
-## Por lançar (v1.13)
+## Novidades da v1.13 (26/12/2026)
 
 - **Tremolo Fotocélula sem ganho a mais**: a lâmpada acende de 55 a 95 % da onda (era de 30 a 70 %) e a célula abre em 50 ms (eram 90). Ficava
   fechada tempo a mais e compensava-se com +3,5 dB, que punha os picos acima dos do Normal e acendia o limitador. Agora fica a menos de 1 dB do
