@@ -6919,6 +6919,57 @@ int main (int argc, char** argv)
         }
         verifica (padroes, "slicer (v1.12): doze padrões de 16 passos, todos diferentes");
         {
+            // (v1.12) Cada palhetada recomeça o padrão: notas de 0,3 em 0,3 s (fora da grelha dos passos de 0,125 s) têm todas o ataque
+            // aberto; sem ouvir a guitarra, algumas caem num passo calado. E uma nota sustentada, sem palhetadas novas, não recomeça nada.
+            const int nNotas = 10;
+            const double entre = 0.3;
+            std::vector<float> guitarra ((size_t) (sr * (0.5 + entre * nNotas)), 0.0f);
+            for (int k = 0; k < nNotas; ++k)
+            {
+                const int i0 = (int) (sr * (0.5 + entre * k));
+                for (int i = i0; i < (int) guitarra.size(); ++i)
+                {
+                    const double tt = (double) (i - i0) / sr;
+                    if (tt > entre) break;
+                    guitarra[(size_t) i] = 0.3f * (float) (std::exp (-tt * 4.0) * std::sin (juce::MathConstants<double>::twoPi * 196.0 * tt));
+                }
+            }
+            auto corta = [&] (const std::vector<float>& g, bool ouve, int ouveAte)
+            {
+                fx::Slicer s;
+                s.prepare (sr);
+                auto x = g;
+                std::vector<float> lado (x.size(), 0.0f);
+                for (int pos = 0; pos < (int) x.size(); pos += bloco)
+                {
+                    const int nb = juce::jmin (bloco, (int) x.size() - pos);
+                    if (ouve && pos < ouveAte)
+                        s.ouveGuitarra (g.data() + pos, nb, 0.3f);
+                    s.process (x.data() + pos, lado.data() + pos, nb, true, 8.0, 0, 1.0f, 3.0f);
+                }
+                return x;
+            };
+            auto ataques = [&] (const std::vector<float>& v)
+            {
+                int abertos = 0;
+                for (int k = 0; k < nNotas; ++k)
+                {
+                    const int i0 = (int) (sr * (0.5 + entre * k));
+                    double com = 0.0, sem = 0.0;
+                    for (int i = i0 + (int) (sr * 0.005); i < i0 + (int) (sr * 0.04); ++i) { com += (double) v[(size_t) i] * v[(size_t) i]; sem += (double) guitarra[(size_t) i] * guitarra[(size_t) i]; }
+                    abertos += com > 0.5 * sem ? 1 : 0;
+                }
+                return abertos;
+            };
+            const int comOuvir = ataques (corta (guitarra, true, 1 << 30)), semOuvir = ataques (corta (guitarra, false, 0));
+            std::vector<float> sustentada ((size_t) (sr * 3.0), 0.0f);
+            for (size_t i = (size_t) (sr * 0.5); i < sustentada.size(); ++i)
+                sustentada[i] = 0.3f * (float) std::sin (juce::MathConstants<double>::twoPi * 196.0 * (double) i / sr);
+            const bool semFalsas = corta (sustentada, true, 1 << 30) == corta (sustentada, true, (int) (sr * 0.7));
+            std::printf ("      Slicer, 10 notas fora da grelha: ataques abertos %d a ouvir a guitarra, %d sem ouvir; nota sustentada sem recomeços a mais: %s\n", comOuvir, semOuvir, semFalsas ? "sim" : "não");
+            verifica (comOuvir == nNotas && semOuvir < nNotas && semFalsas, "slicer (v1.12): cada palhetada recomeça o padrão (o ataque ouve-se sempre) e uma nota sustentada não o recomeça");
+        }
+        {
             // (v1.12) A Duração: a 100 % é o de sempre, amostra a amostra; a 50 % o som está aberto cerca de metade do tempo dos passos que
             // soam (padrão Corrida, 14 de 16) e o volume médio fica perto.
             auto fatia = [&] (float duracao, bool comParametro)

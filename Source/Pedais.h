@@ -1118,6 +1118,10 @@ namespace fx
         double rate = 48000.0, passoPos = 0.0;
         double preso = -1.0;
         float env = 0.0f, envDesce = 0.0f;
+        // (v1.12) Cada palhetada recomeça o padrão (antes, só depois de uma pausa): o nível lento que se compara com o rápido, e o tempo
+        // mínimo entre duas (80 ms).
+        float envLento = 0.0f, kLentoSobe = 0.0f, kLentoDesce = 0.0f;
+        int semPalhetada = 0;
         int pausa = 0;             // amostras com a guitarra calada
         int entrada = 0;           // amostras em que a rampa é curta (a palhetada que recomeçou o padrão)
         bool recomeca = false;
