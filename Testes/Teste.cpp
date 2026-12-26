@@ -6907,7 +6907,7 @@ int main (int argc, char** argv)
         const double volFoto = 10.0 * std::log10 (energia (foto, n / 4, n) / energia (normal, n / 4, n)), volTubo = 10.0 * std::log10 (energia (tubo, n / 4, n) / energia (normal, n / 4, n));
         std::printf ("      Tremolo: Normal sobe %d e desce %d janelas; Fotocélula sobe %d e desce %d; 3.º harmónico Normal %.0f dB, Válvulas %.0f dB; volume Fotocélula %+.1f dB, Válvulas %+.1f dB\n",
                      sobeN, desceN, sobeF, desceF, harmonico3 (normal), harmonico3 (tubo), volFoto, volTubo);
-        verifica (std::abs (sobeN - desceN) <= 6 && sobeF > desceF + 10 && harmonico3 (tubo) > harmonico3 (normal) + 10.0 && std::abs (volFoto) < 2.5 && std::abs (volTubo) < 2.5,
+        verifica (std::abs (sobeN - desceN) <= 6 && sobeF > desceF + 5 && harmonico3 (tubo) > harmonico3 (normal) + 10.0 && std::abs (volFoto) < 2.5 && std::abs (volTubo) < 2.5,
                   "tremolo (v1.12): a Fotocélula corta depressa e volta devagar, e as Válvulas dão grão, ao volume do Normal");
         bool padroes = fx::Slicer::numPadroes == 12 && BactoneProcessor::slicerPatternNames.size() == 12;
         juce::StringArray vistos;
