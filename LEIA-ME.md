@@ -9,6 +9,11 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
   Normal de 3 a 5 Hz sem ganho nenhum (com a DI: −1,0 dB contra −0,7 do Normal; picos 0,79 contra 0,89).
 - **Slicer: metade da compensação de volume** (o expoente passou de −0,45 para −0,225, teto 2): desde a v1.12 o ataque de cada nota cai sempre num
   passo que soa, e saía +2,7 dB (Alternado) a +5,4 dB (Pulsos) acima do som sem o pedal; agora +1,4 a +2,7 dB, e a média fica 0 a 3,3 dB abaixo.
+- **EQ paramétrico: segundo sino de médios** (`peq_mid2_freq` 300 Hz a 8 kHz, de origem 2 kHz; `peq_mid2_gain` ±15 dB; `peq_mid2_q`): o 6.º
+  filtro do `fx::ParametricEq`; a 0 dB é o som de sempre, amostra a amostra. A curva conta com ele.
+- **Gavetas com muitos botões**: se os botões não chegam aos 44 px e a coluna da esquerda só tem o nome (o EQ paramétrico, com doze), a gaveta
+  deixa de ter coluna: o nome por cima e os botões a toda a largura (`semColuna`). Nomes mais curtos em inglês («Low freq», «Mid Q»…).
+- **O teste do tamanho dos botões cobre as 16 gavetas de pedais** (antes cinco), e o Reverb no pior caso (Mola com 2.º modo, nove botões).
 - **Textos de ajuda revistos**: as descrições do Compressor, Chorus, Tremolo, Slicer, Delay, Reverb, Looper, EQ e Univibe (no «?» e no ecrã de
   juntar um pedal) falam dos modos e botões da 1.12; o EQ dizia «5 ou 10 bandas, ±12 dB» (são 7 a ±15 dB, ou 10 a ±12); o Slicer dizia que o
   volume médio ficava o mesmo e que só a primeira palhetada depois de uma pausa recomeçava; a Cor do Chorus dizia «só no Largo».

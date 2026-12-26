@@ -31,6 +31,8 @@ feito e lançado. Nada decidido por fazer, a não ser:
 
 ## Por lançar (v1.13) (26/12/2026)
 
+- 26/12 (tarde): mais três a pedido dele: o teste das gavetas alargado a todas (passaram), o 2.º sino de médios no EQ paramétrico (com a gaveta
+  «sem coluna» para os doze botões caberem) e ver o arranque do som ao carregar um modelo.
 - Ele disse «sim» a: acertar os picos da Fotocélula, o volume do Slicer e conferir os patches antigos. Feito (ver o LEIA-ME). A comparação
   1.11/1.12 fez-se com uma árvore à parte (`git worktree` no 1319b84) e o `--processa`; deu igual em tudo menos no Slicer (de propósito).
 - Disse-lhe «3 a 5 dB» para o ataque do Slicer; a medida certa era +2,7 a +5,4 dB (a primeira referência estava mal). Corrigir se vier a propósito.

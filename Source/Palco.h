@@ -1098,6 +1098,7 @@ namespace stage
         bool mostraNoPedalNam (const juce::String& paramId) const;
         // Os botões que só mexem num modo do reverb: a Tensão (Mola) e o Shimmer.
         bool seletoresEmpilhados() const { return seletor2 != nullptr && knobs.size() >= 8; }   // (v1.12) o Delay: Sincronia por cima do Tipo
+        bool semColuna = false;   // (v1.13) muitos botões: o nome por cima e os botões a toda a largura
         bool reverbComDois() const { return proc.params.getRawParameterValue ("reverb_mode2")->load() > 0.5f; }   // (v1.12)
         bool chorusLargo() const { return proc.params.getRawParameterValue ("chorus_modo")->load() > 0.5f; }   // a Cor do Chorus só mexe no Largo
         bool reverbNoModo (int modo) const { return (int) proc.params.getRawParameterValue ("reverb_mode")->load() == modo; }

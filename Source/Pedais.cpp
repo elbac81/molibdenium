@@ -3488,6 +3488,12 @@ std::array<ParametricEq::Coefs, ParametricEq::numFilters> ParametricEq::design (
         const double al = std::sin (w) / (2.0 * juce::jmax (0.1, (double) s.midQ));
         r[2] = normaliza (1 + al * A, -2 * cw, 1 - al * A, 1 + al / A, -2 * cw, 1 - al / A);
     }
+    if (std::abs (s.mid2Db) >= 1.0e-4)
+    {
+        const double A = std::pow (10.0, s.mid2Db / 40.0), w = pi2 * juce::jmin ((double) s.mid2Hz, nyq) / sr, cw = std::cos (w);
+        const double al = std::sin (w) / (2.0 * juce::jmax (0.1, (double) s.mid2Q));
+        r[5] = normaliza (1 + al * A, -2 * cw, 1 - al * A, 1 + al / A, -2 * cw, 1 - al / A);
+    }
     return r;
 }
 
@@ -3535,6 +3541,8 @@ std::array<std::array<float, 5>, ParametricEq::numFilters> ParametricEq::desenha
     poe (1, tg (s.lowHz) / std::sqrt (ab), raiz, 1.0, raiz * (ab - 1.0), ab * ab - 1.0);
     poe (2, tg (s.midHz), 1.0 / (qm * am), 1.0, (am * am - 1.0) / (qm * am), 0.0);
     poe (3, tg (s.highHz) * std::sqrt (aa), raiz, aa * aa, raiz * (1.0 - aa) * aa, 1.0 - aa * aa);
+    const double am2 = std::pow (10.0, s.mid2Db / 40.0), qm2 = juce::jmax (0.1, (double) s.mid2Q);
+    poe (5, tg (s.mid2Hz), 1.0 / (qm2 * am2), 1.0, (am2 * am2 - 1.0) / (qm2 * am2), 0.0);
     return r;
 }
 
@@ -3562,7 +3570,7 @@ void ParametricEq::process (float* d, int n, bool on, const Settings& s)
         return;
     }
     const float hpLiga = s.hpHz > hpOff + 0.01f ? 1.0f : 0.0f, lpLiga = s.lpHz < lpOff - 1.0f && s.lpHz < 0.45 * rate ? 1.0f : 0.0f;
-    const float alvo[11] = { s.hpHz, s.lowHz, s.lowDb, s.midHz, s.midDb, s.midQ, s.highHz, s.highDb, s.lpHz, hpLiga, lpLiga };
+    const float alvo[14] = { s.hpHz, s.lowHz, s.lowDb, s.midHz, s.midDb, s.midQ, s.highHz, s.highDb, s.lpHz, hpLiga, lpLiga, s.mid2Hz, s.mid2Db, s.mid2Q };
     bool mexe = primeiro;
     for (size_t k = 0; k < now.size(); ++k)
     {
@@ -3586,7 +3594,8 @@ void ParametricEq::process (float* d, int n, bool on, const Settings& s)
         {
             Settings v;
             float hpAgora = 0.0f, lpAgora = 0.0f;
-            float* campos[11] = { &v.hpHz, &v.lowHz, &v.lowDb, &v.midHz, &v.midDb, &v.midQ, &v.highHz, &v.highDb, &v.lpHz, &hpAgora, &lpAgora };
+            float* campos[14] = { &v.hpHz, &v.lowHz, &v.lowDb, &v.midHz, &v.midDb, &v.midQ, &v.highHz, &v.highDb, &v.lpHz, &hpAgora, &lpAgora,
+                                  &v.mid2Hz, &v.mid2Db, &v.mid2Q };
             const int passo = juce::jmin (16, n - i);
             for (size_t k = 0; k < now.size(); ++k)
                 *campos[k] = now[k].skip (passo);
