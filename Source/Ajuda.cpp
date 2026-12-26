@@ -21,9 +21,11 @@ namespace
                        "Drive is the level going into the model; Bass, Mid, Treble and Master come after it. "
                        "Tap a channel to pick it; the knobs belong to the channel that is playing." } },
             { "COMPRESSOR", { "Compressor de pedal: baixa as notas fortes e sobe as fracas, para o som ficar mais igual e as notas durarem mais. "
-                              "Fica à frente dos outros pedais. Com a Mistura abaixo de 100 % junta o som direto (compressão em paralelo), que guarda o ataque da palheta.",
+                              "Fica à frente dos outros pedais. Com a Mistura abaixo de 100 % junta o som direto (compressão em paralelo), que guarda o ataque da palheta. "
+                              "O Ratio diz quanto aperta: Auto sobe com o Sustain; de 4:1 a 20:1 fica fixo.",
                               "Pedal compressor: it turns loud notes down and quiet ones up, so the sound is more even and notes last longer. "
-                              "It sits before the other pedals. With Mix below 100 % it blends in the dry sound (parallel compression), which keeps the pick attack." } },
+                              "It sits before the other pedals. With Mix below 100 % it blends in the dry sound (parallel compression), which keeps the pick attack. "
+                              "Ratio sets how hard it squeezes: Auto rises with Sustain; 4:1 to 20:1 keeps it fixed." } },
             { "OCTAVER", { "Junta à guitarra a mesma nota uma oitava abaixo (e, se quiseres, uma acima). A oitava abaixo é para uma nota de cada vez; a de cima também serve para acordes. "
                            "Clássico é o divisor dos pedais analógicos, gordo e sujo; Moderno é mais limpo e segue melhor as notas. "
                            "As três teclas do mosaico ligam a oitava abaixo, cortam o som direto e ligam a oitava acima.",
@@ -55,9 +57,11 @@ namespace
                           "4-stage phaser, like the 70s pedals: two notches in the sound that sweep up and down and give that \"whoosh\". "
                           "With Sync it follows the tempo." } },
             { "UNIVIBE", { "Univibe: o «vibrato de lâmpada» dos anos 60, um pulsar mais largo e irregular do que o do phaser. "
-                           "Em Chorus mistura o som direto com o tratado; em Vibrato só se ouve o tratado, e a nota oscila de altura.",
+                           "Em Chorus mistura o som direto com o tratado; em Vibrato só se ouve o tratado, e a nota oscila de altura. "
+                           "O Circuit escolhe entre o Original (o do pedal verdadeiro) e o Smooth, mais contido.",
                            "Univibe: the 60s \"lamp vibrato\", a wider and less regular pulse than a phaser. "
-                           "Chorus mixes the dry sound with the effect; Vibrato plays only the effect, so the pitch wobbles." } },
+                           "Chorus mixes the dry sound with the effect; Vibrato plays only the effect, so the pitch wobbles. "
+                           "Circuit picks between Original (the real pedal) and Smooth, more restrained." } },
             { "AUTO-WAH", { "Auto-wah: um wah que se mexe sozinho com a força da palhetada, sem pedal. "
                             "Um filtro abre (ou fecha, com o Sentido em Desce) quando tocas mais forte e volta quando a nota baixa. "
                             "Fica à frente do amp.",
@@ -73,29 +77,35 @@ namespace
                            "Flanger: adds a copy with a very short, constantly changing delay, which gives the \"jet plane\" sound. "
                            "With a slow Sync and high Feedback the sweep follows the tempo. It sits in the loop, in stereo." } },
             { "SLICER", { "Slicer: corta o som a tempo, num padrão de passos que soam e passos calados (um tremolo rítmico). "
-                          "Segue o andamento do Tap, da DAW ou do metrónomo, e o compasso dos dois últimos quando estão a tocar. O volume médio fica o mesmo com o pedal ligado.",
+                          "Segue o andamento do Tap, da DAW ou do metrónomo, e o compasso dos dois últimos quando estão a tocar. Com o «Restart on pick», cada palhetada recomeça o padrão, para o ataque das notas se ouvir sempre; o Length encurta cada passo.",
                           "Slicer: chops the sound in time, in a pattern of steps that play and steps that are silent (a rhythmic tremolo). "
-                          "It follows the Tap, DAW or metronome tempo, and the beat of the last two while they play. The average volume stays the same with the pedal on." } },
+                          "It follows the Tap, DAW or metronome tempo, and the beat of the last two while they play. With \"Restart on pick\", every pick restarts the pattern so note attacks always come through; Length shortens each step." } },
             { "PARAM EQ", { "Equalizador paramétrico no loop (depois do amp): graves e agudos em prateleira, médios em sino com a frequência e a largura à escolha, "
                             "e dois filtros para cortar as pontas. Com os ganhos a 0 dB e os filtros nos extremos não mexe no som. A curva mostra o que está a fazer.",
                             "Parametric EQ in the loop (after the amp): bass and treble shelves, a mid bell with adjustable frequency and width, "
                             "and two filters to cut the extremes. With the gains at 0 dB and the filters at their ends it leaves the sound alone. The curve shows what it does." } },
             { "TREMOLO", { "Tremolo: o volume sobe e desce sem parar. "
-                           "A Onda escolhe o feitio (suave, triangular ou a cortar, quadrada) e a Sincronia põe-no a tempo do Tap.",
+                           "A Onda escolhe o feitio (suave, triangular ou a cortar, quadrada) e a Sincronia põe-no a tempo do Tap. "
+                           "O Modo muda o tipo: Panning (anda de um lado para o outro), Harmonic, Tubes (quente, de amp a válvulas) ou Photocell (corta seco).",
                            "Tremolo: the volume goes up and down continuously. "
-                           "Wave picks the shape (smooth, triangle or choppy square) and Sync locks it to the Tap tempo." } },
+                           "Wave picks the shape (smooth, triangle or choppy square) and Sync locks it to the Tap tempo. "
+                           "Mode changes the type: Panning (moves from side to side), Harmonic, Tubes (warm, like a tube amp) or Photocell (choppy)." } },
             { "DELAY", { "Delay: repete o que tocaste depois de um tempo. "
-                         "Em estéreo, feito como uma máquina de fita: a Fita dá-lhe o carácter (a 0 é limpo) e a Largura espalha as repetições pelos dois lados. "
+                         "Em estéreo. O Tipo escolhe a máquina: Tape (fita; o botão Tape dá-lhe o carácter), Analog (mais escuro), Digital (limpo) ou Reverse (as repetições ao contrário). "
+                         "A Largura espalha as repetições pelos dois lados. "
                          "Repetições acima de 100 % fazem o delay auto-oscilar, preso por um limitador.",
                          "Delay: repeats what you played after a while. "
-                         "In stereo, built like a tape machine: Tape gives it its character (at 0 it is clean) and Width spreads the repeats across both sides. "
+                         "In stereo. Type picks the machine: Tape (the Tape knob gives it its character), Analog (darker), Digital (clean) or Reverse (the repeats play backwards). "
+                         "Width spreads the repeats across both sides. "
                          "Feedback above 100 % makes the delay self-oscillate, held by a limiter." } },
-            { "REVERB", { "Reverb: o som de uma sala grande (hall) à volta da guitarra, com uma cauda densa e um pouco de movimento. "
+            { "REVERB", { "Reverb: o som de um espaço à volta da guitarra. O Modo escolhe-o (Hall, Room, Ambient, Spring, Plate, Shimmer, Cathedral ou Gated) e o 2nd mode junta-lhe outro ao mesmo tempo. "
                           "O Hold congela a cauda para tocares por cima.",
-                          "Reverb: the sound of a large hall around the guitar, with a dense tail and a little movement. "
+                          "Reverb: the sound of a space around the guitar. Mode picks it (Hall, Room, Ambient, Spring, Plate, Shimmer, Cathedral or Gated) and 2nd mode adds another one at the same time. "
                           "Hold freezes the tail so you can play over it." } },
-            { "CHORUS", { "Chorus: junta uma cópia ligeiramente desafinada e atrasada, que oscila devagar. O som fica mais largo, em estéreo.",
-                          "Chorus: adds a slightly detuned, delayed copy that moves slowly. The sound gets wider, in stereo." } },
+            { "CHORUS", { "Chorus: junta uma cópia ligeiramente desafinada e atrasada, que oscila devagar. O som fica mais largo, em estéreo. "
+                          "O Modo escolhe o carácter: Classic (uma voz), Wide (quatro vozes, mais cheio) ou Analog (o dos pedais dos anos 80, mais escuro).",
+                          "Chorus: adds a slightly detuned, delayed copy that moves slowly. The sound gets wider, in stereo. "
+                          "Mode picks the character: Classic (one voice), Wide (four voices, fuller) or Analog (like 80s pedals, darker)." } },
             { "SINTETIZADOR", { "Sintetizador de guitarra: transforma o que tocas numa onda de sintetizador e mistura-a com a guitarra. "
                                 "A Quadrada e a Oitava abaixo seguem logo, até com acordes; o Dente de serra e o Pad tocam uma nota de cada vez (num acorde, o baixo). "
                                 "O filtro abre com a força da palheta.",
@@ -107,11 +117,11 @@ namespace
                           "Arpeggiator: it listens to the chord you play and the tempo of your strums, and plays that chord note by note, in a loop, with its own sound (and as MIDI notes). "
                           "Play a few strums in time so it can pick up the tempo." } },
             { "LOOPER", { "Looper: grava uma frase e repete-a, para tocares por cima. "
-                          "Um botão faz tudo: grava, toca, sobrepõe camadas e volta a tocar. PARAR guarda o loop em silêncio; DESFAZER tira a última camada. "
-                          "O metrónomo ajuda a gravar a tempo.",
+                          "Um botão faz tudo: grava, toca, sobrepõe camadas e volta a tocar. PARAR guarda o loop em silêncio; DESFAZER tira a última camada e volta a pô-la. "
+                          "Em estéreo, até 2 minutos. Com o «Snap to bar» o loop fecha ao compasso.",
                           "Looper: records a phrase and repeats it so you can play over it. "
-                          "One button does it all: record, play, overdub and play again. STOP keeps the loop silent; UNDO removes the last layer. "
-                          "The metronome helps you record in time." } },
+                          "One button does it all: record, play, overdub and play again. STOP keeps the loop silent; UNDO removes the last layer and brings it back. "
+                          "Stereo, up to 2 minutes. With \"Snap to bar\" the loop closes on the bar." } },
             { "GATE", { "Corta o ruído quando não estás a tocar. Ouve a guitarra limpa à entrada e baixa o volume à saída do amp, onde está o chiado. "
                         "Com o Auto o limiar acompanha sozinho o ruído da tua placa; MEDIR O RUÍDO faz o mesmo de uma vez. "
                         "Aqui ficam também a redução de chiado e o filtro do zumbido da corrente.",
@@ -120,9 +130,9 @@ namespace
                         "The hiss reduction and the mains hum filter live here too." } },
             { "MIDI", { "O que o programa manda para fora por MIDI: o relógio (para outros aparelhos seguirem o andamento) e um Program Change ao carregar este preset.",
                         "What the program sends out over MIDI: the clock (so other gear follows the tempo) and a Program Change when this preset loads." } },
-            { "EQ", { "Equalizador gráfico de 5 ou 10 bandas, até 12 dB para cima ou para baixo em cada uma. "
+            { "EQ", { "Equalizador gráfico de 7 bandas (até 15 dB para cima ou para baixo) ou, com o «10 bands», de 10 bandas mais estreitas (até 12 dB). "
                       "Pode ficar à frente do amp, no loop (depois do modelo) ou no fim de tudo (Post). Com tudo a 0 dB não mexe no som.",
-                      "Graphic EQ with 5 or 10 bands, up to 12 dB up or down each. "
+                      "Graphic EQ with 7 bands (up to 15 dB up or down) or, with \"10 bands\", 10 narrower bands (up to 12 dB). "
                       "It can sit before the amp, in the loop (after the model) or at the very end (Post). With everything at 0 dB it leaves the sound alone." } },
             { "TAP", { "O tempo: toca no mosaico TAP ao ritmo da música e o delay, o tremolo e o arpejador sincronizados seguem esse andamento. "
                        "Aqui ligas o metrónomo, o andamento e o volume dele.",
@@ -311,7 +321,7 @@ namespace
             { "slicer_duty", { "Quanto de cada passo soa. A 100 % soa o passo todo e os passos seguidos ficam ligados; com menos, cada um fecha antes do fim: notas mais curtas e secas.", "How much of each step sounds. At 100 % the whole step sounds and consecutive steps join; lower, each one closes early: shorter, choppier notes." } },
             { "slicer_smooth", { "A rampa de cada corte: pouca, seco e marcado; muita, mais macio.", "The ramp of each cut: little is sharp and choppy, more is smoother." } },
             { "slicer_forma", { "Como soa cada passo: Corte (plano), Decaimento (morre como uma nota dedilhada) ou Crescendo (nasce em swell).", "How each step sounds: Cut (flat), Decay (dies away like a plucked note) or Swell (fades in)." } },
-            { "slicer_ao_tocar", { "Depois de uma pausa, a tua primeira palhetada recomeça o padrão, para nunca cair num passo calado. Desligado, o padrão anda sempre seguido.", "After a pause, your first pick restarts the pattern, so it never lands on a silent step. Off, the pattern just keeps running." } },
+            { "slicer_ao_tocar", { "Cada palhetada recomeça o padrão, para o ataque da nota nunca cair num passo calado. Desligado, o padrão anda sempre seguido. Preso ao compasso da DAW ou do metrónomo, segue o compasso.", "Every pick restarts the pattern, so the attack of a note never lands on a silent step. Off, the pattern just keeps running. Locked to the DAW or metronome beat, it follows the beat." } },
             { "slicer_estereo", { "Os passos que soam alternam entre a esquerda e a direita; 0 fica no meio.", "The playing steps alternate between left and right; 0 stays in the centre." } },
 
             // EQ paramétrico
@@ -373,7 +383,7 @@ namespace
             // Chorus
             { "chorus_on", { "Liga e desliga o chorus.", "Turns the chorus on and off." } },
             { "chorus_modo", { "Clássico: o de sempre, com uma voz de cada lado. Largo: quatro vozes, mais cheio e mais aberto, sem a nota abanar mais quando a volta é rápida. Analógico: como os pedais de chorus dos anos 80, com um atraso curto que anda em triângulo; mais líquido e mais escuro.", "Classic: the original, with one voice per side. Wide: four voices, fuller and more open, and the pitch does not wobble more at fast rates. Analog: like the chorus pedals of the 80s, a short delay swept by a triangle; more liquid and darker." } },
-            { "chorus_cor", { "O carácter das vozes: saturam, escurecem e vagueiam um pouco, como numa linha analógica. A 0, limpas. Só no modo Largo.", "The character of the voices: they saturate, get darker and drift a little, like an analogue delay line. At 0 they are clean. Wide mode only." } },
+            { "chorus_cor", { "O carácter das vozes: saturam, escurecem e vagueiam um pouco, como numa linha analógica. A 0, limpas. Nos modos Wide e Analog.", "The character of the voices: they saturate, get darker and drift a little, like an analogue delay line. At 0 they are clean. Wide and Analog modes." } },
             { "phaser_cor", { "O carácter dos phasers antigos: satura um pouco, varre mais longe e a Ressonância fica mais vocal. A 0, limpo.", "The character of old phasers: a little saturation, a longer sweep and a more vocal Resonance. At 0 it is clean." } },
             { "univibe_modelo", { "Original: os quatro andares com os valores medidos num pedal verdadeiro dos anos 60, com os vales muito espalhados e um varrimento de várias oitavas. Suave: o modelo de antes, mais contido.", "Original: the four stages with the values measured on a real 60s pedal, with widely spread notches and a sweep of several octaves. Smooth: the previous model, more restrained." } },
             { "univibe_cor", { "O carácter do original: a entrada satura, a lâmpada varre mais fundo e o volume pulsa com ela. A 0, limpo.", "The character of the original: the input saturates, the lamp sweeps deeper and the volume throbs with it. At 0 it is clean." } },

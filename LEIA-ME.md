@@ -9,9 +9,15 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
   Normal de 3 a 5 Hz sem ganho nenhum (com a DI: −1,0 dB contra −0,7 do Normal; picos 0,79 contra 0,89).
 - **Slicer: metade da compensação de volume** (o expoente passou de −0,45 para −0,225, teto 2): desde a v1.12 o ataque de cada nota cai sempre num
   passo que soa, e saía +2,7 dB (Alternado) a +5,4 dB (Pulsos) acima do som sem o pedal; agora +1,4 a +2,7 dB, e a média fica 0 a 3,3 dB abaixo.
+- **Textos de ajuda revistos**: as descrições do Compressor, Chorus, Tremolo, Slicer, Delay, Reverb, Looper, EQ e Univibe (no «?» e no ecrã de
+  juntar um pedal) falam dos modos e botões da 1.12; o EQ dizia «5 ou 10 bandas, ±12 dB» (são 7 a ±15 dB, ou 10 a ±12); o Slicer dizia que o
+  volume médio ficava o mesmo e que só a primeira palhetada depois de uma pausa recomeçava; a Cor do Chorus dizia «só no Largo».
+- **Peso no processador medido** (`--perfil`, bloco de 256 a 48 kHz = 5333 µs; sem modelo NAM): sem pedais 28 µs; o mais caro é o Octaver
+  (+141 µs, 2,6 %), depois o Reverb com dois modos (+85 a +98 µs), a Mola (+72 µs) e o Univibe (+53 a +66 µs); todos os pedais ligados, 559 µs
+  (10,5 % de um núcleo). Nada a cortar: o que pesa é o modelo NAM.
 - **1.12 contra 1.11, som com som** (a DI, modelo limpo + IR, cada pedal ligado sozinho, depois dos primeiros 0,5 s): iguais amostra a amostra no
-  Compressor, Overdrive, Octaver, Chorus Clássico, Tremolo, Reverb, Phaser, Auto-wah, Boost, Univibe (Suave), EQ gráfico e paramétrico e sem
-  pedais; o Chorus Largo difere a −136 dB (arredondamento); o Delay só no eco do arranque. O Slicer muda de propósito.
+  Compressor, Overdrive, Octaver, Chorus Clássico, Tremolo, Reverb, Phaser, Auto-wah, Boost, Univibe (Suave), EQ gráfico e paramétrico sem
+  pedais, Synth e Arpeggiator; o Chorus Largo difere a −136 dB (arredondamento); o Delay só no eco do arranque. O Slicer muda de propósito.
 
 ## Novidades da v1.12 (26/12/2026)
 
