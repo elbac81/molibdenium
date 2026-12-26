@@ -19,6 +19,16 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "1.13", {
+                { "Parametric EQ com uma segunda banda de médios: Mid 2 freq, Mid 2 e Mid 2 Q.",
+                  "Parametric EQ gains a second mid band: Mid 2 freq, Mid 2 and Mid 2 Q." },
+                { "Slicer: o ataque das notas deixou de sair mais forte do que o som sem o pedal.",
+                  "Slicer: note attacks no longer come out louder than the sound without the pedal." },
+                { "Tremolo Photocell: os picos ficam ao nível do tremolo normal, mesmo com a Depth no máximo.",
+                  "Tremolo Photocell: peaks stay at the level of the normal tremolo, even with Depth at maximum." },
+                { "As gavetas com muitos botões usam a largura toda na janela pequena, e a ajuda de cada pedal fala dos modos novos.",
+                  "Drawers with many knobs use the full width in a small window, and each pedal's help covers the new modes." },
+            } },
             { "1.12", {
                 { "Delay com quatro tipos (Tape, Analog, Digital e Reverse), até 4 segundos, e a divisão de 1 compasso.",
                   "Delay now has four types (Tape, Analog, Digital and Reverse), up to 4 seconds, and a 1-bar note value." },

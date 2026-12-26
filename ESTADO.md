@@ -29,7 +29,9 @@ feito e lançado. Nada decidido por fazer, a não ser:
   O «RAT Emissary» parece feito com um simulador de amp. **Não mexer sem ele dizer; não vender antes de resolver.**
 - A lista dos amps com uma linha por aparelho (mesma pasta + mesmo aparelho nos metadados: 634 → 74 linhas) ficou adiada por ele.
 
-## Por lançar (v1.13) (26/12/2026)
+## v1.13, lançada a 26/12/2026
+
+- Lançada a pedido dele («Lança.»): o fluxo «Versão» e o site com «New in 1.13».
 
 - 26/12 (tarde): mais três a pedido dele: o teste das gavetas alargado a todas (passaram), o 2.º sino de médios no EQ paramétrico (com a gaveta
   «sem coluna» para os doze botões caberem) e ver o arranque do som ao carregar um modelo.
