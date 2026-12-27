@@ -7829,7 +7829,7 @@ void StageView::mostraBiblioteca (bool sim)
     {
         lado.toFront (false);
         for (juce::Component* c : std::initializer_list<juce::Component*> { panel.get(), namPanel.get(), irPanel.get(), presetPanel.get(),
-                                                                             midiPanel.get(), gravar.get(), janelaVolumes.get(), primeiraVez.get(), janelaAtualizar.get() })
+                                                                             midiPanel.get(), gravar.get(), janelaVolumes.get(), primeiraVez.get(), janelaAtualizar.get(), janelaBeta.get() })
             if (c != nullptr && c->isVisible())
                 c->toFront (false);
         if (tunerOverlay.isVisible())
@@ -7971,7 +7971,7 @@ void StageView::acompanhaTrack()
         faixaTrack->refresh();
         if (youtube::disponivel())
             paginaYoutube.setTapada (isPanelOpen() || midiPanel != nullptr || tunerOverlay.isVisible() || faixaMidi.isVisible() || avisoPlaca.isVisible()
-                                     || (primeiraVez != nullptr && primeiraVez->isVisible()) || (janelaAtualizar != nullptr && janelaAtualizar->isVisible()));
+                                     || (primeiraVez != nullptr && primeiraVez->isVisible()) || (janelaAtualizar != nullptr && janelaAtualizar->isVisible()) || janelaBeta != nullptr);
         return;
     }
     // O MIDI (ou a DAW) mexeu no play ou no volume: a página vai atrás.
@@ -7994,7 +7994,7 @@ void StageView::acompanhaTrack()
     }
     // O navegador é uma janela do Windows: ficava à frente das do Tonedraw.
     paginaYoutube.setTapada (isPanelOpen() || midiPanel != nullptr || tunerOverlay.isVisible() || faixaMidi.isVisible() || avisoPlaca.isVisible()
-                             || (primeiraVez != nullptr && primeiraVez->isVisible()) || (janelaAtualizar != nullptr && janelaAtualizar->isVisible()));
+                             || (primeiraVez != nullptr && primeiraVez->isVisible()) || (janelaAtualizar != nullptr && janelaAtualizar->isVisible()) || janelaBeta != nullptr);
     const auto& e = paginaYoutube.getEstado();
     faixaTrack->locked = concert;
     faixaTrack->set (e.ha, e.toca, e.titulo);
@@ -8428,6 +8428,14 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
         }
     }
 
+    // (v1.15) Os beta testers: com um código ligado, conta o tempo aberto e o tempo com guitarra à entrada.
+    if (contaBeta != nullptr)
+    {
+        const double agora = juce::Time::getMillisecondCounterHiRes();
+        contaBeta->passo ((agora - relogioBeta) * 0.001, inputDb > beta::Conta::sinalMinimoDb);
+        relogioBeta = agora;
+    }
+
     // Medidor de entrada: cai devagar e sobe logo, como o de saída; o aviso fica ~1,5 s.
     {
         const float db = juce::jmax (juce::Decibels::gainToDecibels (proc.takeInputPeak(), -100.0f), inputDb - 1.2f);
@@ -8502,7 +8510,7 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
 
 void StageView::resized()
 {
-    for (juce::Component* c : std::initializer_list<juce::Component*> { panel.get(), &tunerOverlay, janelaAtualizar.get(), primeiraVez.get(),
+    for (juce::Component* c : std::initializer_list<juce::Component*> { panel.get(), &tunerOverlay, janelaAtualizar.get(), janelaBeta.get(), primeiraVez.get(),
                                                                          namPanel.get(), presetPanel.get(), midiPanel.get(), gravar.get(), janelaVolumes.get(),
                                                                          irPanel.get() })
         if (c != nullptr)
@@ -10006,6 +10014,9 @@ StageView::Menu StageView::styleMenu()
         menu.addItem (idDaVersao, T ("Versão nova…"));
     else if (instalaAtualizacao != nullptr)
         menu.addItem (idDaProcura, T ("Procurar atualização"));
+    // (v1.15) Só no programa: o código de beta tester, o feedback.
+    if (contaBeta != nullptr)
+        menu.addItem (idDoBeta, T ("Beta tester…"), true, contaBeta->ligado());
     resultado.menu = menu;
     resultado.escolhe = [this] (int escolha)
     {
@@ -10037,6 +10048,8 @@ StageView::Menu StageView::styleMenu()
             openMidiPanel();
         else if (escolha == idDaProcura)
             procuraVersao();
+        else if (escolha == idDoBeta)
+            abreBeta();
     };
     return resultado;
 }
@@ -13372,6 +13385,34 @@ void StageView::abreAtualizacao (bool jaADescarregar)
 void StageView::fechaAtualizacao()
 {
     janelaAtualizar.reset();
+}
+
+// (v1.15) Os beta testers: o programa (não o plugin) chama isto ao arrancar; a partir daí há a entrada nas Opções
+// e, com um código ligado, o relógio do Palco conta os minutos (Beta.h).
+void StageView::ligaBeta (const juce::File& ondeGuarda, beta::Transporte transporte)
+{
+    janelaBeta.reset();
+    contaBeta = std::make_unique<beta::Conta> (ondeGuarda, std::move (transporte), versaoDoPrograma().upToFirstOccurrenceOf (" ", false, false),
+                                               juce::SystemStats::getOperatingSystemName());
+    relogioBeta = juce::Time::getMillisecondCounterHiRes();
+}
+
+void StageView::abreBeta()
+{
+    if (contaBeta == nullptr)
+        return;
+    janelaBeta = std::make_unique<beta::Janela> (*contaBeta);
+    juce::Component::SafePointer<StageView> eu (this);
+    janelaBeta->onFechar = [eu] { juce::MessageManager::callAsync ([eu] { if (eu != nullptr) eu->fechaBeta(); }); };
+    janelaBeta->onPagina = [eu] { if (eu != nullptr && eu->abrePaginaBeta != nullptr) eu->abrePaginaBeta(); };
+    addAndMakeVisible (*janelaBeta);
+    janelaBeta->setBounds (getLocalBounds());
+    janelaBeta->grabKeyboardFocus();
+}
+
+void StageView::fechaBeta()
+{
+    janelaBeta.reset();
 }
 
 void StageView::mostraResultadoDaAtualizacao (const juce::File& ficheiro)

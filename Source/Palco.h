@@ -5,6 +5,7 @@
 #include "Disposicao.h"
 #include "Registo.h"
 #include "Atualizar.h"
+#include "Beta.h"
 #include "Lingua.h"
 #include "PrimeiraVez.h"
 #include "Coluna.h"
@@ -1945,6 +1946,13 @@ namespace stage
         MidiPanel* getMidiPanel() { return midiPanel.get(); }
         juce::String enderecoDaAtualizacao = atualizacao::enderecoZip;   // os testes põem outro (não vão à rede)
         atualizacao::Janela* getJanelaAtualizar() { return janelaAtualizar.get(); }
+        // (v1.15) Os beta testers (Beta.h): só depois de ligaBeta(), que o programa chama e o plugin não.
+        void ligaBeta (const juce::File& ondeGuarda, beta::Transporte);
+        void abreBeta();
+        void fechaBeta();
+        beta::Conta* getContaBeta() { return contaBeta.get(); }
+        beta::Janela* getJanelaBeta() { return janelaBeta.get(); }
+        std::function<void()> abrePaginaBeta = [] { juce::URL (beta::pagina).launchInDefaultBrowser(); };
         void fechaAtualizacao();
         void mostraResultadoDaAtualizacao (const juce::File& ficheiro);
         std::function<int()> deviceLatency;
@@ -2111,7 +2119,7 @@ namespace stage
         // O aspeto do amp e da coluna (v0.38): "longe" (o de origem) ou "classico". Grava no Palco.json.
         void setVistaAmp (const juce::String& id);
         bool ampAoLonge() const { return layout.vistaAmp == "longe"; }
-        static constexpr int idDaPlaca = 9601, idDaGuitarra = 9602, idDaVersao = 9604, idDaProcura = 9605, idDosVolumes = 9608, idDoMidi = 9609;
+        static constexpr int idDaPlaca = 9601, idDaGuitarra = 9602, idDaVersao = 9604, idDaProcura = 9605, idDosVolumes = 9608, idDoMidi = 9609, idDoBeta = 9610;
         void setPoupanca (bool on);
         bool getPoupanca() const { return layout.poupanca; }
         bool notaCarga (float carga);
@@ -2258,6 +2266,9 @@ namespace stage
         float cpuPico = 0.0f;
         int cpuFalhas = 0;
         std::unique_ptr<atualizacao::Janela> janelaAtualizar;
+        std::unique_ptr<beta::Conta> contaBeta;      // (antes da janela: a janela guarda uma referência)
+        std::unique_ptr<beta::Janela> janelaBeta;
+        double relogioBeta = 0.0;
         std::unique_ptr<PrimeiraVez> primeiraVez, primeiraVezFora;
         juce::File ficheiroPrimeiraVez;
         juce::File ficheiroNovidades;

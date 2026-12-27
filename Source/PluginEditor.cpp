@@ -24,6 +24,8 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
         registo::escreve ("Arranque: Tonedraw " + stage::versaoDoPrograma() + ", n. " + juce::String (atualizacao::meuNumero())
                           + ", " + juce::SystemStats::getOperatingSystemName());
         stageView->verificaVersao.comeca();
+        // (v1.15) Os beta testers: a entrada nas Opções e, com um código ligado, a conta do uso. Só no programa.
+        stageView->ligaBeta (beta::ficheiro(), beta::transporteDaRede());
         // A atualização sem sair do programa: o script instala depois de ele fechar (Atualizar.h).
         stageView->instalaAtualizacao = [] (const atualizacao::Publicada& pub, const juce::File& pastaNova)
         {

@@ -169,6 +169,7 @@ target_sources(Bactone PRIVATE
     Source/PatchesProntos.cpp
     Source/VolumePatches.cpp
     Source/Atualizar.cpp
+    Source/Beta.cpp
     Source/Disposicao.cpp
     Source/Icones.cpp
     Source/Coluna.cpp
