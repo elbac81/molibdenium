@@ -66,7 +66,7 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - Publicada às 02:20 UTC (n.º 107, commit 90d5936; conferido no `versao.txt` do site). Leva o BACKING TRACKS, as cores B, a bolinha
   verde do afinador e o esquema claro fora das Options.
 - O fluxo «Memória» passou no d834618 (27/12, 05:19 UTC), sem fugas: a única queixa era de um teste das backing tracks, corrigido.
-- A 1.15 lançou-se a pedido dele («Sim», 27/12): número 1.15.0, notas, site («New in 1.15») e o fluxo «Versão».
+- A 1.15 lançou-se a pedido dele («Sim», 27/12): publicada às 16:48 UTC (n.º 108, commit 73a4ee7; conferido no `versao.txt` do site), com a opção Beta tester, o tom das backing tracks e as duas traduções corrigidas.
 
 - Ele escolheu a alternativa **B** das cores («Quero a B») e perguntou «quanto até isto sair para download?»: li como pedido para lançar e
   lancei a 1.14 (BACKING TRACKS + cores B). O esquema claro saiu das Options a pedido dele (27/12/2026, «esquece isso»): não voltar a propor. O Live mode não levou as cores novas.
