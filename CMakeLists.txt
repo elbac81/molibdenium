@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.22)
 set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Arquiteturas do Mac")
 set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "macOS mínimo")
 
-project(Bactone VERSION 1.13.0)
+project(Bactone VERSION 1.14.0)
 
 # Windows: o runtime do Visual C++ fica dentro do programa (/MT), para correr noutro PC sem
 # instalar o "Visual C++ Redistributable".
@@ -180,6 +180,7 @@ target_sources(Bactone PRIVATE
     Source/Afinador.cpp
     Source/Aspeto.cpp
     Source/Looper.cpp
+    Source/Faixa.cpp
     Source/Gravador.cpp
     Source/Sintetizador.cpp
     Source/Oitava.cpp
@@ -189,6 +190,7 @@ target_sources(Bactone PRIVATE
     Source/PedalDesenhado.cpp
     Source/PainelColuna.cpp
     Source/PainelLado.cpp
+    Source/PaginaFaixas.cpp
     Source/EcraPedais.cpp
     Source/PrimeiraVez.cpp
     Source/PaginaYoutube.cpp)
@@ -212,6 +214,7 @@ target_compile_definitions(Bactone PUBLIC
     TONEDRAW_COMMIT="${TONEDRAW_COMMIT}"
     JUCE_WEB_BROWSER=${TONEDRAW_WEB}
     JUCE_USE_CURL=0
+    JUCE_USE_MP3AUDIOFORMAT=1
     JUCE_VST3_CAN_REPLACE_VST2=0)
 
 if(MSVC)

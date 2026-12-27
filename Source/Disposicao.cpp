@@ -124,7 +124,8 @@ Disposicao Disposicao::deVar (const juce::var& v)
     // rotativos são o de aparelho (o de origem) ou o anel com o número («arco»), nas Opções.
     // v0.89 (escolha do utilizador, 17/12/2026): o esquema escuro (o de origem) ou o claro, nas Opções;
     // lê-se de "esquema", novo (o "ambiente" dos ficheiros de antes não conta).
-    d.ambiente = v.getProperty ("esquema", "escuro").toString() == "claro" ? "claro" : "grafite";
+    // v1.14 (pedido do utilizador, 27/12/2026): o claro deixou de se poder escolher; fica sempre o escuro.
+    d.ambiente = "grafite";
     d.fundo = "liso";
     // (lê-se de "botao", novo: o "potAmp" dos ficheiros de antes da v0.69 pode dizer "arco", que era outro desenho)
     d.potAmp = d.potPedais = v.getProperty ("botao", "aparelho").toString() == "anel" ? "arco" : "aparelho";

@@ -2,6 +2,30 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v1.14 (27/12/2026)
+
+- **Sem esquema claro** (pedido do utilizador, 27/12/2026: «elimina a possibilidade de escolha do light skin»): saiu das Options; fica
+  sempre o escuro, e um `Palco.json` que dizia «claro» abre no escuro. A paleta `claro` continua no código (as capturas e os testes usam-na).
+- **Afinador de cima**: afinado, mostra só uma bolinha verde (pedido do utilizador; antes escrevia «IN TUNE»).
+
+- **Cores novas no Grafite** (queixa do utilizador, 26/12/2026: «muito mono… aborrecido e às vezes difícil de ler»; escolheu a alternativa B de
+  quatro): o fundo um degrau abaixo e os painéis um acima, as letras mais claras (`tx` e4e8ed, `mut` bcc4cd), e os pedais ligados tingidos com a
+  cor da família (`ambiente::Cores::familia`: 30 % da `corDaCategoria` no mosaico, escurecido até o texto branco ter contraste 4,5; o contorno e a
+  tira nessa cor; o ícone e o ON a branco). O Grafite claro e o Live mode ficam como estavam.
+
+- **Separador BACKING TRACKS** (F3; pedido do utilizador, 26/12/2026: «põe também backing tracks… meter para lá as músicas dele e treinar com elas
+  e fazer a mistura da mesma maneira que faz com o YouTube»). Há sempre (não precisa do YouTube nem do Windows).
+  - `Source/Faixa.h/.cpp`: `faixa::le()` lê um WAV, AIFF, FLAC, OGG ou MP3 inteiro para a memória (até 15 minutos; o MP3 com o leitor do JUCE,
+    `JUCE_USE_MP3AUDIOFORMAT=1`) e `faixa::Leitor` toca-o no processador, somado à saída depois do limitador (como o metrónomo: não se grava nem
+    passa pelo amp), com o volume da Track (`track_vol`, ganho = (v/100)²). Acerta a taxa do ficheiro à da placa (Hermite de 4 pontos).
+  - Abrandar sem mudar o tom (75 % e 50 %): WSOLA escrito de raiz (janelas de 40 ms a metade, procura de ±12 ms pela maior parecença com a
+    continuação da janela anterior). À velocidade normal sai o ficheiro tal e qual. O A–B e os saltos saem cruzados em 20 ms pela mesma via.
+  - `Source/PaginaFaixas.cpp` (`stage::PaginaFaixas`): a lista da pasta `Backing tracks` (ao lado das do NAM e das IR), «+ Add tracks» (ou
+    arrastar ficheiros), a onda com o bocado A–B e a posição (tocar salta), Play, A–B, velocidade e «Remove from list» (apaga da pasta).
+  - O misturador de baixo manda na faixa ou no YouTube, o último em que se mexeu (`fonteFicheiro`); os parâmetros de sempre (`track_toca`,
+    `track_repete`, `track_vel`, `track_vol`) servem aos dois, com o MIDI learn. Sem YouTube (Mac, Linux) o misturador passa a aparecer.
+  - Medido: um tom de 440 Hz a 44,1 kHz sai a 440,0 Hz e −9,03 dB (o esperado) a 48 kHz; a 50 %, 440,0 Hz e a posição a metade.
+
 ## Novidades da v1.13 (26/12/2026)
 
 - **Tremolo Fotocélula sem ganho a mais**: a lâmpada acende de 55 a 95 % da onda (era de 30 a 70 %) e a célula abre em 50 ms (eram 90). Ficava

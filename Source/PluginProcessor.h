@@ -15,6 +15,7 @@
 #include "Delay.h"
 #include "Afinador.h"
 #include "Looper.h"
+#include "Faixa.h"
 #include "Gravador.h"
 #include "Sintetizador.h"
 #include "Lingua.h"
@@ -339,6 +340,8 @@ public:
     static const char* eqBandaNome (int modo, int b) { return modo == 1 ? graphicEq10Names[(size_t) b] : modo == 2 ? graphicEq7Names[(size_t) b] : graphicEqNames[(size_t) b]; }
     // v0.49: só o de 7 bandas (o Seven Sisters). O "geq_bands" fica para os presets antigos, que
     // passam às 7 bandas ao carregar (PresetManager::sanitise).
+    // (v1.14) O leitor das backing tracks: soma-se à saída, depois do limitador (como o metrónomo), com o volume da Track.
+    faixa::Leitor& getLeitorFaixa() { return leitorFaixa; }
     int eqModo() const { return params.getRawParameterValue ("geq_dez")->load() > 0.5f ? 1 : 2; }   // (v1.12) 7 bandas, ou 10 com o interruptor
     static const juce::StringArray synthWaveNames, synthPosNames, octModeNames;   // octModeNames: os modos do Octaver
     static const juce::StringArray octKeyNames;   // as teclas de oitava do Octaver: Segurar ou Trinco
@@ -1022,6 +1025,7 @@ private:
     float pingPongAgora() const;   // 0 a 1: a Largura (o "delay_mode" antigo em Ping-pong = 1)
 
     // Reverb: o Hall (fx::ReverbAlgoritmico); o wet sai com a Mistura em reverbWetGain.
+    faixa::Leitor leitorFaixa;
     fx::ReverbAlgoritmico reverbAlg;
     // (v1.12) Um 2.º modo ao mesmo tempo ("reverb_mode2"; 0 = nenhum, o de sempre): outro reverb igual, com a mesma entrada e o mesmo
     // Tamanho; os dois misturam-se pela potência ("reverb_bal"). Entra e sai em rampa (50 ms).

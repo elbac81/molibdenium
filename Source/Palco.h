@@ -91,7 +91,9 @@ namespace stage
             bool sombra;
             // A cor dos mini pedais (v0.66): a de cada pedal; a de cada pedal apagada quando desligado
             // (o Carvão); ou cinzentos todos e a cor do destaque só nos ligados (o Monocromo).
-            enum Pedais { proprias = 0, apagadas, soLigados, blocos };   // blocos (v0.90, o Live mode D5): ligados cheios na cor da categoria
+            enum Pedais { proprias = 0, apagadas, soLigados, blocos, familia };   // blocos (v0.90, o Live mode D5): ligados cheios na cor da categoria
+            // familia (v1.14, a alternativa B escolhida pelo utilizador): os ligados tingidos com a cor da família (a de corDaCategoria),
+            // com a tira e o contorno nessa cor; o desenho é o de sempre.
             int pedais;
         };
         const std::vector<Cores>& todos();
@@ -1808,6 +1810,49 @@ namespace stage
         int getPopupMenuBorderSize() override { return 6; }
     };
 
+    // (v1.14, pedido do utilizador) A página do separador BACKING TRACKS: as músicas de quem usa (copiadas para a pasta «Backing tracks»,
+    // ao lado das do NAM e das IR), a onda da que está carregada, e o play, o A–B e a velocidade. O som é do faixa::Leitor do processador.
+    class PaginaFaixas : public juce::Component,
+                         public juce::FileDragAndDropTarget,
+                         private juce::Timer
+    {
+    public:
+        explicit PaginaFaixas (faixa::Leitor&);
+        std::function<void()> onMudou;                       // carregou-se ou tirou-se uma faixa
+        std::function<void()> onPlay, onRepete, onVelocidade;   // os botões: o Palco trata deles (os parâmetros e o misturador vão atrás)
+        std::function<void (const juce::StringArray&)> onErros;
+        void setPasta (const juce::File&);
+        juce::File getPasta() const { return pasta; }
+        void refresca();                                     // relê a pasta
+        juce::StringArray importa (const juce::Array<juce::File>&);   // copia para a pasta; devolve o que correu mal
+        bool escolhe (int i, bool tocar);                    // carrega a faixa i da lista
+        void tira (int i);                                   // apaga-a da pasta (e do leitor, se for a que lá está)
+        int quantas() const { return (int) lista.size(); }
+        juce::String nome (int i) const { return juce::isPositiveAndBelow (i, quantas()) ? lista[(size_t) i].nome : juce::String(); }
+        int escolhida() const { return atual; }
+        juce::Rectangle<int> areaLinha (int i) const, areaJuntar() const, areaOnda() const, areaPlay() const, areaRepete() const,
+                             areaVelocidade() const, areaTirar() const;
+        void paint (juce::Graphics&) override;
+        void mouseDown (const juce::MouseEvent&) override;
+        void mouseDrag (const juce::MouseEvent&) override;
+        void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+        void visibilityChanged() override;
+        bool isInterestedInFileDrag (const juce::StringArray&) override;
+        void filesDropped (const juce::StringArray&, int, int) override;
+
+    private:
+        struct Linha { juce::File ficheiro; juce::String nome; double segundos = 0.0; };
+        struct Medidas { juce::Rectangle<int> esquerda, juntar, linhas, direita, onda, play, repete, velocidade, tirar; float k = 1.0f; int hLinha = 40; };
+        Medidas medidas() const;
+        void timerCallback() override;
+        void abreEscolha();
+        faixa::Leitor& leitor;
+        juce::File pasta;
+        std::vector<Linha> lista;
+        int atual = -1, rolado = 0;
+        std::unique_ptr<juce::FileChooser> escolha;
+    };
+
     class StageView : public juce::Component,
                       public juce::FileDragAndDropTarget,
                       public juce::TooltipClient
@@ -1923,6 +1968,12 @@ namespace stage
         PilulaTexto& getAbaBiblioteca() { return abaBiblioteca; }
         // (v1.08) O separador YOUTUBE (só onde há com que o mostrar: ver youtube::disponivel) e o misturador da track.
         void mostraYoutube (bool);
+        // (v1.14) O separador BACKING TRACKS (F3): as músicas de quem usa, tocadas pelo leitor do processador.
+        void mostraFaixas (bool);
+        bool estaNasFaixas() const { return nasFaixas; }
+        PilulaTexto& getAbaFaixas() { return abaFaixas; }
+        PaginaFaixas& getPaginaFaixas() { return paginaFaixas; }
+        bool trackEFicheiro() const { return fonteFicheiro; }
         bool estaNoYoutube() const { return noYoutube; }
         PilulaTexto& getAbaYoutube() { return abaYoutube; }
         youtube::Pagina& getPaginaYoutube() { return paginaYoutube; }
@@ -2007,7 +2058,7 @@ namespace stage
         void chooseNamFiles (int amp);
         void chooseIrFiles (int amp);
         juce::StringArray importFiles (const juce::StringArray& paths, int amp);
-        void setLibraryFolders (const juce::File& nam, const juce::File& ir) { namFolder = nam; irFolder = ir; irsLidasEm = 0; lado.setPastas (nam, ir); esqueceBiblioteca(); }
+        void setLibraryFolders (const juce::File& nam, const juce::File& ir) { namFolder = nam; irFolder = ir; irsLidasEm = 0; lado.setPastas (nam, ir); esqueceBiblioteca(); paginaFaixas.setPasta (nam.getSiblingFile ("Backing tracks")); }
         PainelLado& getPainelLado() { return lado; }
         const std::vector<biblioteca::Modelo>& modelosDaBiblioteca() const;
         void esqueceBiblioteca() { bibliotecaLida = 0; lado.esquece(); }
@@ -2171,7 +2222,9 @@ namespace stage
         BotaoCombo comboButton;   // (v0.85)
 
         juce::Rectangle<int> header, logoArea, patchNome, statusArea, inputArea, cpuArea, statsArea, abasArea;
-        PilulaTexto abaRig { "RIG" }, abaBiblioteca { "BIBLIOTECA" }, abaYoutube { "YOUTUBE" };
+        PilulaTexto abaRig { "RIG" }, abaBiblioteca { "BIBLIOTECA" }, abaYoutube { "YOUTUBE" }, abaFaixas { "BACKING TRACKS" };
+        PaginaFaixas paginaFaixas { proc.getLeitorFaixa() };
+        bool nasFaixas = false, fonteFicheiro = false;   // fonteFicheiro: o misturador de baixo manda na faixa (e não no YouTube)
         youtube::Pagina paginaYoutube;
         std::unique_ptr<FaixaTrack> faixaTrack;
         bool noYoutube = false, trackPedida = false;
