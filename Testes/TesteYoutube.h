@@ -98,8 +98,10 @@ namespace testeYoutube
             const auto editor = abreEditor (p);
             auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
             stage->mostraYoutube (true);
-            verifica (! stage->getAbaYoutube().isVisible() && ! stage->getFaixaTrack().isVisible() && ! stage->estaNoYoutube(),
-                      "youtube: onde não há navegador, nem o separador nem o misturador aparecem");
+            // (v1.14) O misturador e o separador BACKING TRACKS há sempre: as faixas não precisam do navegador.
+            verifica (! stage->getAbaYoutube().isVisible() && ! stage->estaNoYoutube() && stage->getFaixaTrack().isVisible() && stage->getAbaFaixas().isVisible()
+                          && stage->getAbaRig().isVisible() && ! stage->getAbaRig().getBounds().intersects (stage->getAbaFaixas().getBounds()),
+                      "youtube: onde não há navegador o separador YOUTUBE não aparece; o BACKING TRACKS e o misturador sim");
         }
 
         youtube::fabrica() = [] { return std::make_unique<Falso>(); };

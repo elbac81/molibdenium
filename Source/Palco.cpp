@@ -7629,13 +7629,42 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     abaRig.onClick = [this] { mostraBiblioteca (false); };
     abaYoutube.onClick = [this] { mostraYoutube (true); };
     addChildComponent (abaYoutube);
+    // (v1.14) O separador BACKING TRACKS.
+    abaFaixas.soToque = abaFaixas.traduzido = true;
+    abaFaixas.onClick = [this] { mostraFaixas (true); };
+    addChildComponent (abaFaixas);
+    addChildComponent (paginaFaixas);
+    paginaFaixas.setPasta (namFolder.getSiblingFile ("Backing tracks"));
+    paginaFaixas.onMudou = [this]
+    {
+        // Uma faixa carregada: o misturador passa a mandar nela; a tocar, o YouTube cala-se.
+        const auto e = proc.getLeitorFaixa().estado();
+        fonteFicheiro = e.ha;
+        trackPedida = e.toca;
+        setParam ("track_toca", e.toca ? 1.0f : 0.0f);
+        if (e.toca && paginaYoutube.getEstado().toca)
+            paginaYoutube.setToca (false);
+        proc.getLeitorFaixa().setVelocidade (velocidadesDaTrack[juce::jlimit (0, 2, velVista)]);
+        acompanhaTrack();
+        repaint();
+    };
+    paginaFaixas.onPlay = [this] { fonteFicheiro = true; trackPlay(); };
+    paginaFaixas.onRepete = [this] { fonteFicheiro = true; proc.getLeitorFaixa().repete(); acompanhaTrack(); };
+    paginaFaixas.onVelocidade = [this] { fonteFicheiro = true; trackVelocidade(); };
+    paginaFaixas.onErros = [this] (const juce::StringArray& erros) { showErrors (erros); };
     addChildComponent (paginaYoutube);
     paginaYoutube.onVoltar = [this] { mostraYoutube (! noYoutube); };
     paginaYoutube.onVolumeDaPagina = [this] (float v) { setParam ("track_vol", v); };
     paginaYoutube.onEstado = [this]
     {
         const auto& e = paginaYoutube.getEstado();
-        if (trackPedida != e.toca)
+        if (e.toca && fonteFicheiro)
+        {
+            // (v1.14) O YouTube a tocar: o misturador volta a mandar nele e a faixa para.
+            fonteFicheiro = false;
+            proc.getLeitorFaixa().toca (false);
+        }
+        if (! fonteFicheiro && trackPedida != e.toca)
         {
             // O play mexido na página: o parâmetro (o MIDI, a DAW) vai atrás.
             trackPedida = e.toca;
@@ -7652,8 +7681,15 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     faixaTrack = std::make_unique<FaixaTrack> (*dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter ("saida")),
                                                *dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter ("track_vol")));
     faixaTrack->onPlay = [this] { trackPlay(); };
-    faixaTrack->onNome = [this] { mostraYoutube (true); };
-    faixaTrack->onRepete = [this] { paginaYoutube.repete(); acompanhaTrack(); };
+    faixaTrack->onNome = [this] { if (fonteFicheiro || ! youtube::disponivel()) mostraFaixas (true); else mostraYoutube (true); };
+    faixaTrack->onRepete = [this]
+    {
+        if (fonteFicheiro)
+            proc.getLeitorFaixa().repete();
+        else
+            paginaYoutube.repete();
+        acompanhaTrack();
+    };
     faixaTrack->onVelocidade = [this] { trackVelocidade(); };
     paginaYoutube.onVelocidadeDaPagina = [this] (float v)
     {
@@ -7767,7 +7803,7 @@ void StageView::mostraBiblioteca (bool sim)
     // (21/12/2026) RIG: o amp, os pedais, a coluna, a gaveta e os patches. BIBLIOTECA: o painel do lado
     // (patches, NAM e IR) em página inteira, por cima do RIG; os painéis de ecrã inteiro ficam por cima dele.
     naBiblioteca = sim && ! concert && bibliotecaDisponivel;
-    noYoutube = false;
+    noYoutube = nasFaixas = false;
     juntarPedal.reset();
     resized();
     if (naBiblioteca)
@@ -7793,7 +7829,7 @@ void StageView::mostraYoutube (bool sim)
     noYoutube = sim && ! concert && youtube::disponivel();
     juntarPedal.reset();
     if (noYoutube)
-        naBiblioteca = false;
+        naBiblioteca = nasFaixas = false;
     resized();
     if (noYoutube)
     {
@@ -7809,8 +7845,38 @@ void StageView::mostraYoutube (bool sim)
     repaint();
 }
 
+void StageView::mostraFaixas (bool sim)
+{
+    // (v1.14) O separador BACKING TRACKS: a página por cima do RIG, como a do YouTube. Voltar ao RIG não para a música.
+    nasFaixas = sim && ! concert;
+    juntarPedal.reset();
+    if (nasFaixas)
+        naBiblioteca = noYoutube = false;
+    resized();
+    if (nasFaixas)
+    {
+        paginaFaixas.toFront (false);
+        for (juce::Component* c : std::initializer_list<juce::Component*> { panel.get(), namPanel.get(), irPanel.get(), presetPanel.get(),
+                                                                             midiPanel.get(), gravar.get(), janelaVolumes.get(), primeiraVez.get(), janelaAtualizar.get(),
+                                                                             &tunerOverlay, &faixaMidi, &avisoPlaca })
+            if (c != nullptr && c->isVisible())
+                c->toFront (false);
+    }
+    acompanhaTrack();
+    repaint();
+}
+
 void StageView::trackVelocidade()
 {
+    if (fonteFicheiro)
+    {
+        // (v1.14) A faixa: 100, 75, 50 e volta.
+        velVista = (juce::jlimit (0, 2, velVista) + 1) % 3;
+        setParam ("track_vel", (float) velVista);
+        proc.getLeitorFaixa().setVelocidade (velocidadesDaTrack[velVista]);
+        acompanhaTrack();
+        return;
+    }
     const float v = paginaYoutube.getVelocidade();
     velVista = v > 100.5f ? 0 : v > 75.5f ? 1 : v > 50.5f ? 2 : 0;
     setParam ("track_vel", (float) velVista);
@@ -7820,6 +7886,24 @@ void StageView::trackVelocidade()
 
 void StageView::trackPlay()
 {
+    if (fonteFicheiro || ! youtube::disponivel())
+    {
+        // (v1.14) A faixa: sem nenhuma carregada, abre o separador.
+        auto& leitor = proc.getLeitorFaixa();
+        if (! leitor.estado().ha)
+        {
+            mostraFaixas (true);
+            return;
+        }
+        fonteFicheiro = true;
+        trackPedida = ! leitor.estado().toca;
+        setParam ("track_toca", trackPedida ? 1.0f : 0.0f);
+        leitor.toca (trackPedida);
+        if (trackPedida && paginaYoutube.getEstado().toca)
+            paginaYoutube.setToca (false);
+        acompanhaTrack();
+        return;
+    }
     if (! paginaYoutube.getEstado().ha)
     {
         mostraYoutube (true);
@@ -7832,8 +7916,45 @@ void StageView::trackPlay()
 
 void StageView::acompanhaTrack()
 {
-    if (! youtube::disponivel())
+    if (fonteFicheiro || ! youtube::disponivel())
+    {
+        // (v1.14) A faixa: os parâmetros (o MIDI, a DAW), o leitor e o misturador de acordo uns com os outros.
+        auto& leitor = proc.getLeitorFaixa();
+        auto e = leitor.estado();
+        if (e.ha)
+        {
+            if (trackPedida && ! e.toca)
+            {
+                // Chegou ao fim (parou sozinha): o parâmetro vai atrás.
+                trackPedida = false;
+                setParam ("track_toca", 0.0f);
+            }
+            else if (const bool pede = proc.params.getRawParameterValue ("track_toca")->load() > 0.5f; pede != trackPedida)
+            {
+                trackPedida = pede;
+                leitor.toca (pede);
+            }
+            if (const bool rp = proc.params.getRawParameterValue ("track_repete")->load() > 0.5f; rp != repeteVisto)
+            {
+                repeteVisto = rp;
+                leitor.repete();
+            }
+            if (const int v = juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("track_vel")->load()); v != velVista)
+            {
+                velVista = v;
+                leitor.setVelocidade (velocidadesDaTrack[v]);
+            }
+            e = leitor.estado();
+        }
+        faixaTrack->locked = concert;
+        faixaTrack->set (e.ha, e.toca, e.titulo);
+        faixaTrack->setTempo (e.repete, e.a, e.b, e.pos, e.dura, e.velocidade);
+        faixaTrack->refresh();
+        if (youtube::disponivel())
+            paginaYoutube.setTapada (isPanelOpen() || midiPanel != nullptr || tunerOverlay.isVisible() || faixaMidi.isVisible() || avisoPlaca.isVisible()
+                                     || (primeiraVez != nullptr && primeiraVez->isVisible()) || (janelaAtualizar != nullptr && janelaAtualizar->isVisible()));
         return;
+    }
     // O MIDI (ou a DAW) mexeu no play ou no volume: a página vai atrás.
     if (const bool pede = proc.params.getRawParameterValue ("track_toca")->load() > 0.5f; pede != trackPedida)
     {
@@ -8401,20 +8522,26 @@ void StageView::resized()
         // Os separadores RIG e BIBLIOTECA (não no Live mode, que só tem o RIG).
         abasArea = {};
         // (v1.12: sem a BIBLIOTECA ficam o RIG e o YOUTUBE; sem nenhum dos dois, o RIG sozinho não precisa de separador)
+        // (v1.14) Mais o BACKING TRACKS, que há sempre: cada separador com a largura do seu nome.
         const bool comBiblioteca = bibliotecaDisponivel, comYoutube = youtube::disponivel();
-        const int quantos = 1 + (comBiblioteca ? 1 : 0) + (comYoutube ? 1 : 0);
-        abaRig.setVisible (! concert && quantos > 1);
+        abaRig.setVisible (! concert);
         abaBiblioteca.setVisible (! concert && comBiblioteca);
         abaYoutube.setVisible (! concert && comYoutube);
-        if (! concert && quantos > 1)
+        abaFaixas.setVisible (! concert);
+        if (! concert)
         {
-            const bool tres = quantos == 3;
-            abasArea = r.removeFromLeft (tres ? juce::jlimit (252, 390, juce::roundToInt (372.0f * kx)) : juce::jlimit (200, 280, juce::roundToInt (260.0f * kx)));
+            std::vector<std::pair<PilulaTexto*, float>> abas { { &abaRig, 5.0f } };
+            if (comBiblioteca) abas.push_back ({ &abaBiblioteca, 9.0f });
+            if (comYoutube)    abas.push_back ({ &abaYoutube, 9.0f });
+            abas.push_back ({ &abaFaixas, 14.5f });
+            float soma = 0.0f;
+            for (const auto& a : abas)
+                soma += a.second;
+            abasArea = r.removeFromLeft (juce::jlimit (juce::roundToInt (soma * 9.5f), juce::roundToInt (soma * 16.0f), juce::roundToInt (soma * 13.6f * kx)));
             auto dentro = abasArea.reduced (5);
-            abaRig.setBounds (dentro.removeFromLeft (tres ? dentro.getWidth() * 28 / 100 : dentro.getWidth() * 2 / 5));
-            if (tres)
-                abaYoutube.setBounds (dentro.removeFromRight (dentro.getWidth() * 52 / 100));
-            (comBiblioteca ? abaBiblioteca : abaYoutube).setBounds (dentro);
+            const int total = dentro.getWidth();
+            for (size_t i = 0; i < abas.size(); ++i)
+                abas[i].first->setBounds (i + 1 == abas.size() ? dentro : dentro.removeFromLeft (juce::roundToInt ((float) total * abas[i].second / soma)));
             r.removeFromLeft (gap);
         }
         patchNome = {};
@@ -8435,16 +8562,19 @@ void StageView::resized()
     // (21/12/2026, pedido do utilizador) O painel do lado já não fica à esquerda do RIG: é a página do
     // separador BIBLIOTECA, por cima do RIG, do cabeçalho à barra de baixo (que fica à vista).
     if (concert)
-        naBiblioteca = noYoutube = false;
-    abaRig.escolhida = ! naBiblioteca && ! noYoutube;
+        naBiblioteca = noYoutube = nasFaixas = false;
+    abaRig.escolhida = ! naBiblioteca && ! noYoutube && ! nasFaixas;
     abaBiblioteca.escolhida = naBiblioteca;
     abaYoutube.escolhida = noYoutube;
+    abaFaixas.escolhida = nasFaixas;
     lado.recolhido = false;
     lado.locked = concert;
     lado.setBounds (m, yCartoes, getWidth() - 2 * m, yBarra - juce::roundToInt (10.0f * ky) - yCartoes);
     lado.setVisible (naBiblioteca);
     paginaYoutube.setBounds (lado.getBounds());
     paginaYoutube.setVisible (noYoutube);
+    paginaFaixas.setBounds (lado.getBounds());
+    paginaFaixas.setVisible (nasFaixas);
     gravarButton.setVisible (naBiblioteca && ! lado.areaDoFundo().isEmpty());
     if (gravarButton.isVisible())
         gravarButton.setBounds (lado.areaDoFundo());
@@ -8547,7 +8677,7 @@ void StageView::resized()
         }
         // (v1.08) O misturador da track, à esquerda do Looper; sem lugar para ele (uma janela estreita com muitos botões), não aparece.
         const int wTrack = juce::jmin (juce::roundToInt (660.0f * kx), bar.getWidth() - 96);
-        const bool comTrack = youtube::disponivel() && wTrack >= 250;
+        const bool comTrack = wTrack >= 250;   // (v1.14) há sempre: as backing tracks não precisam do YouTube
         faixaTrack->setVisible (comTrack);
         if (comTrack)
         {
@@ -8779,7 +8909,7 @@ void StageView::paint (juce::Graphics& g)
     {
         desenhaCartao (g, abasArea.toFloat(), 8.0f);
         g.setFont (letra (juce::jlimit (13.0f, 17.0f, 16.0f * kc), 700));
-        for (auto* aba : { &abaRig, &abaBiblioteca, &abaYoutube })
+        for (auto* aba : { &abaRig, &abaBiblioteca, &abaYoutube, &abaFaixas })
         {
             if (! aba->isVisible())
                 continue;
@@ -8798,7 +8928,7 @@ void StageView::paint (juce::Graphics& g)
             }
             g.setColour (aba->escolhida ? tx2 : mut);
             // (v1.08) A track a tocar: um ponto verde, para se saber no RIG de onde vem a música.
-            const bool ponto = aba == &abaYoutube && paginaYoutube.getEstado().toca;
+            const bool ponto = (aba == &abaYoutube && paginaYoutube.getEstado().toca) || (aba == &abaFaixas && proc.getLeitorFaixa().estado().toca);
             const float d = 7.0f * kc;
             g.drawFittedText (aba->mostrado(), (ponto ? c.withTrimmedRight (d + 6.0f) : c).reduced (3.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
             if (ponto)
@@ -9699,7 +9829,8 @@ bool StageView::handleKey (const juce::KeyPress& key)
     if (isPanelOpen())
         return false;   // com um painel aberto, as letras não mexem nos pedais por baixo
 
-    if (key == juce::KeyPress::F2Key && youtube::disponivel()) { mostraYoutube (! noYoutube); return true; }   // (v1.08) alterna com o YouTube
+    if (key == juce::KeyPress::F2Key && youtube::disponivel()) { mostraYoutube (! noYoutube); return true; }
+    if (key == juce::KeyPress::F3Key) { mostraFaixas (! nasFaixas); return true; }   // (v1.14) alterna com as backing tracks   // (v1.08) alterna com o YouTube
     if (key == juce::KeyPress::spaceKey)        { proc.tapTempo(); return true; }
     if (key == juce::KeyPress::leftKey)         { passoPatch (-1); return true; }   // o patch anterior e o seguinte
     if (key == juce::KeyPress::rightKey)        { passoPatch (1); return true; }

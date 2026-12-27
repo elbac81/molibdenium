@@ -9,6 +9,7 @@
 #include "../Source/Registo.h"
 #include "../Source/Atualizar.h"
 #include "../Source/Lingua.h"
+#include "../Source/Faixa.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <algorithm>
 #include <chrono>
@@ -1330,10 +1331,15 @@ static void testeSemBiblioteca()
             editor->setSize (w, h);
             stage->mostraBiblioteca (true);   // não faz nada
             stage->refresh ({}, {}, {}, {});
-            const bool doisSeparadores = youtube::disponivel() ? stage->getAbaRig().isVisible() && stage->getAbaYoutube().isVisible()
-                                                                    && ! stage->getAbaRig().getBounds().intersects (stage->getAbaYoutube().getBounds())
-                                                                    && stage->getAbasArea().contains (stage->getAbaYoutube().getBounds())
-                                                               : ! stage->getAbaRig().isVisible() && stage->getAbasArea().isEmpty();
+            // (v1.14) O RIG e o BACKING TRACKS há sempre; o YOUTUBE, onde houver navegador, fica entre os dois.
+            bool doisSeparadores = stage->getAbaRig().isVisible() && stage->getAbaFaixas().isVisible()
+                                   && ! stage->getAbaRig().getBounds().intersects (stage->getAbaFaixas().getBounds())
+                                   && stage->getAbasArea().contains (stage->getAbaFaixas().getBounds()) && stage->getAbasArea().contains (stage->getAbaRig().getBounds());
+            if (youtube::disponivel())
+                doisSeparadores = doisSeparadores && stage->getAbaYoutube().isVisible() && ! stage->getAbaRig().getBounds().intersects (stage->getAbaYoutube().getBounds())
+                                  && ! stage->getAbaYoutube().getBounds().intersects (stage->getAbaFaixas().getBounds()) && stage->getAbasArea().contains (stage->getAbaYoutube().getBounds());
+            else
+                doisSeparadores = doisSeparadores && ! stage->getAbaYoutube().isVisible();
             bem = bem && ! stage->getAbaBiblioteca().isVisible() && ! stage->estaNaBiblioteca() && ! stage->getPainelLado().isVisible() && doisSeparadores
                   && ! stage->getAbasArea().intersects (stage->getTunerTile().getBounds());
         }
@@ -1341,7 +1347,7 @@ static void testeSemBiblioteca()
         stage->openNamPanel (0);
         const bool nam = stage->isPanelOpen();
         stage->closePanel();
-        verifica (bem && nam, "sem biblioteca: o separador não aparece, o RIG e o YOUTUBE ficam arrumados e a lista dos modelos abre do RIG");
+        verifica (bem && nam, "sem biblioteca: o separador não aparece, o RIG, o YOUTUBE e o BACKING TRACKS ficam arrumados e a lista dos modelos abre do RIG");
     }
     stage::StageView::bibliotecaDisponivel = true;
 }
@@ -2733,6 +2739,36 @@ int main (int argc, char** argv)
                 // --fundo liso|madeira|metal (v0.83).
                 if (juce::String (argv[a]) == "--fundo" && a + 1 < argc)
                     e->getStageView()->setFundo (argv[a + 1]);
+                // --faixas (v1.14): o separador BACKING TRACKS com três faixas de exemplo, a primeira carregada e um bocado a repetir.
+                if (juce::String (argv[a]) == "--faixas")
+                {
+                    const auto pasta = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste captura faixas");
+                    pasta.deleteRecursively();
+                    pasta.createDirectory();
+                    int qual = 0;
+                    for (const char* nome : { "Slow Blues in A", "Funk Groove 100 bpm", "Rock Ballad in G" })
+                    {
+                        const double taxa = 22050.0, dura = 150.0 + 35.0 * qual;
+                        juce::AudioBuffer<float> b (1, (int) (taxa * dura));
+                        juce::Random rr (11 + qual);
+                        float env = 0.3f;
+                        for (int i = 0; i < b.getNumSamples(); ++i)
+                        {
+                            if (i % (int) (taxa * 2.0) == 0)
+                                env = 0.25f + 0.7f * rr.nextFloat();
+                            const float batida = 0.5f + 0.5f * (float) std::exp (-6.0 * std::fmod ((double) i / taxa, 0.5));
+                            b.setSample (0, i, env * batida * (rr.nextFloat() * 2.0f - 1.0f) * 0.9f);
+                        }
+                        gravaWav (pasta.getChildFile (juce::String (nome) + ".wav"), b, taxa);
+                        ++qual;
+                    }
+                    auto& pagina = e->getStageView()->getPaginaFaixas();
+                    pagina.setPasta (pasta);
+                    e->getStageView()->mostraFaixas (true);
+                    pagina.escolhe (2, false);
+                    p.getLeitorFaixa().marca (48.0, 79.0);
+                    p.getLeitorFaixa().vaiPara (61.0);
+                }
                 // --placa 1|2: o aviso da placa de som que se desligou (1) ou que voltou (2).
                 if (juce::String (argv[a]) == "--placa" && a + 1 < argc)
                     e->getStageView()->mostraPlaca (juce::String (argv[a + 1]).getIntValue(), "Scarlett 2i2 USB");
@@ -6699,6 +6735,193 @@ int main (int argc, char** argv)
         BactoneProcessor p;
         p.applyMidiNote (41, 0);
         verifica (p.params.getRawParameterValue ("comp_on")->load() > 0.5f, "MIDI: o pad 6 (nota 41) liga o compressor");
+    }
+
+    {
+        // (v1.14) O leitor das backing tracks. Um tom de 440 Hz a 44,1 kHz tocado a 48 kHz: sai a 440 Hz e ao volume certo; a 50 % anda
+        // metade no mesmo tempo e continua a 440 Hz; o A–B fica dentro do bocado e não estala ao voltar; no fim para e volta ao princípio;
+        // parado ou com o volume a zero não soma nada; e lê-se de um ficheiro WAV.
+        const double sr = 48000.0, taxa = 44100.0;
+        const int bloco = 256;
+        auto som = std::make_shared<faixa::Som>();
+        som->dados.setSize (2, (int) (taxa * 3.0));
+        for (int i = 0; i < som->dados.getNumSamples(); ++i)
+        {
+            const float v = 0.5f * (float) std::sin (juce::MathConstants<double>::twoPi * 440.0 * i / taxa);
+            som->dados.setSample (0, i, v);
+            som->dados.setSample (1, i, v);
+        }
+        som->taxa = taxa;
+        som->nome = "tom";
+        auto corre = [&] (faixa::Leitor& l, double segundos)
+        {
+            std::vector<float> e ((size_t) (sr * segundos), 0.0f), d (e.size(), 0.0f);
+            for (size_t pos = 0; pos < e.size(); pos += (size_t) bloco)
+                l.processa (e.data() + pos, d.data() + pos, (int) juce::jmin ((size_t) bloco, e.size() - pos));
+            return e;
+        };
+        auto hz = [&] (const std::vector<float>& v, size_t de, size_t ate)
+        {
+            int cruzes = 0;
+            for (size_t i = de + 1; i < ate; ++i)
+                cruzes += v[i - 1] < 0.0f && v[i] >= 0.0f ? 1 : 0;
+            return (double) cruzes * sr / (double) (ate - de);
+        };
+        const auto rmsDb = [] (const std::vector<float>& v, size_t de, size_t ate) { double e = 1.0e-20; for (size_t i = de; i < ate; ++i) e += (double) v[i] * v[i]; return 10.0 * std::log10 (e / (double) (ate - de)); };
+        auto salto = [] (const std::vector<float>& v, size_t de, size_t ate) { float m = 0.0f; for (size_t i = de + 2; i < ate; ++i) m = juce::jmax (m, std::abs (v[i] - 2.0f * v[i - 1] + v[i - 2])); return m; };
+        const double esperado = 10.0 * std::log10 (0.125);   // um seno de 0,5
+
+        faixa::Leitor normal;
+        normal.prepare (sr);
+        normal.setVolume (100.0f);
+        const auto calado = corre (normal, 0.2);
+        normal.poe (som);
+        const auto parado = corre (normal, 0.2);
+        normal.toca (true);
+        const auto n1 = corre (normal, 2.0);
+        const double posNormal = normal.estado().pos;
+        std::printf ("      Faixa a 100 %%: %.1f Hz, %.2f dB (esperado %.2f), posição %.3f s ao fim de 2 s\n", hz (n1, 24000, 96000), rmsDb (n1, 24000, 96000), esperado, posNormal);
+        verifica (rmsDb (calado, 0, calado.size()) < -150.0 && rmsDb (parado, 0, parado.size()) < -150.0, "faixa (v1.14): sem faixa ou parada não soma nada");
+        verifica (std::abs (hz (n1, 24000, 96000) - 440.0) < 1.0 && std::abs (rmsDb (n1, 24000, 96000) - esperado) < 0.3 && std::abs (posNormal - 2.0) < 0.05,
+                  "faixa (v1.14): um ficheiro a 44,1 kHz toca a 48 kHz no tom e ao volume certos, e a posição acompanha");
+        corre (normal, 1.5);
+        const auto fim = normal.estado();
+        verifica (! fim.toca && fim.pos < 0.01 && fim.ha && std::abs (fim.dura - 3.0) < 0.001, "faixa (v1.14): no fim para e volta ao princípio");
+
+        faixa::Leitor lento;
+        lento.prepare (sr);
+        lento.setVolume (100.0f);
+        lento.setVelocidade (50.0f);
+        lento.poe (som);
+        lento.toca (true);
+        const auto n2 = corre (lento, 2.0);
+        std::printf ("      Faixa a 50 %%: %.1f Hz, %.2f dB, posição %.3f s ao fim de 2 s; maior salto %.4f (a 100 %%: %.4f)\n", hz (n2, 24000, 96000), rmsDb (n2, 24000, 96000),
+                     lento.estado().pos, salto (n2, 24000, 96000), salto (n1, 24000, 96000));
+        verifica (std::abs (hz (n2, 24000, 96000) - 440.0) < 2.0 && std::abs (rmsDb (n2, 24000, 96000) - esperado) < 1.0 && std::abs (lento.estado().pos - 1.0) < 0.06
+                      && salto (n2, 24000, 96000) < 2.0f * salto (n1, 24000, 96000) + 0.001f,
+                  "faixa (v1.14): a 50 % anda metade no mesmo tempo, no mesmo tom, sem estalos");
+
+        faixa::Leitor volta;
+        volta.prepare (sr);
+        volta.setVolume (100.0f);
+        volta.poe (som);
+        volta.marca (0.5, 1.0);
+        volta.vaiPara (0.5);
+        volta.toca (true);
+        const auto n3 = corre (volta, 3.0);
+        const auto ev = volta.estado();
+        std::printf ("      Faixa com A–B de 0,5 a 1,0 s: ao fim de 3 s está aos %.3f s; maior salto %.4f\n", ev.pos, salto (n3, 24000, n3.size()));
+        verifica (ev.toca && ev.repete == 2 && ev.pos >= 0.49 && ev.pos <= 1.03 && salto (n3, 24000, n3.size()) < 2.0f * salto (n1, 24000, 96000) + 0.001f
+                      && std::abs (rmsDb (n3, 24000, n3.size()) - esperado) < 1.0,
+                  "faixa (v1.14): o A–B repete o bocado sem sair dele e sem estalar ao voltar");
+        volta.repete();
+        verifica (volta.estado().repete == 0, "faixa (v1.14): com o bocado a repetir, o botão A–B tira-o");
+
+        faixa::Leitor mudo;
+        mudo.prepare (sr);
+        mudo.setVolume (0.0f);
+        mudo.poe (som);
+        mudo.toca (true);
+        verifica (rmsDb (corre (mudo, 0.5), 0, 24000) < -150.0 && std::abs (faixa::Leitor::ganhoDoVolume (100.0f) - 1.0f) < 1.0e-6f, "faixa (v1.14): com o volume a zero não se ouve; a 100 é o ficheiro tal e qual");
+
+        const auto pasta = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste faixas");
+        pasta.deleteRecursively();
+        pasta.createDirectory();
+        const auto wav = pasta.getChildFile (juce::String::fromUTF8 ("Canção de teste.wav"));
+        juce::AudioBuffer<float> umCanal (1, (int) (taxa * 1.5));
+        for (int i = 0; i < umCanal.getNumSamples(); ++i)
+            umCanal.setSample (0, i, 0.25f * (float) std::sin (juce::MathConstants<double>::twoPi * 330.0 * i / taxa));
+        juce::String erro, erroLixo;
+        const bool gravou = gravaWav (wav, umCanal, taxa);
+        const auto lido = faixa::le (wav, erro);
+        const auto lixo = pasta.getChildFile ("lixo.mp3");
+        lixo.replaceWithText ("isto não é som");
+        const auto nada = faixa::le (lixo, erroLixo);
+        verifica (gravou && lido != nullptr && erro.isEmpty() && std::abs (lido->segundos() - 1.5) < 0.001 && lido->dados.getNumChannels() == 2
+                      && std::abs (lido->dados.getSample (1, 1000) - lido->dados.getSample (0, 1000)) < 1.0e-6f && lido->nome == juce::String::fromUTF8 ("Canção de teste")
+                      && (int) lido->picos.size() == faixa::numPicos && lido->picos[100] > 0.2f && faixa::eFaixa (wav) && ! faixa::eFaixa (pasta.getChildFile ("nota.txt")),
+                  "faixa (v1.14): lê um WAV (mono passa aos dois lados), com o nome, a duração e os picos para o desenho");
+        verifica (nada == nullptr && erroLixo.isNotEmpty(), "faixa (v1.14): um ficheiro que não é som não se lê e diz porquê");
+        pasta.deleteRecursively();
+    }
+
+    {
+        // (v1.14) O separador BACKING TRACKS no Palco: juntar faixas copia-as para a pasta e carrega a primeira; escolher uma toca-a e o
+        // misturador de baixo passa a mandar nela (o play, a velocidade e o A–B, com os parâmetros atrás); tirar apaga-a da pasta.
+        const double sr = 48000.0;
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, 256);
+        p.prepareToPlay (sr, 256);
+        auto editor = abreEditor (p);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        const auto raiz = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste separador faixas");
+        raiz.deleteRecursively();
+        raiz.getChildFile ("fora").createDirectory();
+        stage->setLibraryFolders (raiz.getChildFile ("NAM"), raiz.getChildFile ("IR"));
+        auto& pagina = stage->getPaginaFaixas();
+        juce::Array<juce::File> novas;
+        for (const char* nome : { "Blues.wav", "Funk.wav" })
+        {
+            juce::AudioBuffer<float> b (2, (int) (44100.0 * 2.0));
+            for (int i = 0; i < b.getNumSamples(); ++i)
+                for (int c = 0; c < 2; ++c)
+                    b.setSample (c, i, 0.3f * (float) std::sin (juce::MathConstants<double>::twoPi * 330.0 * i / 44100.0));
+            const auto f = raiz.getChildFile ("fora").getChildFile (nome);
+            gravaWav (f, b, 44100.0);
+            novas.add (f);
+        }
+        novas.add (raiz.getChildFile ("fora").getChildFile ("nota.txt"));
+        const bool vazia = pagina.quantas() == 0 && ! p.getLeitorFaixa().estado().ha && ! stage->trackEFicheiro();
+        const auto erros = pagina.importa (novas);
+        const auto pasta = raiz.getChildFile ("Backing tracks");
+        const bool juntou = pagina.quantas() == 2 && pagina.nome (0) == "Blues" && pagina.nome (1) == "Funk" && erros.size() == 1 && pasta.getChildFile ("Funk.wav").existsAsFile()
+                            && p.getLeitorFaixa().estado().ha && p.getLeitorFaixa().estado().titulo == "Blues" && ! p.getLeitorFaixa().estado().toca && pagina.escolhida() == 0;
+        verifica (vazia && juntou, "backing tracks (v1.14): juntar faixas copia-as para a pasta, mostra-as na lista e carrega a primeira (sem tocar); o que não é som fica de fora");
+        stage->mostraFaixas (true);
+        const bool separador = stage->estaNasFaixas() && stage->getAbaFaixas().isVisible() && pagina.isVisible() && ! pagina.areaLinha (1).isEmpty();
+        stage->mostraBiblioteca (false);
+        verifica (separador && ! stage->estaNasFaixas() && ! pagina.isVisible(), "backing tracks (v1.14): o separador abre a página e o RIG fecha-a");
+        auto valor = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
+        pagina.escolhe (1, true);
+        const bool toca = p.getLeitorFaixa().estado().toca && p.getLeitorFaixa().estado().titulo == "Funk" && stage->trackEFicheiro() && valor ("track_toca") > 0.5f;
+        stage->trackPlay();
+        const bool pausa = ! p.getLeitorFaixa().estado().toca && valor ("track_toca") < 0.5f;
+        stage->trackPlay();
+        const bool volta = p.getLeitorFaixa().estado().toca;
+        stage->trackVelocidade();
+        const bool lenta = std::abs (p.getLeitorFaixa().estado().velocidade - 75.0f) < 0.1f && juce::roundToInt (valor ("track_vel")) == 1;
+        stage->trackVelocidade();
+        stage->trackVelocidade();
+        const bool normal = std::abs (p.getLeitorFaixa().estado().velocidade - 100.0f) < 0.1f && juce::roundToInt (valor ("track_vel")) == 0;
+        pagina.onRepete();
+        const bool marcou = p.getLeitorFaixa().estado().repete == 1;
+        verifica (toca && pausa && volta && lenta && normal && marcou,
+                  "backing tracks (v1.14): escolher uma faixa toca-a, e o play, a velocidade e o A–B do misturador mandam nela, com os parâmetros atrás");
+        // O som sai mesmo pela saída do processador, com o volume da Track.
+        auto pico = [&] (float volume)
+        {
+            if (auto* q = p.params.getParameter ("track_vol"))
+                q->setValueNotifyingHost (q->convertTo0to1 (volume));
+            float maior = 0.0f;
+            juce::MidiBuffer midi;
+            for (int k = 0; k < 60; ++k)
+            {
+                juce::AudioBuffer<float> b (2, 256);
+                b.clear();
+                p.processBlock (b, midi);
+                if (k > 30)
+                    maior = juce::jmax (maior, b.getMagnitude (0, 256));
+            }
+            return maior;
+        };
+        const float alto = pico (100.0f), meio = pico (50.0f), nada = pico (0.0f);
+        std::printf ("      Backing track à saída do processador (pico): volume 100 %.3f, 50 %.3f, 0 %.5f\n", alto, meio, nada);
+        verifica (alto > 0.25f && alto < 0.35f && std::abs (meio - 0.25f * alto) < 0.02f && nada < 0.001f, "backing tracks (v1.14): a faixa sai pela saída do processador, com o volume da Track");
+        pagina.tira (1);
+        verifica (pagina.quantas() == 1 && ! pasta.getChildFile ("Funk.wav").existsAsFile() && ! p.getLeitorFaixa().estado().ha,
+                  "backing tracks (v1.14): tirar da lista apaga a faixa da pasta e do leitor");
+        editor.reset();
+        raiz.deleteRecursively();
     }
 
     {
