@@ -35,10 +35,21 @@ jobs:
         run: |
           mkdir -p "Tonedraw (Mac)"
           cp -R distribuir/modelos-livres "Tonedraw (Mac)/Modelos"
+          # LICENCAS.txt: o aviso do projeto e as licenças do que vai dentro do programa (como no Windows, sem o WebView2).
+          {
+            cat distribuir/LICENCAS-cabecalho.txt
+            junta () { printf '\n\n==================== %s ====================\n\n' "$1"; cat "$2"; }
+            junta 'JUCE (https://juce.com)' build-mac/_deps/juce-src/LICENSE.md
+            junta 'NeuralAmpModelerCore (MIT)' build-mac/_deps/nam-src/LICENSE
+            junta 'Eigen (MPL 2.0; codigo-fonte em https://gitlab.com/libeigen/eigen)' build-mac/_deps/nam-src/Dependencies/eigen/COPYING.MPL2
+            junta 'nlohmann/json (MIT)' distribuir/licenca-nlohmann-json.txt
+            junta 'Rajdhani (SIL Open Font License 1.1)' distribuir/licenca-rajdhani.txt
+          } > LICENCAS.txt
           cp -R build-mac/Bactone_artefacts/Release/Standalone/*.app \
                 build-mac/Bactone_artefacts/Release/AU/*.component \
                 build-mac/Bactone_artefacts/Release/VST3/*.vst3 \
-                instalar.sh LEIA-ME.md "Tonedraw (Mac)/"
+                instalar.sh "distribuir/mac/LEIA-ME (Mac).txt" LICENCAS.txt "Tonedraw (Mac)/"
+          ls -la "Tonedraw (Mac)" && du -sh "Tonedraw (Mac)"/* && lipo -archs "Tonedraw (Mac)/Tonedraw.app/Contents/MacOS/Tonedraw"
           ditto -c -k --keepParent "Tonedraw (Mac)" Tonedraw-Mac.zip
 
       - uses: actions/upload-artifact@v4

@@ -1,0 +1,70 @@
+TONEDRAW PARA MAC - VERSAO DE TESTE
+(English below)
+
+Serve nos Macs com chip Apple e com Intel, a partir do macOS 11. Ainda nao foi experimentada num
+Mac verdadeiro: so compilada e testada automaticamente. Conta com falhas, e diz-nos quais.
+
+INSTALAR
+1. Abre a aplicacao Terminal (Spotlight: escreve "Terminal").
+2. Escreve  sh  seguido de um espaco, arrasta o ficheiro "instalar.sh" desta pasta para a janela
+   do Terminal e carrega em Enter.
+3. Abre o Tonedraw (esta em Aplicacoes, na tua pasta de utilizador, e no Launchpad).
+   Na primeira vez o macOS pergunta se pode usar o microfone: diz que sim (e a entrada da placa de
+   som, onde esta a guitarra).
+4. Em Options escolhe a placa de som, a entrada da guitarra e a saida.
+
+O instalador poe tambem o plugin Audio Unit (Logic, GarageBand, MainStage) e o VST3 (Reaper,
+Ableton Live, Cubase), e os modelos de amplificador que vem com o programa. Nao pede a
+palavra-passe: fica tudo na tua pasta de utilizador.
+
+Esta versao nao esta assinada pela Apple. E por isso que se instala pelo Terminal: aberta com
+dois cliques, o macOS recusa-a.
+
+O QUE AINDA NAO HA NO MAC
+- O separador YouTube (as Backing Tracks funcionam).
+- A atualizacao dentro do programa.
+
+O QUE NOS AJUDA SABER
+- O modelo do Mac e a versao do macOS.
+- Se abre, se ha som, e com que placa de som.
+- Se o plugin aparece no teu programa de gravacao.
+- O que ficou estranho no ecra (letras, tamanhos, cores).
+
+Para tirar: apaga o Tonedraw de Aplicacoes, o "Tonedraw.component" de
+~/Library/Audio/Plug-Ins/Components e o "Tonedraw.vst3" de ~/Library/Audio/Plug-Ins/VST3.
+
+----------------------------------------------------------------------------------------------
+
+TONEDRAW FOR MAC - TEST BUILD
+
+For Macs with Apple silicon or Intel, macOS 11 or later. It has not been tried on a real Mac yet:
+only built and tested automatically. Expect rough edges, and tell us about them.
+
+INSTALL
+1. Open the Terminal app (Spotlight: type "Terminal").
+2. Type  sh  followed by a space, drag the file "instalar.sh" from this folder into the Terminal
+   window and press Enter.
+3. Open Tonedraw (it is in Applications, inside your user folder, and in Launchpad).
+   The first time, macOS asks to use the microphone: say yes (it is the input of your audio
+   interface, where the guitar is plugged in).
+4. In Options choose the audio interface, the guitar input and the output.
+
+The installer also adds the Audio Unit plugin (Logic, GarageBand, MainStage) and the VST3 (Reaper,
+Ableton Live, Cubase), and the amp models that come with the program. It does not ask for your
+password: everything goes into your user folder.
+
+This build is not signed by Apple. That is why it installs from the Terminal: opened with a
+double click, macOS refuses it.
+
+NOT ON THE MAC YET
+- The YouTube tab (Backing Tracks work).
+- Updating from inside the program.
+
+WHAT HELPS US
+- Your Mac model and macOS version.
+- Whether it opens, whether there is sound, and with which audio interface.
+- Whether the plugin shows up in your recording program.
+- Anything that looks wrong on screen (fonts, sizes, colours).
+
+To remove it: delete Tonedraw from Applications, "Tonedraw.component" from
+~/Library/Audio/Plug-Ins/Components and "Tonedraw.vst3" from ~/Library/Audio/Plug-Ins/VST3.
