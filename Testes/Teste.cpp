@@ -2977,6 +2977,65 @@ int main (int argc, char** argv)
                             e->getStageView()->getFilaPatches().setMarca (juce::String (argv[b + 1]) == "gravar" ? stage::FilaPatches::Marca::gravar
                                                                            : juce::String (argv[b + 1]) == "ponto" ? stage::FilaPatches::Marca::ponto : stage::FilaPatches::Marca::desfazer);
                 }
+        // --mapa ficheiro.json (v1.15, para a página «Try the interface» do site): onde está, na captura, cada coisa em que
+        // se pode tocar (pedais, canais, separadores, o «+», a gaveta e o seu ON; no ecrã de juntar, cada pedal e o fechar).
+        for (int a = 5; a + 1 < argc; ++a)
+            if (juce::String (argv[a]) == "--mapa")
+                if (auto* e = dynamic_cast<BactoneEditor*> (editor.get()))
+                {
+                    auto* s = e->getStageView();
+                    auto r = [&] (juce::Component* c)
+                    {
+                        juce::Array<juce::var> v;
+                        if (c != nullptr && c->isVisible())
+                        {
+                            const auto b = editor->getLocalArea (c, c->getLocalBounds());
+                            v = { b.getX(), b.getY(), b.getWidth(), b.getHeight() };
+                        }
+                        return juce::var (v);
+                    };
+                    auto rf = [&] (juce::Component* dentro, juce::Rectangle<float> zona)
+                    {
+                        const auto b = editor->getLocalArea (dentro, zona.toNearestInt());
+                        return juce::var (juce::Array<juce::var> { b.getX(), b.getY(), b.getWidth(), b.getHeight() });
+                    };
+                    auto* raiz = new juce::DynamicObject();
+                    raiz->setProperty ("w", editor->getWidth());
+                    raiz->setProperty ("h", editor->getHeight());
+                    auto* pedais = new juce::DynamicObject();
+                    for (const auto& id : BactoneProcessor::pedaisDasFilas())
+                        if (auto* pill = s->getPill (id); pill != nullptr && pill->isVisible())
+                            pedais->setProperty (id, r (pill));
+                    raiz->setProperty ("pedais", juce::var (pedais));
+                    juce::Array<juce::var> canais;
+                    if (auto* combo = s->getAmpCombo())
+                    {
+                        for (int c = 0; c < 3; ++c)
+                            canais.add (rf (combo, combo->channelArea (c)));
+                        raiz->setProperty ("amp", r (combo));
+                    }
+                    raiz->setProperty ("canais", canais);
+                    raiz->setProperty ("gaveta", r (&s->getPainelPropriedades()));
+                    raiz->setProperty ("ligar", r (&s->getPainelPropriedades().getLigar()));
+                    raiz->setProperty ("abaRig", r (&s->getAbaRig()));
+                    raiz->setProperty ("abaFaixas", r (&s->getAbaFaixas()));
+                    raiz->setProperty ("abaYoutube", r (&s->getAbaYoutube()));
+                    raiz->setProperty ("mais", juce::Array<juce::var> { r (s->getAddButton (0)), r (s->getAddButton (1)) });
+                    if (auto* j = s->getJuntar())
+                    {
+                        auto* ecra = new juce::DynamicObject();
+                        auto* itens = new juce::DynamicObject();
+                        for (int i = 0; i < j->getIds().size(); ++i)
+                            itens->setProperty (j->getIds()[i], rf (j, j->area (i)));
+                        ecra->setProperty ("itens", juce::var (itens));
+                        ecra->setProperty ("escolhido", j->getEscolhido());
+                        for (auto* filho : j->getChildren())
+                            if (auto* botao = dynamic_cast<juce::Button*> (filho); botao != nullptr && botao->getName() == "x")
+                                ecra->setProperty ("fechar", r (botao));
+                        raiz->setProperty ("juntar", juce::var (ecra));
+                    }
+                    juce::File::getCurrentWorkingDirectory().getChildFile (juce::String::fromUTF8 (argv[a + 1])).replaceWithText (juce::JSON::toString (juce::var (raiz)));
+                }
         auto imagem = editor->createComponentSnapshot (editor->getLocalBounds());
         // --menu: desenha por cima a lista do botão Opções, como o JUCE a desenharia (v0.81).
         for (int a = 5; a < argc; ++a)
@@ -6977,7 +7036,8 @@ int main (int argc, char** argv)
             auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
             auto temEntrada = [&]
             {
-                for (juce::PopupMenu::MenuItemIterator it (stage->styleMenu().menu, true); it.next();)
+                const auto opcoes = stage->styleMenu();   // (guardado: o iterador fica com uma referência ao menu)
+                for (juce::PopupMenu::MenuItemIterator it (opcoes.menu, true); it.next();)
                     if (it.getItem().itemID == stage::StageView::idDoBeta)
                         return true;
                 return false;
