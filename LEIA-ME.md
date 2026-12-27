@@ -24,7 +24,7 @@ Pedido do utilizador: «ter no site uma interface que no telemóvel e no computa
   Compressor, NAM Pedal, Boost e EQ ligam-se no ecrã mas não entram nos sons (a página diz-o). **Os mp3 são feitos com a DI do
   utilizador: só vão para o git depois de ele os aprovar.**
 
-## Por lançar (v1.15): os 100 beta testers
+## Novidades da v1.15 (27/12/2026): os 100 beta testers
 
 Pedido do utilizador (27/12/2026): «os primeiros 100 beta testers passam a ter para sempre de graça… inscrevem-se por Google… eu preciso
 saber se efetivamente usam o programa e dão feedback»; «com o countdown, se registar um, baixa logo um».

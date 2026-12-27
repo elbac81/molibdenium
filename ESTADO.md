@@ -37,7 +37,7 @@ feito e lançado. Nada decidido por fazer, a não ser:
   ouvir a 27/12). Quando disser que sim: pôr a pasta em `distribuir/site/try/som/`, commit e publicar. Se a sessão se perder,
   voltam a fazer-se em 5 minutos com o `sons.py` (a DI é a `00 DI crua.wav` dele, que não está no git; os modelos são os livres do instalador).
 
-## Por lançar (v1.15): os 100 beta testers (27/12/2026)
+## v1.15, lançada a 27/12/2026: os 100 beta testers
 
 - Feito e testado aqui: o site (`distribuir/site/beta/`) e a parte do programa (Options › Beta tester). Ver o LEIA-ME.
 - **Falta ele**: criar o cliente OAuth na Google Cloud e abrir a página da configuração com a chave que lhe dei no chat (não está em
@@ -58,10 +58,8 @@ feito e lançado. Nada decidido por fazer, a não ser:
 
 - Publicada às 02:20 UTC (n.º 107, commit 90d5936; conferido no `versao.txt` do site). Leva o BACKING TRACKS, as cores B, a bolinha
   verde do afinador e o esquema claro fora das Options.
-- **Por ver**: o fluxo «Memória» (ASan) ainda não acabou em nenhum commit com o leitor das faixas e o código dos beta testers (as
-  execuções foram sendo canceladas pelos pushes seguintes; a do 611b7f7 estava a correr às 03:45 UTC). Se falhar, corrigir primeiro.
-- **A 1.15 não foi lançada** (ele ainda não a pediu): o `main` já tem a entrada Options › Beta tester, mas o número no CMake continua
-  1.14.0. Ao lançar: subir para 1.15.0, entrada no `Novidades.h`, títulos do LEIA-ME/ESTADO, site («New in 1.15»), «Versão».
+- O fluxo «Memória» passou no d834618 (27/12, 05:19 UTC), sem fugas: a única queixa era de um teste das backing tracks, corrigido.
+- A 1.15 lançou-se a pedido dele («Sim», 27/12): número 1.15.0, notas, site («New in 1.15») e o fluxo «Versão».
 
 - Ele escolheu a alternativa **B** das cores («Quero a B») e perguntou «quanto até isto sair para download?»: li como pedido para lançar e
   lancei a 1.14 (BACKING TRACKS + cores B). O esquema claro saiu das Options a pedido dele (27/12/2026, «esquece isso»): não voltar a propor. O Live mode não levou as cores novas.

@@ -19,6 +19,14 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "1.15", {
+                { "Beta testers: em Options › Beta tester cola-se o código da inscrição em tonedraw.com/beta. Os primeiros 100 ficam com o Tonedraw de graça para sempre.",
+                  "Beta testers: in Options › Beta tester, paste the code from your sign-up at tonedraw.com/beta. The first 100 keep Tonedraw free, forever." },
+                { "Com o código ligado, o programa conta os minutos em que está aberto e em que se toca, e mais nada. Sem código não envia nada.",
+                  "With the code linked, the program counts the minutes it is open and the minutes you play, and nothing else. Without a code it sends nothing." },
+                { "Na mesma janela manda-se feedback sem sair do programa.",
+                  "The same window sends feedback without leaving the program." },
+            } },
             { "1.14", {
                 { "Separador BACKING TRACKS (F3): junta as tuas músicas (WAV, MP3, FLAC, OGG ou AIFF) e toca por cima delas.",
                   "BACKING TRACKS tab (F3): add your own songs (WAV, MP3, FLAC, OGG or AIFF) and play along with them." },
