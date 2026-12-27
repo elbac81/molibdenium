@@ -35,6 +35,23 @@ function bt_ler(string $nome, $omissao = [])
     $v = json_decode($t, true);
     return is_array($v) ? $v : $omissao;
 }
+// O ficheiro existe mas não se lê ou não é o que devia: não se grava por cima (apagava o que lá está).
+function bt_estragado(string $nome): bool
+{
+    $f = bt_dir() . "/$nome.php";
+    if (!is_file($f)) return false;
+    $t = @file_get_contents($f);
+    if ($t === false) return true;
+    if (strncmp($t, BT_GUARDA, strlen(BT_GUARDA)) === 0) $t = substr($t, strlen(BT_GUARDA));
+    return !is_array(json_decode($t, true));
+}
+function bt_falhou(): void
+{
+    http_response_code(503);
+    header('Retry-After: 300');
+    header('Content-Type: text/plain; charset=UTF-8');
+    exit('Tonedraw beta is temporarily unavailable. Please try again later.');
+}
 function bt_gravar(string $nome, array $v): bool
 {
     $f = bt_dir() . "/$nome.php";
@@ -51,9 +68,12 @@ function bt_gravar(string $nome, array $v): bool
         }
     }
     $tmp = $f . '.' . bin2hex(random_bytes(4)) . '.tmp';
-    $json = json_encode($v, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
-    if ($json === false || @file_put_contents($tmp, BT_GUARDA . $json) === false) return false;
-    return @rename($tmp, $f);
+    $json = json_encode($v, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT | JSON_INVALID_UTF8_SUBSTITUTE);
+    if ($json === false || @file_put_contents($tmp, BT_GUARDA . $json) === false || !@rename($tmp, $f)) {
+        @unlink($tmp);
+        return false;
+    }
+    return true;
 }
 // Uma coisa de cada vez: quem mexe nos dados passa por aqui.
 function bt_tranca(callable $f)
@@ -77,11 +97,27 @@ function bt_testers(): array { return bt_ler('testers'); }
 function bt_alterar(callable $f)
 {
     return bt_tranca(function () use ($f) {
+        if (bt_estragado('testers')) bt_falhou();
         $l = bt_testers();
+        $antes = $l;
         $r = $f($l);
-        bt_gravar('testers', array_values($l));
+        if ($l !== $antes && !bt_gravar('testers', array_values($l))) bt_falhou();
         return $r;
     });
+}
+// Quem apaga a inscrição sai também das cópias dos últimos dias.
+function bt_copias_esquecer(string $id): void
+{
+    foreach (glob(bt_dir() . '/copias/testers-*.php') ?: [] as $f) {
+        $t = (string) @file_get_contents($f);
+        if (strncmp($t, BT_GUARDA, strlen(BT_GUARDA)) === 0) $t = substr($t, strlen(BT_GUARDA));
+        $l = json_decode($t, true);
+        if (!is_array($l)) continue;
+        $fica = array_values(array_filter($l, fn ($x) => ($x['id'] ?? '') !== $id));
+        if (count($fica) === count($l)) continue;
+        $json = json_encode($fica, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT | JSON_INVALID_UTF8_SUBSTITUTE);
+        if ($json !== false) @file_put_contents($f, BT_GUARDA . $json, LOCK_EX);
+    }
 }
 function bt_tester(string $id): ?array
 {
@@ -129,7 +165,11 @@ function bt_base(): string   // «https://tonedraw.com/beta/»
 function bt_sessao(bool $criar = false): bool
 {
     if (session_status() === PHP_SESSION_ACTIVE) return true;
-    if (!$criar && empty($_COOKIE['tonedraw_beta'])) return false;
+    if (!$criar) {
+        // Só a quem tem uma sessão que existe: um cookie inventado não cria ficheiros.
+        $id = (string) ($_COOKIE['tonedraw_beta'] ?? '');
+        if (!preg_match('/^[A-Za-z0-9,-]{20,128}\z/', $id) || !is_file(bt_dir() . "/sessoes/sess_$id")) return false;
+    }
     $pasta = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/beta/x')), '/') . '/';
     session_name('tonedraw_beta');
     session_save_path(bt_dir() . '/sessoes');
@@ -168,7 +208,13 @@ function bt_token_ok(): bool
 }
 function bt_e(?string $s): string { return htmlspecialchars((string) $s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 function bt_ir(string $para): void { header('Location: ' . $para, true, 303); exit; }
-function bt_ip(): string { return (string) ($_SERVER['REMOTE_ADDR'] ?? '?'); }
+// O endereço de quem pede (no alojamento, o REMOTE_ADDR já é o do visitante). Em IPv6 conta a rede (/64): cada casa tem milhões de endereços.
+function bt_ip(): string
+{
+    $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '?');
+    if (strpos($ip, ':') !== false && ($b = @inet_pton($ip)) !== false && strlen($b) === 16) return bin2hex(substr($b, 0, 8)) . '::/64';
+    return $ip;
+}
 // Limite de pedidos: verdadeiro se ainda pode (e conta este).
 function bt_limite(string $chave, int $max, int $segundos): bool
 {
@@ -180,6 +226,10 @@ function bt_limite(string $chave, int $max, int $segundos): bool
         if (!isset($l[$k])) $l[$k] = ['n' => 0, 'ate' => $agora + $segundos];
         $l[$k]['n']++;
         $pode = $l[$k]['n'] <= $max;
+        if (count($l) > 5000) {   // um teto: ficam as que acabam mais tarde
+            uasort($l, fn ($a, $b) => ($b['ate'] ?? 0) <=> ($a['ate'] ?? 0));
+            $l = array_slice($l, 0, 4000, true);
+        }
         bt_gravar('limites', $l);
         return $pode;
     });

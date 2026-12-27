@@ -28,6 +28,9 @@ if [ -n "${ANTES:-}" ] && git cat-file -e "${ANTES}^{commit}" 2>/dev/null; then
     sed "s#^$ORIGEM/##" > "$TMP/apagar.txt"
 fi
 # A conta do alojamento (.hostinger) nunca vai; o .htaccess vai por ultimo (se partir o site, ve-se logo).
+# Os dados dos beta testers (beta/dados/) sao do servidor: nunca se apagam de la, mesmo que saiam do git.
+grep -v '^beta/dados/' "$TMP/apagar.txt" > "$TMP/apagar.limpo" || true
+mv "$TMP/apagar.limpo" "$TMP/apagar.txt"
 for lista in enviar apagar; do
   grep -v '^\.hostinger/' "$TMP/$lista.txt" > "$TMP/$lista.limpo" || true
   { grep -v -x '\.htaccess' "$TMP/$lista.limpo" || true; grep -x '\.htaccess' "$TMP/$lista.limpo" || true; } > "$TMP/$lista.txt"

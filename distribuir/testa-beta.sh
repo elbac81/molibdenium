@@ -39,6 +39,10 @@ h=$(pag dono "$B/google.php?dono=1")
 ve "a conta que entra a seguir fica dona e vai para a gestão" '[[ "$h" == *"<h1>Beta testers</h1>"* && "$h" == *"Ainda ninguém se inscreveu"* ]]'
 ve "a gestão não abre a mais ninguém" '[[ "$(curl -s -o /dev/null -w "%{http_code}" "$B/admin.php")" == 404 ]]'
 ve "o segredo do Google não aparece em nenhuma página" '! pag dono "$B/setup.php" | grep -q "segredo-de-teste"'
+ve "depois de haver dono a chave já não abre a configuração a mais ninguém; o dono continua a abri-la" '[[ "$(curl -s -o /dev/null -w "%{http_code}" "$B/setup.php?k=chave-de-teste")" == 404 && "$(pag dono "$B/setup.php")" == *"Configuração dos beta testers"* ]]'
+N_SESS=$(ls "$T/dados/sessoes" | wc -l)
+for i in 1 2 3; do curl -s -b "tonedraw_beta=abcdefghijklmnopqrstuvwxyz01234$i" "$B/" >/dev/null; done
+ve "um cookie inventado não cria ficheiros de sessão" '[[ "$(ls "$T/dados/sessoes" | wc -l)" == "$N_SESS" ]]'
 
 # --- Inscrever: só depois de o dono abrir as inscrições
 quem cedo-1 cedo@example.com "Chegou Cedo"
@@ -50,6 +54,11 @@ ve "o dono abre as inscrições e a página passa a oferecê-las" '[[ "$(curl -s
 quem ana-1 ana@example.com "Ana Teste"
 h=$(pag ana -d "acao=inscrever" "$B/google.php")
 ve "sem aceitar as condições não se inscreve" '[[ "$h" == *"Tick the box"* && "$(lugares)" == *"\"livres\":100"* ]]'
+quem fora-9 fora@example.com "De Fora"
+pag fora -H "Origin: https://outro-site.example" -d "acao=inscrever" -d "aceito=1" "$B/google.php" >/dev/null
+pag fora -H "Sec-Fetch-Site: cross-site" -d "acao=inscrever" -d "aceito=1" "$B/google.php" >/dev/null
+ve "um formulário noutro site não inscreve ninguém" '[[ "$(lugares)" == *"\"livres\":100"* ]] && ! grep -q "fora@example.com" "$T/dados/testers.php" 2>/dev/null'
+quem ana-1 ana@example.com "Ana Teste"
 h=$(pag ana -d "acao=entrar" "$B/google.php")
 ve "entrar sem estar inscrito não inscreve" '[[ "$h" == *"isn&#39;t signed up yet"* && "$(lugares)" == *"\"livres\":100"* ]]'
 h=$(pag ana -d "acao=inscrever" -d "aceito=1" "$B/google.php")
@@ -109,7 +118,7 @@ h=$(pag eva -d "acao=inscrever" -d "aceito=1" "$B/google.php")
 ve "quem se inscreve a seguir fica com o lugar que vagou (o 2)" '[[ "$h" == *"number <span>2 of 100"* ]]'
 tk=$(token ana)
 pag ana -d "token=$tk" -d "acao=apagar" -d "certo=1" "$B/" >/dev/null
-ve "apagar a inscrição tira tudo dele, devolve o lugar e o código deixa de servir" '! grep -q "ana@example.com" "$T/dados/testers.php" && [[ "$(lugares)" == *"\"livres\":99"* && "$(api liga -d "codigo=$COD")" == 404 ]]'
+ve "apagar a inscrição tira tudo dele (também das cópias), devolve o lugar e o código deixa de servir" '! grep -rq "ana@example.com" "$T/dados/testers.php" "$T/dados/copias" && ls "$T/dados/copias"/testers-*.php >/dev/null && [[ "$(lugares)" == *"\"livres\":99"* && "$(api liga -d "codigo=$COD")" == 404 ]]'
 
 # --- Os 100 lugares
 php -r '$f=$argv[1]; $t=json_decode(substr(file_get_contents($f),15),true); for($i=count($t);$i<100;$i++){ $n=1; while(in_array($n,array_column($t,"lugar"),true))$n++; $t[]=["id"=>"f$i","sub"=>"s$i","nome"=>"F $i","email"=>"f$i@example.com","lugar"=>$n,"criado"=>time(),"codigo"=>"TD-FFFF-FFFF-".str_pad((string)$i,4,"A",STR_PAD_LEFT),"uso"=>[],"feedback"=>[],"notas"=>"","qualifica"=>false]; } file_put_contents($f,"<?php exit; ?>\n".json_encode($t));' "$T/dados/testers.php"
@@ -123,6 +132,14 @@ ve "quem já está inscrito continua a entrar com tudo cheio" '[[ "$(pag eva2 -d
 # --- Códigos à força
 for i in $(seq 1 25); do api liga -d "codigo=TD-ZZZZ-ZZZZ-ZZ$((10 + i))" >/dev/null; done
 ve "muitos códigos errados seguidos do mesmo endereço ficam travados" '[[ "$(api liga -d "codigo=TD-ZZZZ-ZZZZ-ZZZZ")" == 429 ]]'
+
+# --- Um ficheiro de dados estragado não se grava por cima
+cp "$T/dados/testers.php" "$T/testers.bom"; printf 'lixo' > "$T/dados/testers.php"
+quem novo-7 novo@example.com "Novo Teste"
+c=$(curl -s -L -o /dev/null -w "%{http_code}" -b "$T/novo.jar" -c "$T/novo.jar" -d "acao=inscrever" -d "aceito=1" "$B/google.php")
+ve "com a lista dos testers ilegível a página para (503) e não a apaga" '[[ "$c" == 503 && "$(cat "$T/dados/testers.php")" == lixo ]]'
+cp "$T/testers.bom" "$T/dados/testers.php"
+ve "reposta a lista, volta tudo ao que era" '[[ "$(lugares)" == *"\"livres\":0"* ]]'
 
 for f in distribuir/site/beta/*.php; do php -l "$f" >/dev/null 2>&1 || mal "sintaxe: $f"; done
 grep -q "PHP \(Warning\|Notice\|Fatal\|Deprecated\)" "$T/s1.log" && { mal "o PHP deixou avisos:"; grep "PHP \(Warning\|Notice\|Fatal\|Deprecated\)" "$T/s1.log" | sort | uniq -c | head -8; }

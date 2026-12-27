@@ -27,6 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         bt_alterar(function (array &$l) use ($eu) {
             $l = array_values(array_filter($l, fn ($t) => $t['id'] !== $eu['id']));
         });
+        bt_tranca(fn () => bt_copias_esquecer($eu['id']));
         bt_avisar("Tonedraw: o n.º {$eu['lugar']} saiu", "{$eu['nome']} apagou a inscrição. O lugar ficou livre.");
         bt_sair();
         bt_ir('./?m=deleted');

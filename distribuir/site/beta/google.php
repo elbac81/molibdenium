@@ -14,6 +14,7 @@ if (isset($_GET['code']) || isset($_GET['error'])) {
     $quem = bt_google_quem((string) $_GET['code']);
     if ($quem === null) bt_ir('./?m=google');
     session_regenerate_id(true);
+    unset($_SESSION['bt_id']);   // a conta pode ser outra
     $_SESSION['bt_sub'] = $quem['sub'];
 
     // O dono: só logo a seguir à página da configuração, aberta com a chave.
@@ -61,6 +62,10 @@ if (isset($_GET['code']) || isset($_GET['error'])) {
 // A ida: inscrever (com as condições aceites), entrar, ou o dono a seguir à configuração.
 $quer = isset($_GET['dono']) ? 'dono' : (string) ($_POST['acao'] ?? '');
 if (!in_array($quer, ['inscrever', 'entrar', 'dono'], true)) bt_ir('./');
+// Só o formulário desta página inscreve: um formulário noutro site não o faz por ninguém.
+$deFora = !in_array((string) ($_SERVER['HTTP_SEC_FETCH_SITE'] ?? 'same-origin'), ['same-origin', 'none'], true)
+          || (isset($_SERVER['HTTP_ORIGIN']) && rtrim((string) $_SERVER['HTTP_ORIGIN'], '/') !== rtrim(substr(bt_base(), 0, (int) strpos(bt_base(), '/', 8)), '/'));
+if ($quer !== 'dono' && $deFora) bt_ir('./');
 if ($quer === 'inscrever' && empty($_POST['aceito'])) bt_ir('./?m=accept#join');
 if (!bt_limite('google|' . bt_ip(), 30, 3600)) bt_ir('./?m=slow');
 bt_sessao(true);
