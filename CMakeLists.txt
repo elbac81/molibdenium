@@ -180,6 +180,7 @@ target_sources(Bactone PRIVATE
     Source/Afinador.cpp
     Source/Aspeto.cpp
     Source/Looper.cpp
+    Source/Faixa.cpp
     Source/Gravador.cpp
     Source/Sintetizador.cpp
     Source/Oitava.cpp
@@ -189,6 +190,7 @@ target_sources(Bactone PRIVATE
     Source/PedalDesenhado.cpp
     Source/PainelColuna.cpp
     Source/PainelLado.cpp
+    Source/PaginaFaixas.cpp
     Source/EcraPedais.cpp
     Source/PrimeiraVez.cpp
     Source/PaginaYoutube.cpp)
@@ -212,6 +214,7 @@ target_compile_definitions(Bactone PUBLIC
     TONEDRAW_COMMIT="${TONEDRAW_COMMIT}"
     JUCE_WEB_BROWSER=${TONEDRAW_WEB}
     JUCE_USE_CURL=0
+    JUCE_USE_MP3AUDIOFORMAT=1
     JUCE_VST3_CAN_REPLACE_VST2=0)
 
 if(MSVC)

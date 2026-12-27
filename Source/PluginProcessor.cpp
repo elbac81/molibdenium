@@ -1134,6 +1134,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 
     reverbAlg.prepare (sampleRate, samplesPerBlock);
     reverbAlgAtivo = false;
+    leitorFaixa.prepare (sampleRate);
     reverbAlg2.prepare (sampleRate, samplesPerBlock);
     reverb2Ativo = false;
     reverb2Gain.reset (sampleRate, 0.05);
@@ -4735,6 +4736,9 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         const float arpBpm = arpeggiator.getStatus().bpm > 0.0f ? arpeggiator.getStatus().bpm : tapFixo.load();
         metronome.process (buffer, numSamples, pMetOn->load() > 0.5f,
                            arpBpm > 0.0f ? (double) arpBpm : (double) pMetBpm->load(), dbGain (pMetLevel->load()) * saidaMet);
+        // (v1.14) A backing track, com o volume da Track (não se grava nem passa pelo amp).
+        leitorFaixa.setVolume (rawParam ("track_vol")->load());
+        leitorFaixa.processa (buffer.getWritePointer (0), numOut >= 2 ? buffer.getWritePointer (1) : nullptr, numSamples);
         limit();
     }
 
