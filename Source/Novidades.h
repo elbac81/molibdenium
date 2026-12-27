@@ -19,6 +19,16 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "1.14", {
+                { "Separador BACKING TRACKS (F3): junta as tuas músicas (WAV, MP3, FLAC, OGG ou AIFF) e toca por cima delas.",
+                  "BACKING TRACKS tab (F3): add your own songs (WAV, MP3, FLAC, OGG or AIFF) and play along with them." },
+                { "Em cada faixa: A-B para repetir um bocado, e 75 % ou 50 % da velocidade sem mudar o tom. Tocar na onda salta para esse sítio.",
+                  "On each track: A-B to loop a part, and 75 % or 50 % speed without changing the pitch. Tap the wave to jump there." },
+                { "O misturador de baixo (Guitar e Track) manda nas tuas faixas tal como no YouTube, com os mesmos pedais MIDI.",
+                  "The mixer at the bottom (Guitar and Track) controls your tracks just like YouTube, with the same MIDI pedals." },
+                { "Cores novas: mais contraste, letras mais claras e cada pedal ligado com a cor da sua família.",
+                  "New colours: more contrast, brighter text and each pedal that is on shows its family colour." },
+            } },
             { "1.13", {
                 { "Parametric EQ com uma segunda banda de médios: Mid 2 freq, Mid 2 e Mid 2 Q.",
                   "Parametric EQ gains a second mid band: Mid 2 freq, Mid 2 and Mid 2 Q." },

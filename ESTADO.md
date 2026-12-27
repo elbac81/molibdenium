@@ -29,14 +29,16 @@ feito e lançado. Nada decidido por fazer, a não ser:
   O «RAT Emissary» parece feito com um simulador de amp. **Não mexer sem ele dizer; não vender antes de resolver.**
 - A lista dos amps com uma linha por aparelho (mesma pasta + mesmo aparelho nos metadados: 634 → 74 linhas) ficou adiada por ele.
 
-## Por lançar (v1.14) (27/12/2026)
+## v1.14, lançada a 27/12/2026
+
+- Ele escolheu a alternativa **B** das cores («Quero a B») e perguntou «quanto até isto sair para download?»: li como pedido para lançar e
+  lancei a 1.14 (BACKING TRACKS + cores B). O Grafite claro e o Live mode não levaram as cores da família: ver com ele se as quer lá.
 
 - **Separador BACKING TRACKS** feito a pedido dele (ver o LEIA-ME). Mandei-lhe a captura. Por ver num PC: ficheiros MP3 e FLAC a sério (os testes
   só leem WAV), arrastar ficheiros para a janela, a caixa de escolher ficheiros, e o som com músicas verdadeiras a 75 % e 50 %.
 - **Cores**: ele acha o ecrã «mono», aborrecido e às vezes difícil de ler. Mandei-lhe quatro alternativas (A: o Grafite com letras mais claras e a
   cor da família de cada pedal na tira, no ícone e no contorno; B: os pedais ligados pintados com essa cor; C: azul-escuro com ciano; D: castanho
-  com coral). **À espera da escolha dele.** O ensaio não está no código: fica a ideia (uma tira/tinta `corDaCategoria` nos pedais ligados e as
-  paletas). As primeiras quatro que fiz usavam o modo `blocos` do Live mode e saíam todas iguais e fortes de mais: não lhas mostrei.
+  com coral). Escolheu a B, que está no código (`Cores::familia`). As primeiras quatro que fiz usavam o modo `blocos` do Live mode e saíam todas iguais e fortes de mais: não lhas mostrei.
 
 ## v1.13, lançada a 26/12/2026
 
