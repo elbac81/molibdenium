@@ -111,7 +111,7 @@ else {
 }
 
 echo '<div class="cartao" id="definicoes"><h2>Definições</h2><form method="post"><input type="hidden" name="token" value="' . $token . '"><input type="hidden" name="acao" value="config">';
-echo '<label class="aceito"><input type="checkbox" name="aberto" value="1"' . ($cfg['aberto'] ? ' checked' : '') . '> <span>Inscrições abertas</span></label>';
+echo '<label class="aceito"><input type="checkbox" name="aberto" value="1"' . ($cfg['aberto'] ? ' checked' : '') . '> <span>Inscrições abertas (enquanto estiver desligado, a página diz «Sign-ups open soon»)</span></label>';
 echo '<label>Email que recebe os avisos (inscrição nova, feedback); vazio = sem avisos<input type="email" name="avisar" value="' . bt_e($cfg['avisar']) . '"></label>';
 echo '<label>Email de contacto que aparece na página, na privacidade; vazio = não aparece<input type="email" name="contacto" value="' . bt_e($cfg['contacto']) . '"></label>';
 echo '<button class="botao botao--pequeno">Guardar</button></form>';

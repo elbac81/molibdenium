@@ -40,8 +40,13 @@ ve "a conta que entra a seguir fica dona e vai para a gestão" '[[ "$h" == *"<h1
 ve "a gestão não abre a mais ninguém" '[[ "$(curl -s -o /dev/null -w "%{http_code}" "$B/admin.php")" == 404 ]]'
 ve "o segredo do Google não aparece em nenhuma página" '! pag dono "$B/setup.php" | grep -q "segredo-de-teste"'
 
-# --- Inscrever
-ve "com o Google configurado a página oferece a inscrição" '[[ "$(curl -s "$B/")" == *"Sign up with Google"* ]]'
+# --- Inscrever: só depois de o dono abrir as inscrições
+quem cedo-1 cedo@example.com "Chegou Cedo"
+h=$(pag cedo -d "acao=inscrever" -d "aceito=1" "$B/google.php")
+ve "com o Google configurado as inscrições continuam fechadas até o dono as abrir" '[[ "$(curl -s "$B/")" == *"Sign-ups open soon"* && "$h" == *"closed for now"* && "$(lugares)" == *"\"livres\":100"* && "$(lugares)" == *"\"aberto\":false"* ]]'
+tk=$(token dono admin.php)
+pag dono -d "token=$tk" -d "acao=config" -d "aberto=1" -d "avisar=dono@example.com" "$B/admin.php" >/dev/null
+ve "o dono abre as inscrições e a página passa a oferecê-las" '[[ "$(curl -s "$B/")" == *"Sign up with Google"* && "$(lugares)" == *"\"aberto\":true"* ]]'
 quem ana-1 ana@example.com "Ana Teste"
 h=$(pag ana -d "acao=inscrever" "$B/google.php")
 ve "sem aceitar as condições não se inscreve" '[[ "$h" == *"Tick the box"* && "$(lugares)" == *"\"livres\":100"* ]]'

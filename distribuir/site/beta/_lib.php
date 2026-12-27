@@ -65,7 +65,7 @@ function bt_tranca(callable $f)
 }
 function bt_config(): array
 {
-    return bt_ler('config') + ['google_id' => '', 'google_secret' => '', 'donos' => [], 'contacto' => '', 'avisar' => '', 'aberto' => true];
+    return bt_ler('config') + ['google_id' => '', 'google_secret' => '', 'donos' => [], 'contacto' => '', 'avisar' => '', 'aberto' => false];   // as inscrições abre-as o dono, na página dele
 }
 function bt_google_pronto(): bool
 {

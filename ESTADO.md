@@ -42,8 +42,11 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - Feito e testado aqui: o site (`distribuir/site/beta/`) e a parte do programa (Options › Beta tester). Ver o LEIA-ME.
 - **Falta ele**: criar o cliente OAuth na Google Cloud e abrir a página da configuração com a chave que lhe dei no chat (não está em
   lado nenhum do repositório). Enquanto não o fizer, a página diz «Sign-ups open soon» e o contador mostra 100.
-- **Não abrir as inscrições antes de a 1.15 estar publicada**: a página manda colar o código em Options › Beta tester, que só existe
-  a partir dela.
+- As inscrições nascem **fechadas** (`aberto` falso): abre-as ele na página dele (Definições › «Inscrições abertas»). **Só depois de a
+  1.15 estar publicada**: a página manda colar o código em Options › Beta tester, que só existe a partir dela.
+- Publicado e conferido no servidor a 27/12 (03:24 UTC): a página abre, o contador responde (100), os ficheiros internos e os dados
+  dão 404, a configuração abre com a chave e mostra `https://tonedraw.com/beta/google.php`. O ambiente «molibdenium» passou a chegar
+  ao tonedraw.com (ele autorizou).
 - **Medido** (27/12, por o aviso do limitador acender nas capturas com o Tremolo ligado): com a DI e um amp limpo, o Tremolo fica a
   −0,4 a −0,5 dB do som sem pedal em média (a compensação de volume), com os picos até +1,9 dB acima dos do som sem pedal (+1,5 no
   Photocell). É a compensação a fazer o que deve; com um sinal já encostado ao limitador, toca-lhe. Igual na 1.13. Não se mexeu.
