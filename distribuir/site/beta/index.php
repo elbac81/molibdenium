@@ -108,15 +108,16 @@ if ($eu !== null) {
     echo '</ol><p class="nota">Testers who never use the program or never send feedback lose their place, and it goes to someone else.</p></div>';
 
     echo '<div class="cartao" id="join"><h2>' . ($l['livres'] > 0 ? 'Take a place' : 'All places are taken') . '</h2>';
-    if (!$pronto) {
+    if (!$pronto || (!$cfg['aberto'] && $l['livres'] > 0)) {
         echo '<p>Sign-ups open soon. Meanwhile, <a href="../#install">download Tonedraw</a> and start playing.</p>';
+        if ($pronto) echo '<form method="post" action="google.php" class="ja"><input type="hidden" name="acao" value="entrar"><span>Already signed up?</span> <button class="ligacao">Sign in with Google</button></form>';
     } else {
         if ($aberto) {
             echo '<form method="post" action="google.php"><input type="hidden" name="acao" value="inscrever">';
             echo '<label class="aceito"><input type="checkbox" name="aceito" value="1" required> <span>I have read the <a href="#privacy">conditions and the privacy notice</a> below and I agree.</span></label>';
             echo '<button class="botao">Sign up with Google</button></form>';
         } else {
-            echo '<p>' . ($l['livres'] > 0 ? 'Sign-ups are closed for now.' : 'The 100 places are gone. Tonedraw is still free to <a href="../#install">download</a>.') . '</p>';
+            echo '<p>The 100 places are gone. Tonedraw is still free to <a href="../#install">download</a>.</p>';
         }
         echo '<form method="post" action="google.php" class="ja"><input type="hidden" name="acao" value="entrar"><span>Already signed up?</span> <button class="ligacao">Sign in with Google</button></form>';
     }
