@@ -46,11 +46,11 @@ if (isset($_GET['csv'])) {
     $o = fopen('php://output', 'w');
     fwrite($o, "\xEF\xBB\xBF");
     $limpa = fn ($s) => preg_match('/^[=+\-@\t\r]/', (string) $s) ? "'" . $s : (string) $s;   // nada que o Excel leia como fórmula
-    fputcsv($o, ['Lugar', 'Nome', 'Email', 'Inscrito', 'Dias de uso', 'Minutos aberto', 'Minutos a tocar', 'Último uso', 'Versão', 'Windows', 'Feedback', 'Fica de graça', 'Notas'], ';');
+    fputcsv($o, ['Lugar', 'Nome', 'Email', 'Inscrito', 'Dias de uso', 'Minutos aberto', 'Minutos a tocar', 'Último uso', 'Versão', 'Windows', 'Feedback', 'Fica de graça', 'Notas'], ';', '"', '');
     foreach ($todos as $t) {
         $u = bt_uso($t);
         fputcsv($o, [$t['lugar'], $limpa($t['nome']), $limpa($t['email']), gmdate('Y-m-d', (int) $t['criado']), $u['dias'], $u['aberto'], $u['tocado'], $u['ultimo'], $u['versao'],
-                     $limpa($t['so'] ?? ''), count($t['feedback'] ?? []), !empty($t['qualifica']) ? 'sim' : 'não', $limpa($t['notas'] ?? '')], ';');
+                     $limpa($t['so'] ?? ''), count($t['feedback'] ?? []), !empty($t['qualifica']) ? 'sim' : 'não', $limpa($t['notas'] ?? '')], ';', '"', '');
     }
     exit;
 }
@@ -104,7 +104,7 @@ else {
     foreach ($todos as $t) {
         $u = bt_uso($t);
         echo '<tr' . ($um !== null && $um['id'] === $t['id'] ? ' class="este"' : '') . '><td>' . (int) $t['lugar'] . '</td><td><a href="admin.php?t=' . bt_e($t['id']) . '#tester">' . bt_e($t['nome'] !== '' ? $t['nome'] : $t['email']) . '</a><br><small>' . bt_e($t['email']) . '</small></td>';
-        echo '<td>' . gmdate('Y-m-d', (int) $t['criado']) . '</td><td>' . ($u['dias'] ?: '—') . '</td><td>' . ($u['dias'] ? bt_tempo($u['tocado']) : '—') . '</td><td>' . ($u['ultimo'] ?: '—') . '</td><td>' . ($u['versao'] ?: '—') . '</td>';
+        echo '<td>' . gmdate('Y-m-d', (int) $t['criado']) . '</td><td>' . ($u['dias'] ?: '—') . '</td><td>' . ($u['dias'] ? bt_tempo($u['tocado']) : '—') . '</td><td>' . bt_e((string) ($u['ultimo'] ?: '—')) . '</td><td>' . bt_e((string) ($u['versao'] ?: '—')) . '</td>';
         echo '<td>' . (count($t['feedback'] ?? []) ?: '—') . '</td><td>' . (!empty($t['qualifica']) ? 'sim' : '—') . '</td></tr>';
     }
     echo '</tbody></table></div>';

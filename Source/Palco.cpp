@@ -10600,7 +10600,7 @@ MidiPanel::MidiPanel (BactoneProcessor& p) : proc (p)
     {
         juce::Component::SafePointer<MidiPanel> safe (this);
         juce::AlertWindow::showAsync (juce::MessageBoxOptions::makeOptionsOkCancel (juce::MessageBoxIconType::QuestionIcon, T ("Repor de origem"),
-                                          T ("Voltar aos CC e pads de origem? As ligações que fizeste saem."), T ("Repor"), T ("Cancelar"), this),
+                                          T ("Voltar aos CC e pads de origem? As ligações que fizeste saem."), T ("Repor os de origem"), T ("Cancelar"), this),
                                       [safe] (int r) { if (r == 1 && safe != nullptr) { safe->proc.reporMidiDeOrigem(); safe->filtra(); } });
     };
     lista.setRowHeight (44);

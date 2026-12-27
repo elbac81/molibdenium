@@ -31,7 +31,7 @@ if ($t === null) {
     if (!bt_limite('codigo|' . bt_ip(), 20, 3600)) bt_json(['ok' => false, 'erro' => 'devagar'], 429);
     bt_json(['ok' => false, 'erro' => 'codigo'], 404);
 }
-$versao = preg_match('/^[0-9][0-9.]{0,11}$/', (string) ($_POST['versao'] ?? '')) ? (string) $_POST['versao'] : '';
+$versao = preg_match('/^[0-9][0-9.]{0,11}\z/', (string) ($_POST['versao'] ?? '')) ? (string) $_POST['versao'] : '';
 
 if ($a === 'liga') bt_json(['ok' => true, 'lugar' => (int) $t['lugar'], 'total' => BT_TOTAL]);
 

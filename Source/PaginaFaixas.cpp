@@ -10,6 +10,9 @@ using lingua::T;
 
 namespace
 {
+    // «Tom» já é o botão Tone dos pedais: aqui é o tom da música (Key).
+    juce::String nomeDoTom() { return lingua::atual() == lingua::Lingua::en ? "Key" : "Tom"; }
+
     juce::String tempo (double s)
     {
         const int t = juce::jmax (0, (int) std::floor (s));
@@ -96,6 +99,7 @@ bool PaginaFaixas::escolhe (int i, bool tocar)
         return false;
     }
     leitor.poe (som);
+    leitor.setTom (tomGuardado (lista[(size_t) i].ficheiro));
     atual = i;
     if (tocar)
         leitor.toca (true);
@@ -110,7 +114,11 @@ void PaginaFaixas::tira (int i)
     if (! juce::isPositiveAndBelow (i, quantas()))
         return;
     if (i == atual)
+    {
         leitor.poe (nullptr);
+        leitor.setTom (0);
+    }
+    guardaTom (lista[(size_t) i].ficheiro, 0);
     lista[(size_t) i].ficheiro.deleteFile();
     refresca();
     if (onMudou != nullptr)
@@ -149,6 +157,10 @@ PaginaFaixas::Medidas PaginaFaixas::medidas() const
     m.repete = botoes.removeFromLeft (juce::roundToInt (84.0f * k));
     botoes.removeFromLeft (gap);
     m.velocidade = botoes.removeFromLeft (juce::roundToInt (84.0f * k));
+    botoes.removeFromLeft (gap);
+    m.tomMenos = botoes.removeFromLeft (juce::roundToInt (40.0f * k));
+    m.tom = botoes.removeFromLeft (juce::roundToInt (92.0f * k));
+    m.tomMais = botoes.removeFromLeft (juce::roundToInt (40.0f * k));
     m.tirar = botoes.removeFromRight (juce::roundToInt (170.0f * k));
     return m;
 }
@@ -168,6 +180,50 @@ juce::Rectangle<int> PaginaFaixas::areaPlay() const       { return medidas().pla
 juce::Rectangle<int> PaginaFaixas::areaRepete() const     { return medidas().repete; }
 juce::Rectangle<int> PaginaFaixas::areaVelocidade() const { return medidas().velocidade; }
 juce::Rectangle<int> PaginaFaixas::areaTirar() const      { return medidas().tirar; }
+juce::Rectangle<int> PaginaFaixas::areaTomMenos() const   { return medidas().tomMenos; }
+juce::Rectangle<int> PaginaFaixas::areaTomMais() const    { return medidas().tomMais; }
+juce::Rectangle<int> PaginaFaixas::areaTom() const        { return medidas().tom; }
+
+// (v1.15) O tom de cada faixa: um objeto {nome do ficheiro: meios-tons} em faixas.json, na pasta das faixas (só as que não estão a zero).
+int PaginaFaixas::tomGuardado (const juce::File& f) const
+{
+    const auto v = juce::JSON::parse (pasta.getChildFile ("faixas.json"));
+    if (const auto* o = v.getDynamicObject())
+        return juce::jlimit (-faixa::maxTom, faixa::maxTom, (int) o->getProperty (f.getFileName()));
+    return 0;
+}
+
+void PaginaFaixas::guardaTom (const juce::File& f, int meiosTons)
+{
+    const auto ficheiro = pasta.getChildFile ("faixas.json");
+    auto v = juce::JSON::parse (ficheiro);
+    if (v.getDynamicObject() == nullptr)
+    {
+        if (meiosTons == 0)
+            return;
+        v = juce::var (new juce::DynamicObject());
+    }
+    auto* o = v.getDynamicObject();
+    if (meiosTons == 0)
+        o->removeProperty (f.getFileName());
+    else
+        o->setProperty (f.getFileName(), meiosTons);
+    if (o->getProperties().isEmpty())
+        ficheiro.deleteFile();
+    else
+        ficheiro.replaceWithText (juce::JSON::toString (v));
+}
+
+void PaginaFaixas::mudaTom (int delta)
+{
+    const auto som = leitor.som();
+    if (som == nullptr)
+        return;
+    const int novo = juce::jlimit (-faixa::maxTom, faixa::maxTom, leitor.estado().tom + delta);
+    leitor.setTom (novo);
+    guardaTom (som->ficheiro, novo);
+    repaint();
+}
 
 void PaginaFaixas::paint (juce::Graphics& g)
 {
@@ -238,7 +294,8 @@ void PaginaFaixas::paint (juce::Graphics& g)
     g.drawFittedText (e.titulo, m.direita.withHeight (juce::roundToInt (34.0f * k)), juce::Justification::centredLeft, 1, 0.7f);
     g.setColour (mut);
     g.setFont (letra (14.0f * k, 600));
-    g.drawText (tempo (e.pos) + " / " + tempo (e.dura) + (e.velocidade < 99.5f ? "   ·   " + juce::String (juce::roundToInt (e.velocidade)) + "%" : juce::String()),
+    g.drawText (tempo (e.pos) + " / " + tempo (e.dura) + (e.velocidade < 99.5f ? "   ·   " + juce::String (juce::roundToInt (e.velocidade)) + "%" : juce::String())
+                    + (e.tom != 0 ? "   ·   " + nomeDoTom() + " " + (e.tom > 0 ? "+" : "") + juce::String (e.tom) : juce::String()),
                 m.direita.withTrimmedTop (juce::roundToInt (34.0f * k)).withHeight (juce::roundToInt (20.0f * k)), juce::Justification::centredLeft, false);
     // A onda: os picos, o bocado que repete, e onde vai.
     const auto o = m.onda.toFloat();
@@ -274,14 +331,18 @@ void PaginaFaixas::paint (juce::Graphics& g)
     g.setColour (tx2);
     g.fillRect (xPos - 1.0f, o.getY() + 4.0f, 2.0f, o.getHeight() - 8.0f);
     // Os botões.
-    botao (m.play, e.toca ? T ("Pausa") : T ("Tocar"), e.toca, tx2);
+    botao (m.play, e.toca ? T ("Pausar") : T ("Tocar"), e.toca, tx2);
     botao (m.repete, "A-B", e.repete > 0, e.repete > 0 ? tx2 : tx);
     botao (m.velocidade, juce::String (juce::roundToInt (e.velocidade)) + "%", e.velocidade < 99.5f, e.velocidade < 99.5f ? tx2 : tx);
+    // (v1.15) O tom: menos, o valor (tocar nele volta a zero) e mais.
+    botao (m.tomMenos, juce::String::fromUTF8 ("\xe2\x88\x92"), false, e.tom > -faixa::maxTom ? tx2 : mut);
+    botao (m.tom, nomeDoTom() + " " + (e.tom > 0 ? "+" : e.tom < 0 ? juce::String::fromUTF8 ("\xe2\x88\x92") : juce::String()) + juce::String (std::abs (e.tom)), e.tom != 0, e.tom != 0 ? tx2 : tx);
+    botao (m.tomMais, "+", false, e.tom < faixa::maxTom ? tx2 : mut);
     g.setColour (mut);
     g.setFont (letra (14.0f * k, 600));
     g.drawFittedText (T ("Tirar da lista"), m.tirar, juce::Justification::centredRight, 1, 0.8f);
     g.setFont (letra (13.0f * k, 600));
-    g.drawFittedText (T ("Toca na onda para saltar. A-B: um toque no princípio do bocado e outro no fim; fica a repetir."),
+    g.drawFittedText (T ("Toca na onda para saltar. A-B: um toque no princípio do bocado e outro no fim; fica a repetir. Tom: meio-tom acima ou abaixo, à mesma velocidade."),
                       m.direita.withTop (m.play.getBottom() + juce::roundToInt (10.0f * k)), juce::Justification::centredLeft, 2, 0.85f);
 }
 
@@ -310,6 +371,12 @@ void PaginaFaixas::mouseDown (const juce::MouseEvent& ev)
         onRepete();
     else if (m.velocidade.contains (p) && onVelocidade != nullptr)
         onVelocidade();
+    else if (m.tomMenos.contains (p))
+        mudaTom (-1);
+    else if (m.tomMais.contains (p))
+        mudaTom (1);
+    else if (m.tom.contains (p))
+        mudaTom (-leitor.estado().tom);
     else if (m.tirar.contains (p))
         tira (atual);
     repaint();

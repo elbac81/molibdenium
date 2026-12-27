@@ -6877,6 +6877,49 @@ int main (int argc, char** argv)
                       && salto (n2, 24000, 96000) < 2.0f * salto (n1, 24000, 96000) + 0.001f,
                   "faixa (v1.14): a 50 % anda metade no mesmo tempo, no mesmo tom, sem estalos");
 
+        // (v1.15) Mudar o tom sem mudar a velocidade: +2 meios-tons dá 493,9 Hz e −3 dá 370,0 Hz, com a posição a andar ao mesmo passo;
+        // junto com os 50 %, o tom muda e a posição anda metade; a zero é o caminho de sempre, amostra a amostra.
+        {
+            auto comTom = [&] (int tom, float velocidade)
+            {
+                faixa::Leitor l;
+                l.prepare (sr);
+                l.setVolume (100.0f);
+                l.setVelocidade (velocidade);
+                l.setTom (tom);
+                l.poe (som);
+                l.toca (true);
+                auto v = corre (l, 2.0);
+                return std::make_pair (v, l.estado());
+            };
+            const auto sobe = comTom (2, 100.0f), desce = comTom (-3, 100.0f), lentoAcima = comTom (1, 50.0f), zero = comTom (0, 100.0f);
+            const double hzSobe = 440.0 * std::pow (2.0, 2.0 / 12.0), hzDesce = 440.0 * std::pow (2.0, -3.0 / 12.0), hzLento = 440.0 * std::pow (2.0, 1.0 / 12.0);
+            std::printf ("      Faixa com o tom: +2 %.1f Hz (%.1f), %.2f dB, pos %.3f s; -3 %.1f Hz (%.1f), %.2f dB, pos %.3f s; +1 a 50 %% %.1f Hz (%.1f), pos %.3f s; saltos %.4f %.4f %.4f\n",
+                         hz (sobe.first, 24000, 96000), hzSobe, rmsDb (sobe.first, 24000, 96000), sobe.second.pos, hz (desce.first, 24000, 96000), hzDesce,
+                         rmsDb (desce.first, 24000, 96000), desce.second.pos, hz (lentoAcima.first, 24000, 96000), hzLento, lentoAcima.second.pos,
+                         salto (sobe.first, 24000, 96000), salto (desce.first, 24000, 96000), salto (lentoAcima.first, 24000, 96000));
+            verifica (std::abs (hz (sobe.first, 24000, 96000) - hzSobe) < 2.0 && std::abs (rmsDb (sobe.first, 24000, 96000) - esperado) < 1.0 && std::abs (sobe.second.pos - 2.0) < 0.06
+                          && salto (sobe.first, 24000, 96000) < 2.5f * salto (n1, 24000, 96000) + 0.001f && sobe.second.tom == 2,
+                      "faixa (v1.15): dois meios-tons acima sai na nota certa, ao mesmo volume e à mesma velocidade, sem estalos");
+            verifica (std::abs (hz (desce.first, 24000, 96000) - hzDesce) < 2.0 && std::abs (rmsDb (desce.first, 24000, 96000) - esperado) < 1.0 && std::abs (desce.second.pos - 2.0) < 0.06
+                          && salto (desce.first, 24000, 96000) < 2.5f * salto (n1, 24000, 96000) + 0.001f,
+                      "faixa (v1.15): três meios-tons abaixo sai na nota certa, ao mesmo volume e à mesma velocidade, sem estalos");
+            verifica (std::abs (hz (lentoAcima.first, 24000, 96000) - hzLento) < 2.0 && std::abs (lentoAcima.second.pos - 1.0) < 0.06,
+                      "faixa (v1.15): o tom e os 50 % juntos: a nota muda e a posição anda metade");
+            bool igual = zero.first.size() == n1.size();
+            for (size_t i = 0; igual && i < n1.size(); ++i)
+                igual = zero.first[i] == n1[i];
+            faixa::Leitor limites;
+            limites.setTom (40);
+            const int cima = limites.estado().tom;
+            limites.poe (som);
+            limites.setTom (40);
+            const int cimaComFaixa = limites.estado().tom;
+            limites.setTom (-40);
+            verifica (igual && cima == 0 && cimaComFaixa == faixa::maxTom && limites.estado().tom == -faixa::maxTom,
+                      "faixa (v1.15): com o tom a zero o som é o de sempre, amostra a amostra, e o tom fica entre -6 e +6");
+        }
+
         faixa::Leitor volta;
         volta.prepare (sr);
         volta.setVolume (100.0f);
@@ -7165,7 +7208,34 @@ int main (int argc, char** argv)
         const float alto = pico (100.0f), meio = pico (50.0f), nada = pico (0.0f);
         std::printf ("      Backing track à saída do processador (pico): volume 100 %.3f, 50 %.3f, 0 %.5f\n", alto, meio, nada);
         verifica (alto > 0.25f && alto < 0.35f && std::abs (meio - 0.25f * alto) < 0.02f && nada < 0.001f, "backing tracks (v1.14): a faixa sai pela saída do processador, com o volume da Track");
+        // (v1.15) O tom de cada faixa: os botões mudam-no no leitor, fica guardado com a faixa (faixas.json) e volta ao escolhê-la.
+        {
+            stage->mostraFaixas (true);
+            const auto ficheiroDosTons = pasta.getChildFile ("faixas.json");
+            const bool botoes = ! pagina.areaTomMenos().isEmpty() && ! pagina.areaTomMais().isEmpty() && pagina.areaTom().getX() >= pagina.areaTomMenos().getRight()
+                                && pagina.areaTomMais().getX() >= pagina.areaTom().getRight() && pagina.areaTomMenos().getX() >= pagina.areaVelocidade().getRight()
+                                && pagina.areaTomMais().getRight() <= pagina.areaTirar().getX() && pagina.getLocalBounds().contains (pagina.areaTomMais());
+            const bool semNada = p.getLeitorFaixa().estado().tom == 0 && ! ficheiroDosTons.existsAsFile();
+            pagina.mudaTom (1);
+            pagina.mudaTom (1);
+            const bool subiu = p.getLeitorFaixa().estado().tom == 2 && ficheiroDosTons.existsAsFile() && pagina.tomGuardado (pasta.getChildFile ("Funk.wav")) == 2;
+            pagina.escolhe (0, false);
+            const bool outra = p.getLeitorFaixa().estado().tom == 0 && p.getLeitorFaixa().estado().titulo == "Blues";
+            pagina.mudaTom (-9);
+            const bool limite = p.getLeitorFaixa().estado().tom == -faixa::maxTom;
+            pagina.escolhe (1, false);
+            const bool voltou = p.getLeitorFaixa().estado().tom == 2 && pagina.quantas() == 2;
+            pagina.mudaTom (-2);
+            const bool aZero = p.getLeitorFaixa().estado().tom == 0 && pagina.tomGuardado (pasta.getChildFile ("Funk.wav")) == 0
+                               && pagina.tomGuardado (pasta.getChildFile ("Blues.wav")) == -faixa::maxTom;
+            pagina.mudaTom (3);
+            stage->mostraBiblioteca (false);
+            verifica (botoes && semNada && subiu && outra && limite && voltou && aZero,
+                      "backing tracks (v1.15): os botões do tom cabem na fila, mudam o tom da faixa e ele fica guardado com ela (a lista não ganha ficheiros a mais)");
+        }
         pagina.tira (1);
+        verifica (pagina.tomGuardado (pasta.getChildFile ("Funk.wav")) == 0 && p.getLeitorFaixa().estado().tom == 0,
+                  "backing tracks (v1.15): tirar uma faixa esquece o tom dela");
         verifica (pagina.quantas() == 1 && ! pasta.getChildFile ("Funk.wav").existsAsFile() && ! p.getLeitorFaixa().estado().ha,
                   "backing tracks (v1.14): tirar da lista apaga a faixa da pasta e do leitor");
         editor.reset();

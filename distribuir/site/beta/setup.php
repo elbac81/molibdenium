@@ -6,6 +6,10 @@ require __DIR__ . '/_lib.php';
 
 $hash = getenv('TONEDRAW_BETA_SETUP_HASH') ?: BT_SETUP_HASH;
 bt_sessao();
+// Depois de haver dono, a chave deixa de abrir a página: só o dono, com a sessão dele (a chave passou pelo endereço e o resumo dela é público).
+$haDono = bt_config()['donos'] !== [];
+if ($haDono && !bt_dono()) { http_response_code(404); exit; }
+if ($haDono && !isset($_GET['k']) && (int) ($_SESSION['bt_setup'] ?? 0) < time() - 1800) $_SESSION['bt_setup'] = time();
 $dentro = (int) ($_SESSION['bt_setup'] ?? 0) >= time() - 1800;
 if (isset($_GET['k'])) {
     if (!bt_limite('setup|' . bt_ip(), 10, 3600) || !hash_equals($hash, hash('sha256', (string) $_GET['k']))) { http_response_code(404); exit; }
