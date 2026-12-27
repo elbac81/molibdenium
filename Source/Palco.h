@@ -91,7 +91,9 @@ namespace stage
             bool sombra;
             // A cor dos mini pedais (v0.66): a de cada pedal; a de cada pedal apagada quando desligado
             // (o Carvão); ou cinzentos todos e a cor do destaque só nos ligados (o Monocromo).
-            enum Pedais { proprias = 0, apagadas, soLigados, blocos };   // blocos (v0.90, o Live mode D5): ligados cheios na cor da categoria
+            enum Pedais { proprias = 0, apagadas, soLigados, blocos, familia };   // blocos (v0.90, o Live mode D5): ligados cheios na cor da categoria
+            // familia (v1.14, a alternativa B escolhida pelo utilizador): os ligados tingidos com a cor da família (a de corDaCategoria),
+            // com a tira e o contorno nessa cor; o desenho é o de sempre.
             int pedais;
         };
         const std::vector<Cores>& todos();

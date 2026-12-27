@@ -214,8 +214,11 @@ const std::vector<Cores>& todos()
         // v0.88 (escolha do utilizador, 16/12/2026): o Grafite da maquete final (docs/ui/estudo-aspeto-2026-12),
         // com as cores próprias dos pedais. É o único que o programa usa; os outros ficam para as capturas.
         // v1.06 (pedido do utilizador, 23/12/2026: «o modo dark é muito escuro, clareia um bocado tudo»): cada tom subiu um degrau.
-        { "grafite",  0xff1c2024, 0xff272c32, 0xff3e454d, 0xff4d555e, 0xff1c2024, 0xffc3c9d0, 0xfff2f4f6, 0xff9ea6af,
-                      0xff5ab4ff, 0xff7cc6ff, 0xffaedcff, 0xff1c3a54, 0xff3ecf8e, 0xff353b42, false, Cores::proprias },
+        // v1.14 (queixa do utilizador, 26/12/2026: «muito mono… aborrecido e às vezes difícil de ler»; escolheu a alternativa B de quatro):
+        // o fundo um degrau abaixo e os painéis um acima (mais contraste entre os dois), as letras mais claras, e os pedais ligados
+        // tingidos com a cor da família. Antes: 1c2024, 272c32, 3e454d, 4d555e, 1c2024, c3c9d0, f2f4f6, 9ea6af, …, 353b42, proprias.
+        { "grafite",  0xff191d21, 0xff2a3037, 0xff454d56, 0xff56606a, 0xff191d21, 0xffe4e8ed, 0xffffffff, 0xffbcc4cd,
+                      0xff5ab4ff, 0xff7cc6ff, 0xffaedcff, 0xff1c3a54, 0xff3ecf8e, 0xff3a414a, false, Cores::familia },
         // v0.89 (escolha do utilizador, 17/12/2026): o mesmo Grafite com o fundo claro, escolhido nas Opções.
         // O destaque azul escurece (para ler no claro); a tira dos pedais continua vermelha.
         // v1.05 (queixa do utilizador, 23/12/2026: «muito bright… nem se distingue o que é botão e o que é background»): três
@@ -430,7 +433,7 @@ void desenhaBotao (juce::Graphics& g, juce::Rectangle<float> d, float valor, boo
                 const float a = juce::degreesToRadians (-135.0f + 270.0f * (float) i / 12.0f);
                 const auto ponto = juce::Rectangle<float> (dp, dp).withCentre (c + juce::Point<float> (std::sin (a), -std::cos (a)) * rp);
                 // (os apagados: no ambiente claro a cor dos trilhos, para o aceso se distinguir bem)
-                g.setColour (i <= acesos && ! (i == 0 && valor <= 0.0f) ? corValor : ambienteClaro() ? trk : borda2);
+                g.setColour (i <= acesos && ! (i == 0 && valor <= 0.0f) ? corValor : ambienteClaro() ? trk : borda);   // (v1.14: era a borda2, que ficou clara de mais com as cores novas)
                 g.fillEllipse (ponto);
             }
             const auto disco = d.reduced (10.0f * s);
@@ -1015,9 +1018,20 @@ void PedalPill::paint (juce::Graphics& g)
         }
         else
         {
-        g.setColour (ligado ? caixaLigada : caixaDesligada);
+        // (v1.14) A cor da família: o mosaico ligado tingido com ela (escurecido até as letras brancas se lerem, contraste 4,5), o contorno
+        // e a tira nessa cor; nos desligados, só um toque dela no ícone.
+        const bool familia = colours::pedais == ambiente::Cores::familia;
+        const auto corFam = corDaCategoria (pedal);
+        auto caixa = ligado ? caixaLigada : caixaDesligada;
+        if (familia && ligado)
+        {
+            caixa = caixaLigada.interpolatedWith (corFam, 0.30f);
+            for (int k = 0; k < 12 && ambiente::contraste (tx2, caixa) < 4.5; ++k)
+                caixa = caixa.darker (0.08f);
+        }
+        g.setColour (caixa);
         g.fillPath (forma);
-        g.setColour (ligado ? contornoLigado : contornoDesligado);
+        g.setColour (ligado ? (familia ? corFam.withAlpha (0.95f) : contornoLigado) : contornoDesligado);
         g.strokePath (forma, juce::PathStrokeType (ligado ? 1.5f : 1.0f));
         if (pressed)
         {
@@ -1026,8 +1040,9 @@ void PedalPill::paint (juce::Graphics& g)
         }
         const float margem = 12.0f * e;
         const float lado = 30.0f * e;
-        desenhaIcone (g, pedal, { r.getX() + margem, r.getY() + margem, lado, lado }, ligado ? corPedal : textoDesligado);
-        g.setColour (ligado ? corPedal : textoDesligado);
+        const auto corIcone = familia ? (ligado ? tx2 : corFam.interpolatedWith (textoDesligado, 0.55f)) : (ligado ? corPedal : textoDesligado);
+        desenhaIcone (g, pedal, { r.getX() + margem, r.getY() + margem, lado, lado }, corIcone);
+        g.setColour (familia && ligado ? tx2 : (ligado ? corPedal : textoDesligado));
         g.setFont (letra (juce::jmax (9.0f, 12.0f * e), 700).withExtraKerningFactor (0.08f));
         g.drawText (ligado ? "ON" : "OFF", juce::Rectangle<float> (r.getRight() - margem - 44.0f * e, r.getY() + 13.0f * e, 44.0f * e, 13.0f * e),
                     juce::Justification::centredRight, false);
@@ -1049,7 +1064,7 @@ void PedalPill::paint (juce::Graphics& g)
             const float alto = juce::jmax (5.0f, 8.0f * e);
             juce::Path tira;
             tira.addRoundedRectangle (r.getX() + margem, r.getBottom() - alto - 0.5f, r.getWidth() - 2.0f * margem, alto, 2.0f * e, 2.0f * e, true, true, false, false);
-            g.setColour (colours::tira);
+            g.setColour (familia ? corFam : colours::tira);
             g.fillPath (tira);
         }
         if (aviso.isNotEmpty())

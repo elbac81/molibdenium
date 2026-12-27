@@ -16204,10 +16204,12 @@ int main (int argc, char** argv)
             if (pill == nullptr)
                 return -1;
             const auto img = pill->createComponentSnapshot (pill->getLocalBounds());
+            // (v1.14) No Grafite a tira é da cor da família do pedal; nos outros ambientes, a vermelha de sempre.
+            const auto corDaTira = stage::colours::pedais == stage::ambiente::Cores::familia ? stage::PedalPill::corDaCategoria (id) : stage::colours::tira;
             int n = 0;
             for (int y = img.getHeight() * 3 / 4; y < img.getHeight(); ++y)
                 for (int x = 0; x < img.getWidth(); ++x)
-                    if (img.getPixelAt (x, y) == stage::colours::tira)
+                    if (img.getPixelAt (x, y) == corDaTira)
                         ++n;
             return n;
         };
@@ -16254,11 +16256,11 @@ int main (int argc, char** argv)
         fila.set (nomes, 1);
         const auto imgFila = fila.createComponentSnapshot (fila.getLocalBounds());
         auto luz = [&] (int i) { return imgFila.getPixelAt (juce::roundToInt (fila.lugar (i).getCentreX()), juce::roundToInt (fila.lugar (i).getCentreY())).getBrightness(); };
-        const bool led = luz (1) > 0.8f && luz (0) < 0.2f && luz (2) < 0.2f && luz (5) < 0.2f;
+        const bool led = luz (1) > 0.8f && luz (0) < 0.25f && luz (2) < 0.25f && luz (5) < 0.25f;   // (v1.14: os painéis subiram um degrau; 0,22)
         std::printf ("      Aspeto v0.88: frases %d; tira com o pedal ligado %d, desligado %d; sem ícone [%s]; LED %d (%.2f, %.2f)\n",
                      (int) frases, tiraLigado, tiraDesligado, semIcone.joinIntoString (", ").toRawUTF8(), (int) led, (double) luz (1), (double) luz (0));
         verifica (frases, "aspeto (v0.88): os nomes escrevem-se como numa frase («LOW CUT» -> «Low cut»); as siglas e o que já traz minúsculas ficam");
-        verifica (tira && semIcone.isEmpty(), "aspeto (v0.88): o pedal ligado tem a tira vermelha (o desligado não) e todos os pedais têm o seu ícone");
+        verifica (tira && semIcone.isEmpty(), "aspeto (v0.88; v1.14: a tira na cor da família): o pedal ligado tem a tira (o desligado não) e todos os pedais têm o seu ícone");
         verifica (led, "aspeto (v0.88): o patch que toca fica claro como um LED; os outros lugares ficam escuros");
     }
 
