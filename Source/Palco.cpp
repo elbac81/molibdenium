@@ -3218,8 +3218,9 @@ void TunerTile::paint (juce::Graphics& g)
         const auto linha = juce::Rectangle<float> (barra.getX(), barra.getBottom() + 8.0f * k, barra.getWidth(), 13.0f * k);
         if (a <= 3.0f)
         {
-            g.setFont (fEtiqueta);
-            g.drawFittedText (T ("AFINADO"), linha.toNearestInt(), juce::Justification::centred, 1, 0.8f);
+            // (v1.14, pedido do utilizador: «não ponhas in tune, põe uma bolinha verde. Só.»)
+            g.setColour (colours::on);
+            g.fillEllipse (juce::Rectangle<float> (10.0f * k, 10.0f * k).withCentre (linha.getCentre()));
         }
         else
         {

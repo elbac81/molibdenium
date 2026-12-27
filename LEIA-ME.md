@@ -4,6 +4,8 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
 
 ## Novidades da v1.14 (27/12/2026)
 
+- **Afinador de cima**: afinado, mostra só uma bolinha verde (pedido do utilizador; antes escrevia «IN TUNE»).
+
 - **Cores novas no Grafite** (queixa do utilizador, 26/12/2026: «muito mono… aborrecido e às vezes difícil de ler»; escolheu a alternativa B de
   quatro): o fundo um degrau abaixo e os painéis um acima, as letras mais claras (`tx` e4e8ed, `mut` bcc4cd), e os pedais ligados tingidos com a
   cor da família (`ambiente::Cores::familia`: 30 % da `corDaCategoria` no mosaico, escurecido até o texto branco ter contraste 4,5; o contorno e a
