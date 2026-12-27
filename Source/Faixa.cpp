@@ -150,6 +150,11 @@ void Leitor::setVolume (float zeroACem)
     volume.store (juce::jlimit (0.0f, 100.0f, zeroACem));
 }
 
+void Leitor::setTom (int meiosTons)
+{
+    tom.store (juce::jlimit (-maxTom, maxTom, meiosTons));
+}
+
 Leitor::Estado Leitor::estado() const
 {
     Estado e;
@@ -165,6 +170,7 @@ Leitor::Estado Leitor::estado() const
     e.a = juce::jmax (0.0, a);
     e.b = juce::jmax (0.0, b);
     e.velocidade = velocidade.load();
+    e.tom = tom.load();
     return e;
 }
 
@@ -205,7 +211,8 @@ void Leitor::adota()
 void Leitor::grao()
 {
     const Som& s = *somAudio;
-    const double vel = (double) juce::jlimit (25.0f, 100.0f, velocidade.load()) * 0.01;
+    // (v1.15) O tom: o que o acerto de taxa vai ler a mais (ou a menos) tem de sair daqui mais comprido (ou mais curto).
+    const double vel = (double) juce::jlimit (25.0f, 100.0f, velocidade.load()) * 0.01 / fatorDoTom (tom.load());
     const juce::int64 alvo = (juce::int64) std::llround (pa);
     juce::int64 pos = alvo;
     if (! primeiro && alvo != ultimo + Hs)
@@ -261,7 +268,7 @@ void Leitor::grao()
     filaLida = 0;
     filaHa = Hs;
     // À velocidade normal o alvo seguinte é a continuação do que saiu (o ficheiro tal e qual, também depois de um salto).
-    pa = (vel >= 0.999 ? (double) pos : pa) + vel * (double) Hs;
+    pa = (std::abs (vel - 1.0) < 0.001 ? (double) pos : pa) + vel * (double) Hs;
     const double a = marcaA.load(), b = marcaB.load();
     if (b > a && a >= 0.0 && pa >= b * s.taxa)
         pa = a * s.taxa + juce::jmin (pa - b * s.taxa, (double) Hs);
@@ -283,7 +290,7 @@ void Leitor::processa (float* esq, float* dir, int n)
         return;
     const float alvoGanho = ganhoDoVolume (volume.load());
     const float rampa = 1.0f / (0.01f * (float) taxaSaida), kGanho = 1.0f - std::exp (-1.0f / (0.01f * (float) taxaSaida));
-    const double passo = s->taxa / taxaSaida;
+    const double passo = s->taxa / taxaSaida * fatorDoTom (tom.load());
     const double fim = (double) s->dados.getNumSamples();
     bool acabou = false;
     for (int i = 0; i < n; ++i)

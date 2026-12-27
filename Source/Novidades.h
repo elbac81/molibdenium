@@ -26,6 +26,10 @@ namespace novidades
                   "With the code linked, the program counts the minutes it is open and the minutes you play, and nothing else. Without a code it sends nothing." },
                 { "Na mesma janela manda-se feedback sem sair do programa.",
                   "The same window sends feedback without leaving the program." },
+                { "Backing tracks: muda o tom de cada música, até seis meios-tons acima ou abaixo, à mesma velocidade. Fica guardado com a faixa.",
+                  "Backing tracks: change the key of each song, up to six semitones up or down, at the same speed. It is saved with the track." },
+                { "Corrigido: em inglês, o botão de pausa das backing tracks dizia «Rest».",
+                  "Fixed: in English, the pause button of the backing tracks said \"Rest\"." },
             } },
             { "1.14", {
                 { "Separador BACKING TRACKS (F3): junta as tuas músicas (WAV, MP3, FLAC, OGG ou AIFF) e toca por cima delas.",

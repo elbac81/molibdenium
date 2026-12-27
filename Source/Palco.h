@@ -1831,8 +1831,11 @@ namespace stage
         int quantas() const { return (int) lista.size(); }
         juce::String nome (int i) const { return juce::isPositiveAndBelow (i, quantas()) ? lista[(size_t) i].nome : juce::String(); }
         int escolhida() const { return atual; }
+        // (v1.15) O tom da faixa carregada, em meios-tons: fica guardado com ela (faixas.json, na pasta) e volta quando se escolhe.
+        void mudaTom (int delta);
+        int tomGuardado (const juce::File&) const;
         juce::Rectangle<int> areaLinha (int i) const, areaJuntar() const, areaOnda() const, areaPlay() const, areaRepete() const,
-                             areaVelocidade() const, areaTirar() const;
+                             areaVelocidade() const, areaTirar() const, areaTomMenos() const, areaTomMais() const, areaTom() const;
         void paint (juce::Graphics&) override;
         void mouseDown (const juce::MouseEvent&) override;
         void mouseDrag (const juce::MouseEvent&) override;
@@ -1843,10 +1846,11 @@ namespace stage
 
     private:
         struct Linha { juce::File ficheiro; juce::String nome; double segundos = 0.0; };
-        struct Medidas { juce::Rectangle<int> esquerda, juntar, linhas, direita, onda, play, repete, velocidade, tirar; float k = 1.0f; int hLinha = 40; };
+        struct Medidas { juce::Rectangle<int> esquerda, juntar, linhas, direita, onda, play, repete, velocidade, tomMenos, tom, tomMais, tirar; float k = 1.0f; int hLinha = 40; };
         Medidas medidas() const;
         void timerCallback() override;
         void abreEscolha();
+        void guardaTom (const juce::File&, int meiosTons);
         faixa::Leitor& leitor;
         juce::File pasta;
         std::vector<Linha> lista;

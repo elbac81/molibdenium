@@ -3,6 +3,7 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_core/juce_core.h>
 #include <atomic>
+#include <cmath>
 #include <memory>
 #include <vector>
 
@@ -11,6 +12,9 @@
 // FLAC, OGG ou MP3) lido para a memória e tocado por cima da guitarra, à saída, com o volume da Track. Repete um bocado (A–B) e abranda
 // (75 % ou 50 %) sem mudar o tom.
 //
+// (v1.15) Mudar o tom (até seis meios-tons para cima ou para baixo) sem mudar a velocidade: o WSOLA estica ou encolhe o tempo pelo
+// fator do tom e o acerto de taxa lê mais depressa ou mais devagar pelo mesmo fator. Com o tom a zero é o caminho de sempre.
+//
 // Abrandar: WSOLA (Verhelst e Roelands, 1993; público). Janelas de 40 ms sobrepostas a metade; cada janela nova procura-se até 12 ms à
 // volta de onde devia cair, no sítio em que mais se parece com a continuação natural da anterior. À velocidade normal a janela cai na
 // continuação e o que sai é o ficheiro tal e qual. Os saltos (o fim do A–B, ir para outro sítio) saem cruzados em 20 ms pela mesma via.
@@ -18,6 +22,7 @@ namespace faixa
 {
     constexpr double maxMinutos = 15.0;
     constexpr int numPicos = 1200;
+    constexpr int maxTom = 6;         // meios-tons, para cada lado
 
     // Uma faixa lida (não muda depois de feita).
     struct Som
@@ -45,6 +50,7 @@ namespace faixa
             int repete = 0;             // 0: não há; 1: marcado o princípio; 2: a repetir
             double a = 0.0, b = 0.0, pos = 0.0, dura = 0.0;   // segundos
             float velocidade = 100.0f;  // %
+            int tom = 0;                // meios-tons
             juce::String titulo;
         };
 
@@ -61,6 +67,8 @@ namespace faixa
         void marca (double a, double b);         // o bocado, direto (b <= a: tira)
         void setVelocidade (float percentagem);  // 100, 75 ou 50 (aceita de 25 a 100)
         void setVolume (float zeroACem);
+        void setTom (int meiosTons);             // de -maxTom a +maxTom; a velocidade fica a que está
+        static double fatorDoTom (int meiosTons) { return std::pow (2.0, (double) juce::jlimit (-maxTom, maxTom, meiosTons) / 12.0); }
         Estado estado() const;
         static float ganhoDoVolume (float zeroACem) { const float v = juce::jlimit (0.0f, 100.0f, zeroACem) * 0.01f; return v * v; }
 
@@ -85,6 +93,7 @@ namespace faixa
         std::atomic<double> pedePos { -1.0 };            // segundos; -1: nada
         std::atomic<double> marcaA { -1.0 }, marcaB { -1.0 };   // segundos; b < 0: sem repetição
         std::atomic<float> velocidade { 100.0f }, volume { 50.0f };
+        std::atomic<int> tom { 0 };
         std::atomic<double> posVista { 0.0 };
         std::atomic<bool> tocaVisto { false };
 
