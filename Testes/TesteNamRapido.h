@@ -78,7 +78,9 @@ namespace testeNamRapido
             tonedraw::namDeOrigem = false;
             const double agora = testeCustoNam::custoMotor (m, Motor::normal, 64, 0.5, 5, certo);
             linha << m.nome << " " << juce::String (antes, 1) << " -> " << juce::String (agora, 1) << "  ";
-            verificaTempo (agora < antes * 0.95, ("NAM rápido: o modelo " + m.nome + " gasta menos CPU do que com o código de origem").toRawUTF8());
+            // (sem motor rápido, como nos Macs com chip Apple, os dois são o mesmo código: não há o que comparar)
+            if (tonedraw::namRapidoExiste())
+                verificaTempo (agora < antes * 0.95, ("NAM rápido: o modelo " + m.nome + " gasta menos CPU do que com o código de origem").toRawUTF8());
         }
         std::printf ("      Motor normal, blocos de 64, %% de um núcleo: %s\n", linha.toRawUTF8());
     }

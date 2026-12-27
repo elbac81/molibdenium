@@ -16325,8 +16325,9 @@ int main (int argc, char** argv)
         clica (*stage, centro);
         const bool toqueDesliga = valor ("fuzz_on") < 0.5f;
         // Carregar e esperar 0,35 s.
+        // (120 ms e uma margem larga: numa máquina lenta, como os Macs do GitHub, a espera sai mais comprida do que se pede)
         rato (*stage, centro, true);
-        juce::Thread::sleep (175);
+        juce::Thread::sleep (120);
         juce::Timer::callPendingTimersSynchronously();
         const float meio = fuzz->progresso();
         const bool aindaNao = stage->getPropriedades() != "FUZZ";
@@ -16352,7 +16353,7 @@ int main (int argc, char** argv)
         std::printf ("      Pílulas: toque %d/%d, a meio do toque longo barra %.2f, abriu %d sem mudar %d, curto %d, direito %d, Looper %d\n",
                      (int) toqueLiga, (int) toqueDesliga, (double) meio, (int) abriu, (int) naoMudou, (int) curtoLiga, (int) direito, (int) looper);
         verifica (toqueLiga && toqueDesliga && curtoLiga, "pílulas: um toque liga e desliga o pedal (largar antes de 0,35 s conta como toque)");
-        verifica (meio > 0.3f && meio < 0.7f && aindaNao && abriu && naoMudou,
+        verifica (meio > 0.2f && meio < 0.95f && aindaNao && abriu && naoMudou,
                   "pílulas: carregar 0,35 s abre o pedal sem ligar nem desligar, com a barra a encher em cima, e o contorno no aberto");
         verifica (direito && looper, "pílulas: o clique direito do rato é o MIDI learn; o Looper abre com um toque");
     }

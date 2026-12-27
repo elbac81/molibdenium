@@ -7,4 +7,6 @@
 namespace tonedraw
 {
     extern std::atomic<bool> namDeOrigem;
+    // Há motor rápido nesta máquina? (x86 com SSE2 ou AVX2; nos Macs com chip Apple não: corre o código de origem.)
+    bool namRapidoExiste();
 }

@@ -69,8 +69,12 @@ namespace testePatches
                 q.loadPatch (1);
                 q.loadPatch (0);
                 q.prepareToPlay (sr, bloco);
-                processaFrase (q, sr, bloco);   // (a IR entra a meio desta, preparada noutra thread)
-                juce::Thread::sleep (200);
+                // (a IR entra a meio, preparada noutra thread: numa máquina lenta, como os Macs do GitHub, pode demorar mais do que uma frase)
+                for (int vez = 0; vez < 4; ++vez)
+                {
+                    processaFrase (q, sr, bloco);
+                    juce::Thread::sleep (200);
+                }
                 return processaFrase (q, sr, bloco);
             };
             const auto com = som (true), sem = som (false);

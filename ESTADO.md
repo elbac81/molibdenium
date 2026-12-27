@@ -29,6 +29,21 @@ feito e lançado. Nada decidido por fazer, a não ser:
   O «RAT Emissary» parece feito com um simulador de amp. **Não mexer sem ele dizer; não vender antes de resolver.**
 - A lista dos amps com uma linha por aparelho (mesma pasta + mesmo aparelho nos metadados: 634 → 74 linhas) ficou adiada por ele.
 
+## Mac: versão de teste (27/12/2026; ele disse «Sim, avança com o Mac»)
+
+- O fluxo «Mac» (`mac.yml`, à mão; o repositório é público, os minutos não se pagam) compila a 1.15 num Mac do GitHub (macos-15, um só
+  programa para chip Apple e Intel), **passa os testes todos**, valida o Audio Unit (`auval`: «AU VALIDATION SUCCEEDED») e deixa o
+  `Tonedraw-Mac.zip` nos Artifacts da execução (~150 MB com os modelos livres; 90 dias): aplicação, AU, VST3, `Modelos`, `instalar.sh`,
+  `LEIA-ME (Mac).txt` (PT e EN) e `LICENCAS.txt`. O ambiente da sessão não chega aos Artifacts (não deu para abrir o zip aqui).
+- À primeira compilou sem erros; falharam 4 testes, todos do lado dos testes (dois comparavam o CPU de um motor rápido que não existe em
+  ARM, dois dependiam de esperas apertadas). Nos Macs com chip Apple o NAM corre o código de origem: A1 Standard a 8 % de um núcleo, A2 Full a 4 %.
+  `TONEDRAW_SEM_NAM_RAPIDO` compila assim noutra máquina, para experimentar.
+- **Nunca aberto num Mac verdadeiro**: falta alguém com um Mac (abrir, som, placa, plugin num programa de gravação, o aspeto do ecrã).
+- **Falta para ir para o site**: assinatura e notarização (conta Apple Developer dele, 99 USD/ano; sem ela instala-se pelo Terminal, com o
+  `instalar.sh`, que tira a quarentena e assina localmente), um instalador a sério (.pkg ou .dmg), o separador YouTube (hoje é o WebView2,
+  só Windows; no Mac seria o WKWebView), a atualização dentro do programa, e o Mac no fluxo «Versão» e na página de download.
+- Por decidir com ele: pôr o zip de teste num endereço do tonedraw.com (para mandar a quem tenha Mac sem conta no GitHub).
+
 ## «Try the interface» no site (27/12/2026)
 
 - Feito e publicado em tonedraw.com/try/ (ver o LEIA-ME). Regenerar as imagens a cada versão que mude o aspeto.
