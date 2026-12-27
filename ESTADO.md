@@ -32,10 +32,10 @@ feito e lançado. Nada decidido por fazer, a não ser:
 ## «Try the interface» no site (27/12/2026)
 
 - Feito e publicado em tonedraw.com/try/ (ver o LEIA-ME). Regenerar as imagens a cada versão que mude o aspeto.
-- **Segunda fase, pedida por ele** («ou até meter um sample que as pessoas pudessem meter efeitos», «meter um sample de guitarra»):
-  som. O plano que lhe disse: um riff da DI dele passado pelo programa (`--processa`) para cada combinação (canal × alguns pedais),
-  e a página toca o ficheiro do estado em que está, trocando sem parar. Mandar-lhe os sons para ouvir antes de irem para o site
-  (a DI é dele; só os quatro mp3 aprovados estão publicados). Por fazer.
+- **Som** (pedido dele: «meter um sample de guitarra»): o leitor e o script estão feitos e publicados (ver o LEIA-ME); a página só
+  mostra o botão quando houver sons. Os 192 mp3 estão feitos mas **fora do git, à espera de ele os aprovar** (mandei-lhe quatro para
+  ouvir a 27/12). Quando disser que sim: pôr a pasta em `distribuir/site/try/som/`, commit e publicar. Se a sessão se perder,
+  voltam a fazer-se em 5 minutos com o `sons.py` (a DI é a `00 DI crua.wav` dele, que não está no git; os modelos são os livres do instalador).
 
 ## Por lançar (v1.15): os 100 beta testers (27/12/2026)
 

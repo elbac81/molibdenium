@@ -8,6 +8,7 @@
   var SEGURAR = 550;   // ms (no programa é 1 s; aqui mais curto, que ninguém leu as instruções)
   var d, estado = { ecra: 'rig', canal: 1, aberto: 'DELAY', on: {}, juntar: 'PHASER' };
   var camadas = { pedais: {}, zonas: {} };
+  var som = null;   // o leitor (só depois de carregar no Play)
 
   function pct(r) { return 'left:' + (r[0] / d.w * 100) + '%;top:' + (r[1] / d.h * 100) + '%;width:' + (r[2] / d.w * 100) + '%;height:' + (r[3] / d.h * 100) + '%'; }
   function imagem(r, classe) { var i = document.createElement('img'); i.alt = ''; i.draggable = false; if (classe) i.className = classe; if (r) i.style.cssText = pct(r); palco.appendChild(i); return i; }
@@ -35,12 +36,65 @@
     if (a.ligar.length) camadas.ligar.style.cssText = pct(a.ligar);
     // As zonas de cada ecrã.
     Array.prototype.forEach.call(palco.querySelectorAll('.try-zona'), function (z) { z.hidden = (z.dataset.ecra || 'rig') !== estado.ecra && z.dataset.ecra !== 'todos'; });
+    if (som) som.acerta();
+  }
+
+  // --- O som: a mesma frase de guitarra gravada pelo programa em cada combinação de canal e de pedais (som/c<canal>-<pedais>.mp3).
+  // Toca-se a do estado em que o ecrã está; ao mudar, a nova entra no mesmo ponto da frase, com uma passagem curta.
+  function Som(info) {
+    var Ctx = window.AudioContext || window.webkitAudioContext, ctx = null, guardados = {}, atual = null, t0 = 0, pedido = 0, ligado = false;
+    var botao = document.getElementById('som'), dizSom = document.getElementById('som-diz');
+    function chave() { return 'c' + estado.canal + '-' + info.pedais.map(function (id) { return estado.on[id] ? 1 : 0; }).join(''); }
+    function busca(k) {
+      if (!guardados[k]) guardados[k] = fetch('som/' + k + '.mp3').then(function (r) { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+        .then(function (b) { return new Promise(function (ok, mal) { ctx.decodeAudioData(b, ok, mal); }); });
+      guardados[k].catch(function () { delete guardados[k]; });
+      return guardados[k];
+    }
+    function cala(no, quando) { if (!no) return; no.g.gain.setValueAtTime(no.g.gain.value, quando); no.g.gain.linearRampToValueAtTime(0, quando + 0.05); no.s.stop(quando + 0.08); }
+    this.acerta = function () {
+      if (!ligado) return;
+      var k = chave(), meu = ++pedido;
+      if (atual && atual.k === k) return;
+      busca(k).then(function (buf) {
+        if (meu !== pedido || !ligado) return;
+        var agora = ctx.currentTime + 0.03, volta = Math.min(info.volta, buf.duration);
+        if (!atual) t0 = agora;
+        var s = ctx.createBufferSource(), g = ctx.createGain();
+        s.buffer = buf; s.loop = true; s.loopStart = 0; s.loopEnd = volta;
+        s.connect(g); g.connect(ctx.destination);
+        g.gain.setValueAtTime(0, agora); g.gain.linearRampToValueAtTime(1, agora + 0.05);
+        s.start(agora, ((agora - t0) % volta + volta) % volta);
+        cala(atual, agora);
+        atual = { s: s, g: g, k: k };
+      }).catch(function () { dizSom.textContent = 'The sound could not load. Check your connection and press Play again.'; });
+    };
+    this.eCalado = function (id) { return info.pedais.indexOf(id) < 0; };
+    this.ligado = function () { return ligado; };
+    this.muda = function () {
+      if (!Ctx) { dizSom.textContent = 'This browser cannot play the sound.'; return; }
+      ligado = !ligado;
+      botao.setAttribute('aria-pressed', ligado ? 'true' : 'false');
+      botao.textContent = ligado ? 'Stop' : 'Play the guitar';
+      if (ligado) {
+        ctx = ctx || new Ctx();
+        if (ctx.state === 'suspended') ctx.resume();
+        dizSom.textContent = 'Now turn pedals on and off, or change channel. Octaver, Overdrive, Chorus, Tremolo, Delay and Reverb change the sound.';
+        this.acerta();
+      } else {
+        pedido++;
+        cala(atual, ctx.currentTime); atual = null;
+        dizSom.textContent = 'Recorded with Tonedraw itself: every sound here is the real thing.';
+      }
+    };
+    var eu = this;
+    botao.addEventListener('click', function () { eu.muda(); });
   }
 
   function liga(id) {
     estado.on[id] = !estado.on[id];
     var p = pedal(id);
-    diz(p.nome + ' is ' + (estado.on[id] ? 'on' : 'off') + '. Hold it to open its knobs.');
+    diz(p.nome + ' is ' + (estado.on[id] ? 'on' : 'off') + (som && som.ligado() && som.eCalado(id) ? '. This one is not in the sound demo: you hear it in the app.' : '. Hold it to open its knobs.'));
     desenha();
   }
   function abre(id) {
@@ -97,5 +151,13 @@
     (function seguinte() { if (!fila.length) return; var i = new Image(); i.onload = i.onerror = function () { setTimeout(seguinte, 30); }; i.src = 'img/' + fila.shift() + '.webp'; })();
   }
 
-  fetch('dados.json?v=1').then(function (r) { return r.json(); }).then(function (dados) { d = dados; monta(); }).catch(function () { diz('The demo could not load. Reload the page to try again.'); });
+  fetch('dados.json?v=2').then(function (r) { return r.json(); }).then(function (dados) { d = dados; monta(); return fetch('som/som.json?v=2'); })
+    .then(function (r) { if (!r.ok) throw new Error('sem som'); return r.json(); })
+    .then(function (info) {
+      // Só há botão de tocar se os sons estiverem no site.
+      som = new Som(info);
+      document.getElementById('zona-som').hidden = false;
+      document.getElementById('com-som').hidden = false; document.getElementById('com-som-2').hidden = false; document.getElementById('sem-som').hidden = true;
+    })
+    .catch(function () { if (!d) diz('The demo could not load. Reload the page to try again.'); });
 })();
