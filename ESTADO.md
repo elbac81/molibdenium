@@ -39,6 +39,13 @@ feito e lançado. Nada decidido por fazer, a não ser:
 
 ## v1.15, lançada a 27/12/2026: os 100 beta testers
 
+- Ele disse «Sim e avança com o que puderes melhorar» (27/12). Fiz, antes de correr a «Versão»: **mudar o tom das backing tracks** (−6 a +6,
+  guardado por faixa), a correção do botão «Rest» (era «Pause») e a **revisão de segurança** da página dos beta testers (ver o LEIA-ME).
+  **Por ouvir num PC**: o tom com músicas a sério (aqui só se mediu com um seno: nota, volume, posição e estalos).
+- Chave da configuração: depois de ele entrar como dono, a chave deixa de servir. Se perder o acesso à conta Google dona: apagar
+  `beta/dados/config.php` no gestor de ficheiros do alojamento e repetir a configuração.
+- Sugerido e por decidir: contar também o uso no plugin (hoje só o programa conta; quem só usa o VST3 aparece com zero).
+
 - Feito e testado aqui: o site (`distribuir/site/beta/`) e a parte do programa (Options › Beta tester). Ver o LEIA-ME.
 - **Falta ele**: criar o cliente OAuth na Google Cloud e abrir a página da configuração com a chave que lhe dei no chat (não está em
   lado nenhum do repositório). Enquanto não o fizer, a página diz «Sign-ups open soon» e o contador mostra 100.

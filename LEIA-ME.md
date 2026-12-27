@@ -26,6 +26,14 @@ Pedido do utilizador: «ter no site uma interface que no telemóvel e no computa
 
 ## Novidades da v1.15 (27/12/2026): os 100 beta testers
 
+- **Backing tracks: mudar o tom** (27/12/2026, «avança com o que puderes melhorar»; era o que faltava do que se tinha falado para as faixas:
+  repetir, abrandar e mudar o tom). Na página, depois da velocidade: **−**, **Tom / Key** (tocar nele volta a zero) e **+**, de −6 a +6 meios-tons,
+  à mesma velocidade. `faixa::Leitor::setTom`: o WSOLA anda a velocidade ÷ fator do tom e o acerto de taxa lê a taxa × fator (2^(n/12)); com o
+  tom a zero é o caminho de sempre, amostra a amostra. O tom de cada faixa fica em `faixas.json`, na pasta das faixas (só as que não estão a
+  zero), e volta quando se escolhe a faixa; tirar a faixa esquece-o. Não é parâmetro do plugin (o YouTube não muda de tom).
+- **Corrigido**: em inglês, o botão de pausa das backing tracks dizia «Rest» (a «Pausa» das notas do arpejador vinha primeiro na tabela das
+  traduções; o botão passou a usar «Pausar»).
+
 Pedido do utilizador (27/12/2026): «os primeiros 100 beta testers passam a ter para sempre de graça… inscrevem-se por Google… eu preciso
 saber se efetivamente usam o programa e dão feedback»; «com o countdown, se registar um, baixa logo um».
 
@@ -44,7 +52,15 @@ saber se efetivamente usam o programa e dão feedback»; «com o countdown, se r
     a tem, e no código está o sha256 dela (`BT_SETUP_HASH`). Chave perdida: gerar outra, trocar o resumo e publicar.
   - Limites: 100 lugares conferidos dentro da tranca; códigos errados 20 por hora por endereço; feedback 10 por dia por pessoa.
   - Testes: `bash distribuir/testa-beta.sh` (um Google de faz de conta em `distribuir/beta-teste/`, dados numa pasta temporária;
-    40 verificações). **Nunca testado com o Google verdadeiro nem no servidor.**
+    46 verificações). **Nunca testado com o Google verdadeiro.**
+  - **Revisão de segurança** (27/12/2026, por um agente à parte, antes de abrir as inscrições; o código é público). Corrigido: a chave da
+    configuração deixa de abrir `setup.php` depois de haver dono (só o dono, com a sessão dele); um cookie inventado já não cria ficheiros
+    de sessão (só se abre sessão a quem tem uma que existe); `beta/dados/*` no `.gitignore` e fora da lista de apagar do
+    `publicar-site.sh`; os limites contam o IPv6 pela rede (/64) e a tabela tem teto; uma lista de testers ilegível já não se grava por
+    cima (a página responde 503) e uma gravação falhada não passa por boa; o CSV sai sem carácter de escape (fórmulas pelo nome); a
+    inscrição recusa formulários de outros sites (`Sec-Fetch-Site`/`Origin`); entrar com outra conta esquece o tester de antes; apagar a
+    inscrição tira-a também das cópias dos 14 dias. Visto e bem: OAuth (state, aud, iss, exp), cookies, CSRF, XSS, a conta dos 100 lugares.
+    **Fica como é**: o uso é o que o programa disser (quem tem o código pode inventar minutos): os «dias de uso» são indicativos.
 - **Programa** (`Source/Beta.h/.cpp`; só o programa, não o plugin): Options › **Beta tester…** abre a janela onde se cola o código.
   Com ele ligado (`Documentos\Tonedraw\beta.json`), o relógio do Palco conta os minutos aberto e os minutos com guitarra (entrada
   acima de −50 dB em metade do minuto) e manda-os de meia em meia hora, e ao arrancar o que ficou por enviar. O que sai é só o que está
