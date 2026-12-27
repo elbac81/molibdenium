@@ -42,7 +42,8 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - **Falta para ir para o site**: assinatura e notarização (conta Apple Developer dele, 99 USD/ano; sem ela instala-se pelo Terminal, com o
   `instalar.sh`, que tira a quarentena e assina localmente), um instalador a sério (.pkg ou .dmg), o separador YouTube (hoje é o WebView2,
   só Windows; no Mac seria o WKWebView), a atualização dentro do programa, e o Mac no fluxo «Versão» e na página de download.
-- Por decidir com ele: pôr o zip de teste num endereço do tonedraw.com (para mandar a quem tenha Mac sem conta no GitHub).
+- Ele disse «Sim» ao link (27/12): o fluxo «Mac: enviar» (`mac-enviar.yml`, à mão, com o número de uma execução do «Mac») põe o zip em
+  `tonedraw.com/download/Tonedraw-Mac-teste.zip`. **O site não tem ligação para ele**: é para ele mandar a quem tenha Mac.
 
 ## «Try the interface» no site (27/12/2026)
 
