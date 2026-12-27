@@ -33,9 +33,7 @@ feito e lançado. Nada decidido por fazer, a não ser:
 
 - Feito e publicado em tonedraw.com/try/ (ver o LEIA-ME). Regenerar as imagens a cada versão que mude o aspeto.
 - **Som** (pedido dele: «meter um sample de guitarra»): o leitor e o script estão feitos e publicados (ver o LEIA-ME); a página só
-  mostra o botão quando houver sons. Os 192 mp3 estão feitos mas **fora do git, à espera de ele os aprovar** (mandei-lhe quatro para
-  ouvir a 27/12). Quando disser que sim: pôr a pasta em `distribuir/site/try/som/`, commit e publicar. Se a sessão se perder,
-  voltam a fazer-se em 5 minutos com o `sons.py` (a DI é a `00 DI crua.wav` dele, que não está no git; os modelos são os livres do instalador).
+  mostra o botão quando houver sons. Ele aprovou os sons («Sim», 27/12) e os 192 mp3 estão em `distribuir/site/try/som/`, publicados. Refazem-se em 5 minutos com o `sons.py` (a DI é a `00 DI crua.wav` dele, que não está no git; os modelos são os livres do instalador).
 
 ## v1.15, lançada a 27/12/2026: os 100 beta testers
 
