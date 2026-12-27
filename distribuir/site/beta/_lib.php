@@ -114,6 +114,8 @@ function bt_codigo_limpo(string $s): string
 // --- Sessão, quem é, formulários ---------------------------------------------------------------------------
 function bt_https(): bool
 {
+    // No domínio próprio é sempre HTTPS (o .htaccess obriga), mesmo que o servidor atrás do CDN não o diga.
+    if (preg_match('/^(www\.)?tonedraw\.com$/i', (string) ($_SERVER['HTTP_HOST'] ?? ''))) return true;
     return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
 }
 function bt_base(): string   // «https://tonedraw.com/beta/»
