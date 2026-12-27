@@ -433,8 +433,10 @@ void desenhaBotao (juce::Graphics& g, juce::Rectangle<float> d, float valor, boo
                 const float a = juce::degreesToRadians (-135.0f + 270.0f * (float) i / 12.0f);
                 const auto ponto = juce::Rectangle<float> (dp, dp).withCentre (c + juce::Point<float> (std::sin (a), -std::cos (a)) * rp);
                 // (os apagados: no ambiente claro a cor dos trilhos, para o aceso se distinguir bem)
-                // (v1.14: a borda2, salvo onde ficou clara de mais para o aceso se distinguir — o Grafite novo —, que usa a borda)
-                g.setColour (i <= acesos && ! (i == 0 && valor <= 0.0f) ? corValor : ambienteClaro() ? trk : ambiente::contraste (corValor, borda2) >= 3.3 ? borda2 : borda);
+                // (v1.14: das duas bordas, a que mais se distingue do ponto aceso — no Grafite novo a borda2 ficou clara de mais)
+                g.setColour (i <= acesos && ! (i == 0 && valor <= 0.0f) ? corValor
+                             : ambienteClaro() ? trk
+                             : ambiente::contraste (corValor, borda2) >= ambiente::contraste (corValor, borda) ? borda2 : borda);
                 g.fillEllipse (ponto);
             }
             const auto disco = d.reduced (10.0f * s);
@@ -9980,11 +9982,8 @@ StageView::Menu StageView::styleMenu()
     // v0.88 (escolha do utilizador, 16/12/2026): o botão rotativo é o de aparelho (o de origem) ou o
     // anel com o número lá dentro; vale para o amp e para os pedais.
     // v0.89 (escolha do utilizador, 17/12/2026): o esquema de cores, escuro (o de origem) ou claro.
-    menu.addSectionHeader (T ("ESQUEMA DE CORES"));
-    for (const auto* id : { "grafite", "claro" })
-        for (size_t i = 0; i < disposicao::ambientes().size(); ++i)
-            if (juce::String (disposicao::ambientes()[i].id) == juce::String (id))
-                menu.addItem (idDoAmbiente + (int) i, juce::String (id) == "claro" ? T ("Claro") : T ("Escuro"), true, layout.ambiente == juce::String (id));
+    // v1.14 (pedido do utilizador, 27/12/2026: «elimina a possibilidade de escolha do light skin, esquece isso»): saiu do menu;
+    // fica sempre o escuro, e um «claro» gravado já não conta (Disposicao::deVar).
     menu.addSectionHeader (T ("BOTÕES ROTATIVOS"));
     menu.addItem (idDoBotao, T ("Botão de aparelho"), true, layout.potPedais != "arco");
     menu.addItem (idDoBotao + 1, T ("Anel com número"), true, layout.potPedais == "arco");

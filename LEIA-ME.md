@@ -4,6 +4,8 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
 
 ## Novidades da v1.14 (27/12/2026)
 
+- **Sem esquema claro** (pedido do utilizador, 27/12/2026: «elimina a possibilidade de escolha do light skin»): saiu das Options; fica
+  sempre o escuro, e um `Palco.json` que dizia «claro» abre no escuro. A paleta `claro` continua no código (as capturas e os testes usam-na).
 - **Afinador de cima**: afinado, mostra só uma bolinha verde (pedido do utilizador; antes escrevia «IN TUNE»).
 
 - **Cores novas no Grafite** (queixa do utilizador, 26/12/2026: «muito mono… aborrecido e às vezes difícil de ler»; escolheu a alternativa B de

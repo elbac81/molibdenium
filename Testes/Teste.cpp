@@ -15089,17 +15089,17 @@ int main (int argc, char** argv)
                 if (juce::String (lista[i].id) == "claro") iClaro = (int) i;
                 if (juce::String (lista[i].id) == "grafite") iEscuro = (int) i;
             }
-            const bool temEsquema = textos.contains (lingua::T ("ESQUEMA DE CORES")) && textos.contains (lingua::T ("Claro"))
-                                    && textos.contains (lingua::T ("Escuro"));
-            stage->styleMenu().escolhe (stage::StageView::idDoAmbiente + iClaro);
-            const auto claro = Disposicao::le (pastaJanela().getChildFile ("Palco.json"));
-            const bool ficouClaro = claro.ambiente == "claro" && stage::ambienteClaro()
-                                    && stage::colours::tx2.getPerceivedBrightness() < 0.3f;
-            stage->styleMenu().escolhe (stage::StageView::idDoAmbiente + iEscuro);
-            const auto escuro = Disposicao::le (pastaJanela().getChildFile ("Palco.json"));
-            const bool voltou = escuro.ambiente == "grafite" && ! stage::ambienteClaro();
-            std::printf ("      Esquema de cores: no menu %d, claro gravado %d, de volta ao escuro %d\n", (int) temEsquema, (int) ficouClaro, (int) voltou);
-            verifica (temEsquema && ficouClaro && voltou, "esquema de cores (v0.89): Escuro ou Claro nas Opções, fica gravado no Palco.json");
+            // v1.14 (pedido do utilizador, 27/12/2026: «elimina a possibilidade de escolha do light skin»): o esquema saiu das
+            // Opções; um Palco.json de antes que dizia «claro» abre no escuro.
+            juce::ignoreUnused (iClaro, iEscuro);
+            const bool semEsquema = ! textos.contains (lingua::T ("ESQUEMA DE CORES")) && ! textos.contains (lingua::T ("Claro"))
+                                    && ! textos.contains (lingua::T ("Escuro"));
+            auto* antigo = new juce::DynamicObject();
+            antigo->setProperty ("esquema", "claro");
+            const auto lido = Disposicao::deVar (juce::var (antigo));
+            const bool ficaEscuro = lido.ambiente == "grafite" && ! stage::ambienteClaro();
+            std::printf ("      Esquema de cores: fora do menu %d, um «claro» gravado abre no escuro %d\n", (int) semEsquema, (int) ficaEscuro);
+            verifica (semEsquema && ficaEscuro, "esquema de cores (v1.14): já não se escolhe nas Opções; fica sempre o escuro, mesmo com um «claro» gravado");
         }
         verifica (temBotoes && anel && aparelho, "menu Opções (v0.88): o botão rotativo escolhe-se (o de aparelho ou o anel com o número), para o amp e os pedais, e fica gravado");
 

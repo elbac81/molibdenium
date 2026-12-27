@@ -32,7 +32,7 @@ feito e lançado. Nada decidido por fazer, a não ser:
 ## v1.14, lançada a 27/12/2026
 
 - Ele escolheu a alternativa **B** das cores («Quero a B») e perguntou «quanto até isto sair para download?»: li como pedido para lançar e
-  lancei a 1.14 (BACKING TRACKS + cores B). O Grafite claro e o Live mode não levaram as cores da família: ver com ele se as quer lá.
+  lancei a 1.14 (BACKING TRACKS + cores B). O esquema claro saiu das Options a pedido dele (27/12/2026, «esquece isso»): não voltar a propor. O Live mode não levou as cores novas.
 
 - **Separador BACKING TRACKS** feito a pedido dele (ver o LEIA-ME). Mandei-lhe a captura. Por ver num PC: ficheiros MP3 e FLAC a sério (os testes
   só leem WAV), arrastar ficheiros para a janela, a caixa de escolher ficheiros, e o som com músicas verdadeiras a 75 % e 50 %.
