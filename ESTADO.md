@@ -29,6 +29,20 @@ feito e lançado. Nada decidido por fazer, a não ser:
   O «RAT Emissary» parece feito com um simulador de amp. **Não mexer sem ele dizer; não vender antes de resolver.**
 - A lista dos amps com uma linha por aparelho (mesma pasta + mesmo aparelho nos metadados: 634 → 74 linhas) ficou adiada por ele.
 
+## Por lançar (v1.15): os 100 beta testers (27/12/2026)
+
+- Feito e testado aqui: o site (`distribuir/site/beta/`) e a parte do programa (Options › Beta tester). Ver o LEIA-ME.
+- **Falta ele**: criar o cliente OAuth na Google Cloud e abrir a página da configuração com a chave que lhe dei no chat (não está em
+  lado nenhum do repositório). Enquanto não o fizer, a página diz «Sign-ups open soon» e o contador mostra 100.
+- **Não abrir as inscrições antes de a 1.15 estar publicada**: a página manda colar o código em Options › Beta tester, que só existe
+  a partir dela.
+- **Por medir** (visto nas capturas do site, 27/12): com o Tremolo ligado, o sinal de teste das capturas (`--niveis`) acende às
+  vezes o aviso do limitador da saída (depende de quantas voltas do relógio passam; sem o Tremolo nunca). Também com o binário da 1.13.
+  Pode ser só a compensação de volume do Tremolo a pôr os picos acima do som sem pedal com um sinal já forte: medir antes de mexer.
+- Por ver: o Google verdadeiro, o PHP no servidor (pasta `dados/` com escrita, `mail()`), e o pedido HTTPS do programa em Windows.
+- Ele perguntou se dá para ser de graça durante algum tempo e depois deixar de ser: respondi que sim para as versões novas (as já
+  publicadas ficam livres, AGPLv3). A página da inscrição diz «free while it is in beta».
+
 ## v1.14, lançada a 27/12/2026
 
 - Ele escolheu a alternativa **B** das cores («Quero a B») e perguntou «quanto até isto sair para download?»: li como pedido para lançar e
