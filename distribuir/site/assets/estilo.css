@@ -74,6 +74,13 @@ h1, h2, h3 { font-family: var(--titulo); font-weight: 650; letter-spacing: -0.02
 .ecra img { width: 100%; border-radius: 10px; box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.9), 0 0 0 1px var(--line); }
 
 /* O que há de novo: três frases numa fila, separadas por um fio */
+/* A faixa dos beta testers, por baixo do botão de descarregar (o número vem de beta/api.php) */
+.faixa-beta { margin-top: 40px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 30px; max-width: 760px; padding: 18px 24px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg2); text-decoration: none; }
+.faixa-beta:hover { border-color: var(--dim); }
+.faixa-beta__n { color: var(--muted); font-size: 16px; white-space: nowrap; }
+.faixa-beta__n strong { font: 650 44px/1 var(--titulo); color: var(--ligado); margin-right: 8px; font-variant-numeric: tabular-nums; }
+.faixa-beta__t { flex: 1 1 300px; color: var(--muted); font-size: 16px; line-height: 1.45; }
+.faixa-beta__t b { color: var(--fg); font-weight: 600; }
 .novo { padding-block: 70px 10px; display: grid; grid-template-columns: 150px 1fr; gap: 30px; }
 .novo h2 { font-size: 22px; font-weight: 600; color: var(--ambar); letter-spacing: 0; padding-top: 3px; }
 .novo ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 34px; }

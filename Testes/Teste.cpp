@@ -10,6 +10,7 @@
 #include "../Source/Atualizar.h"
 #include "../Source/Lingua.h"
 #include "../Source/Faixa.h"
+#include "../Source/Beta.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <algorithm>
 #include <chrono>
@@ -2739,6 +2740,22 @@ int main (int argc, char** argv)
                 // --fundo liso|madeira|metal (v0.83).
                 if (juce::String (argv[a]) == "--fundo" && a + 1 < argc)
                     e->getStageView()->setFundo (argv[a + 1]);
+                // --beta 0|1 (v1.15): a janela das Opções › Beta tester, por ligar (0) ou com um código ligado (1).
+                if (juce::String (argv[a]) == "--beta" && a + 1 < argc)
+                {
+                    const auto guarda = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste captura beta.json");
+                    guarda.deleteFile();
+                    e->getStageView()->ligaBeta (guarda, [] (const juce::String&, const juce::String&) { return juce::String ("{\"ok\":true,\"lugar\":37}"); });
+                    if (juce::String (argv[a + 1]).getIntValue() == 1)
+                    {
+                        e->getStageView()->getContaBeta()->liga ("TD-AB2C-D3EF-GH4J");
+                        e->getStageView()->getContaBeta()->esperaPedido();
+                    }
+                    e->getStageView()->abreBeta();
+                    if (auto* j = e->getStageView()->getJanelaBeta(); j != nullptr && juce::String (argv[a + 1]).getIntValue() == 1)
+                        j->campoFeedback().setText ("The Analog delay sounds great. The looper needs an undo button.");
+                    guarda.deleteFile();
+                }
                 // --faixas (v1.14): o separador BACKING TRACKS com três faixas de exemplo, a primeira carregada e um bocado a repetir.
                 if (juce::String (argv[a]) == "--faixas")
                 {
@@ -2959,6 +2976,65 @@ int main (int argc, char** argv)
                         if (juce::String (argv[b]) == "--marca-patch")
                             e->getStageView()->getFilaPatches().setMarca (juce::String (argv[b + 1]) == "gravar" ? stage::FilaPatches::Marca::gravar
                                                                            : juce::String (argv[b + 1]) == "ponto" ? stage::FilaPatches::Marca::ponto : stage::FilaPatches::Marca::desfazer);
+                }
+        // --mapa ficheiro.json (v1.15, para a página «Try the interface» do site): onde está, na captura, cada coisa em que
+        // se pode tocar (pedais, canais, separadores, o «+», a gaveta e o seu ON; no ecrã de juntar, cada pedal e o fechar).
+        for (int a = 5; a + 1 < argc; ++a)
+            if (juce::String (argv[a]) == "--mapa")
+                if (auto* e = dynamic_cast<BactoneEditor*> (editor.get()))
+                {
+                    auto* s = e->getStageView();
+                    auto r = [&] (juce::Component* c)
+                    {
+                        juce::Array<juce::var> v;
+                        if (c != nullptr && c->isVisible())
+                        {
+                            const auto b = editor->getLocalArea (c, c->getLocalBounds());
+                            v = { b.getX(), b.getY(), b.getWidth(), b.getHeight() };
+                        }
+                        return juce::var (v);
+                    };
+                    auto rf = [&] (juce::Component* dentro, juce::Rectangle<float> zona)
+                    {
+                        const auto b = editor->getLocalArea (dentro, zona.toNearestInt());
+                        return juce::var (juce::Array<juce::var> { b.getX(), b.getY(), b.getWidth(), b.getHeight() });
+                    };
+                    auto* raiz = new juce::DynamicObject();
+                    raiz->setProperty ("w", editor->getWidth());
+                    raiz->setProperty ("h", editor->getHeight());
+                    auto* pedais = new juce::DynamicObject();
+                    for (const auto& id : BactoneProcessor::pedaisDasFilas())
+                        if (auto* pill = s->getPill (id); pill != nullptr && pill->isVisible())
+                            pedais->setProperty (id, r (pill));
+                    raiz->setProperty ("pedais", juce::var (pedais));
+                    juce::Array<juce::var> canais;
+                    if (auto* combo = s->getAmpCombo())
+                    {
+                        for (int c = 0; c < 3; ++c)
+                            canais.add (rf (combo, combo->channelArea (c)));
+                        raiz->setProperty ("amp", r (combo));
+                    }
+                    raiz->setProperty ("canais", canais);
+                    raiz->setProperty ("gaveta", r (&s->getPainelPropriedades()));
+                    raiz->setProperty ("ligar", r (&s->getPainelPropriedades().getLigar()));
+                    raiz->setProperty ("abaRig", r (&s->getAbaRig()));
+                    raiz->setProperty ("abaFaixas", r (&s->getAbaFaixas()));
+                    raiz->setProperty ("abaYoutube", r (&s->getAbaYoutube()));
+                    raiz->setProperty ("mais", juce::Array<juce::var> { r (s->getAddButton (0)), r (s->getAddButton (1)) });
+                    if (auto* j = s->getJuntar())
+                    {
+                        auto* ecra = new juce::DynamicObject();
+                        auto* itens = new juce::DynamicObject();
+                        for (int i = 0; i < j->getIds().size(); ++i)
+                            itens->setProperty (j->getIds()[i], rf (j, j->area (i)));
+                        ecra->setProperty ("itens", juce::var (itens));
+                        ecra->setProperty ("escolhido", j->getEscolhido());
+                        for (auto* filho : j->getChildren())
+                            if (auto* botao = dynamic_cast<juce::Button*> (filho); botao != nullptr && botao->getName() == "x")
+                                ecra->setProperty ("fechar", r (botao));
+                        raiz->setProperty ("juntar", juce::var (ecra));
+                    }
+                    juce::File::getCurrentWorkingDirectory().getChildFile (juce::String::fromUTF8 (argv[a + 1])).replaceWithText (juce::JSON::toString (juce::var (raiz)));
                 }
         auto imagem = editor->createComponentSnapshot (editor->getLocalBounds());
         // --menu: desenha por cima a lista do botão Opções, como o JUCE a desenharia (v0.81).
@@ -6842,6 +6918,174 @@ int main (int argc, char** argv)
                       && (int) lido->picos.size() == faixa::numPicos && lido->picos[100] > 0.2f && faixa::eFaixa (wav) && ! faixa::eFaixa (pasta.getChildFile ("nota.txt")),
                   "faixa (v1.14): lê um WAV (mono passa aos dois lados), com o nome, a duração e os picos para o desenho");
         verifica (nada == nullptr && erroLixo.isNotEmpty(), "faixa (v1.14): um ficheiro que não é som não se lê e diz porquê");
+        pasta.deleteRecursively();
+    }
+
+    {
+        // (v1.15) Os beta testers: o código, o que se manda ao site e a conta dos minutos, com um site de faz de conta.
+        const auto pasta = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste beta");
+        pasta.deleteRecursively();
+        const auto guarda = pasta.getChildFile ("beta.json");
+        verifica (beta::limpa (" td-ab2c d3ef-gh4j ") == "TD-AB2C-D3EF-GH4J" && beta::limpa ("AB2CD3EFGH4J") == "TD-AB2C-D3EF-GH4J"
+                      && beta::limpa ("TD-AB2C").isEmpty() && beta::limpa ({}).isEmpty(),
+                  "beta (v1.15): o código lê-se como a pessoa o escrever (minúsculas, espaços, sem traços); o que não é um código fica vazio");
+        const auto corpo = beta::corpoUso ("TD-AB2C-D3EF-GH4J", "1.15", "Windows 11", 42, 99);
+        verifica (corpo == "codigo=TD-AB2C-D3EF-GH4J&versao=1.15&so=Windows%2011&aberto=42&tocado=42",
+                  "beta (v1.15): o que o programa manda é só o código, a versão, o Windows e os minutos (a tocar nunca mais do que aberto)");
+
+        struct Site
+        {
+            juce::StringArray pedidos;
+            juce::String resposta = "{\"ok\":true,\"lugar\":37}";
+            juce::CriticalSection tranca;
+        };
+        auto site = std::make_shared<Site>();
+        auto transporte = [site] (const juce::String& acao, const juce::String& c)
+        {
+            const juce::ScopedLock sl (site->tranca);
+            site->pedidos.add (acao + "?" + c);
+            return site->resposta;
+        };
+        auto quantos = [site] { const juce::ScopedLock sl (site->tranca); return site->pedidos.size(); };
+        auto ultimo = [site] { const juce::ScopedLock sl (site->tranca); return site->pedidos.isEmpty() ? juce::String() : site->pedidos[site->pedidos.size() - 1]; };
+        {
+            beta::Conta conta (guarda, transporte, "1.15", "Windows 11");
+            juce::Array<beta::Aviso> avisos;
+            conta.onAviso = [&] (beta::Aviso a) { avisos.add (a); };
+            // Sem código: não conta nem envia, por muito tempo que passe.
+            for (int i = 0; i < 4000; ++i)
+                conta.passo (1.0, true);
+            conta.esperaPedido();
+            verifica (quantos() == 0 && ! conta.ligado() && conta.estado().aberto == 0 && ! guarda.existsAsFile(),
+                      "beta (v1.15): sem código o programa não conta o uso nem manda nada ao site");
+            conta.liga ("isto não é um código");
+            const bool recusa = quantos() == 0 && avisos.contains (beta::Aviso::codigoErrado);
+            site->resposta = "{\"ok\":false,\"erro\":\"codigo\"}";
+            conta.liga ("td-zzzz-zzzz-zzzz");
+            conta.esperaPedido();
+            const bool errado = ! conta.ligado() && quantos() == 1 && ultimo() == "liga?codigo=TD-ZZZZ-ZZZZ-ZZZZ";
+            site->resposta = {};
+            avisos.clear();
+            conta.liga ("TD-AB2C-D3EF-GH4J");
+            conta.esperaPedido();
+            const bool semRede = ! conta.ligado() && avisos.contains (beta::Aviso::semRede);
+            site->resposta = "{\"ok\":true,\"lugar\":37}";
+            conta.liga ("TD-AB2C-D3EF-GH4J");
+            conta.esperaPedido();
+            verifica (recusa && errado && semRede && conta.ligado() && conta.estado().lugar == 37 && avisos.contains (beta::Aviso::ligado)
+                          && beta::Estado::le (guarda).codigo == "TD-AB2C-D3EF-GH4J",
+                      "beta (v1.15): ligar confere o código no site (o errado e a falta de rede dizem-se) e fica guardado com o número");
+
+            // 40 minutos aberto, 25 deles com guitarra: aos 30 manda o que tem; o resto fica por enviar.
+            const int antes = quantos();
+            for (int i = 0; i < 40 * 60; ++i)
+                conta.passo (1.0, i < 25 * 60);
+            conta.esperaPedido();
+            const bool mandou = quantos() == antes + 1 && ultimo() == "uso?codigo=TD-AB2C-D3EF-GH4J&versao=1.15&so=Windows%2011&aberto=30&tocado=25";
+            std::printf ("      Beta: %d pedido(s) em 40 min; o último «%s»; ficam por enviar %d min (%d a tocar)\n",
+                         quantos() - antes, ultimo().toRawUTF8(), conta.estado().aberto, conta.estado().tocado);
+            verifica (mandou && conta.estado().aberto == 10 && conta.estado().tocado == 0,
+                      "beta (v1.15): de meia em meia hora manda os minutos aberto e com guitarra, e desconta o que o site aceitou");
+            // Sem rede: o que não seguiu fica guardado para a vez seguinte.
+            site->resposta = {};
+            for (int i = 0; i < 30 * 60; ++i)
+                conta.passo (1.0, false);
+            conta.esperaPedido();
+            const bool ficou = conta.estado().aberto >= 39;
+            // O computador a dormir (um salto de horas no relógio) não conta como uso.
+            const int antesDoSono = conta.estado().aberto;
+            conta.passo (8.0 * 3600.0, true);
+            verifica (ficou && conta.estado().aberto <= antesDoSono + 1, "beta (v1.15): sem rede os minutos ficam para a vez seguinte; o computador a dormir não conta");
+            site->resposta = "{\"ok\":true}";
+            conta.feedback ("curto");
+            const bool curto = avisos.contains (beta::Aviso::feedbackCurto);
+            avisos.clear();
+            conta.feedback (juce::String::fromUTF8 ("O delay Analog soa muito bem & o looper precisa de desfazer."));
+            conta.esperaPedido();
+            verifica (curto && avisos.contains (beta::Aviso::feedbackEnviado) && ultimo().startsWith ("feedback?codigo=TD-AB2C-D3EF-GH4J&versao=1.15&texto=O%20delay")
+                          && ultimo().contains ("%26"),
+                      "beta (v1.15): o feedback segue com o código e a versão (curto de mais não segue)");
+        }
+        {
+            // Outra vez o programa: lê o que ficou e manda logo o que estava por enviar; se o site já não conhece o código, para.
+            site->resposta = "{\"ok\":true,\"lugar\":37}";
+            const int antes = quantos();
+            beta::Conta conta (guarda, transporte, "1.15", "Windows 11");
+            const bool leu = conta.ligado() && conta.estado().lugar == 37 && conta.estado().aberto >= 39;
+            conta.passo (1.0, true);
+            conta.esperaPedido();
+            const bool logo = quantos() == antes + 1 && ultimo().startsWith ("uso?") && conta.estado().aberto == 0;
+            site->resposta = "{\"ok\":false,\"erro\":\"codigo\"}";
+            for (int i = 0; i < 31 * 60; ++i)
+                conta.passo (1.0, true);
+            conta.esperaPedido();
+            const int depois = quantos();
+            for (int i = 0; i < 40 * 60; ++i)
+                conta.passo (1.0, true);
+            conta.esperaPedido();
+            verifica (leu && logo && ! conta.ligado() && quantos() == depois,
+                      "beta (v1.15): ao arrancar manda o que ficou por enviar; se o site já não conhece o código, deixa de contar e de enviar");
+            conta.desliga();
+            verifica (! guarda.existsAsFile() && conta.estado().codigo.isEmpty(), "beta (v1.15): desligar o código apaga-o do computador");
+        }
+        {
+            // No Palco: a entrada só existe no programa (depois de ligaBeta); a janela liga, mostra o número e manda feedback.
+            BactoneProcessor p;
+            p.prepareToPlay (48000.0, 256);
+            auto editor = abreEditor (p);
+            auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+            auto temEntrada = [&]
+            {
+                const auto opcoes = stage->styleMenu();   // (guardado: o iterador fica com uma referência ao menu)
+                for (juce::PopupMenu::MenuItemIterator it (opcoes.menu, true); it.next();)
+                    if (it.getItem().itemID == stage::StageView::idDoBeta)
+                        return true;
+                return false;
+            };
+            const bool noPlugin = ! temEntrada() && stage->getContaBeta() == nullptr;
+            site->resposta = "{\"ok\":true,\"lugar\":8}";
+            stage->ligaBeta (guarda, transporte);
+            const bool noPrograma = temEntrada();
+            stage->styleMenu().escolhe (stage::StageView::idDoBeta);
+            auto* janela = stage->getJanelaBeta();
+            bool abriu = janela != nullptr && janela->isVisible() && janela->campoCodigo().isVisible() && ! janela->campoFeedback().isVisible();
+            bool ligou = false, enviou = false, cabe = false, desligou = false;
+            if (abriu)
+            {
+                janela->campoCodigo().setText ("td ab2c d3ef gh4j");
+                janela->carregaLigar();
+                stage->getContaBeta()->esperaPedido();
+                ligou = stage->getContaBeta()->ligado() && janela->campoFeedback().isVisible() && ! janela->campoCodigo().isVisible();
+                janela->campoFeedback().setText ("The looper needs an undo button.");
+                janela->carregaEnviar();
+                stage->getContaBeta()->esperaPedido();
+                enviou = janela->mensagem() == lingua::T ("Enviado. Obrigado!") && janela->campoFeedback().isEmpty();
+                // Em três tamanhos de janela: os botões cabem no ecrã, têm altura para o dedo e não se sobrepõem.
+                cabe = true;
+                for (const auto& [w, h] : std::vector<std::pair<int, int>> { { 1000, 660 }, { 1400, 820 }, { 1600, 940 } })
+                {
+                    editor->setSize (w, h);
+                    const auto bs = janela->botoes();
+                    for (int i = 0; i < bs.size(); ++i)
+                    {
+                        if (! bs[i]->isVisible())
+                            continue;
+                        cabe = cabe && janela->getLocalBounds().contains (bs[i]->getBounds()) && bs[i]->getHeight() >= 44 && bs[i]->getWidth() >= 100;
+                        for (int j = i + 1; j < bs.size(); ++j)
+                            cabe = cabe && (! bs[j]->isVisible() || ! bs[i]->getBounds().intersects (bs[j]->getBounds()));
+                    }
+                    cabe = cabe && janela->getLocalBounds().contains (janela->campoFeedback().getBounds()) && janela->campoFeedback().getHeight() >= 80;
+                }
+                janela->carregaDesligar();
+                desligou = ! stage->getContaBeta()->ligado() && janela->campoCodigo().isVisible() && ! guarda.existsAsFile();
+            }
+            std::printf ("      Beta no Palco: plugin sem entrada %d, programa com entrada %d, abriu %d, ligou %d, enviou %d, cabe %d, desligou %d\n",
+                         (int) noPlugin, (int) noPrograma, (int) abriu, (int) ligou, (int) enviou, (int) cabe, (int) desligou);
+            verifica (noPlugin && noPrograma && abriu && ligou && enviou && cabe && desligou,
+                      "beta (v1.15): a entrada das Opções só existe no programa; a janela liga o código, manda feedback, cabe no ecrã e desliga");
+            stage->fechaBeta();
+            editor.reset();
+        }
         pasta.deleteRecursively();
     }
 

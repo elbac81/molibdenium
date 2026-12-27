@@ -1,0 +1,18 @@
+# tonedraw.com/beta — os ficheiros começados por _ e a pasta dos dados não se servem; as páginas não ficam em cache.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # (as regras da raiz não passam para aqui: esta pasta tem as suas) Sempre HTTPS e sem www, como no resto do site.
+  RewriteCond %{HTTP_HOST} ^(www\.)?tonedraw\.com$ [NC]
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !https
+  RewriteRule ^(.*)$ https://tonedraw.com/beta/$1 [R=301,L]
+  RewriteCond %{HTTP_HOST} ^www\.tonedraw\.com$ [NC]
+  RewriteRule ^(.*)$ https://tonedraw.com/beta/$1 [R=301,L]
+  RewriteRule (^|/)_[^/]*\.php$ - [R=404,L]
+  RewriteRule ^dados(/|$) - [R=404,L]
+</IfModule>
+<IfModule mod_headers.c>
+  <FilesMatch "\.php$">
+    Header set Cache-Control "no-store"
+  </FilesMatch>
+</IfModule>

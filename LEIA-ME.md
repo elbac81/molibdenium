@@ -2,6 +2,35 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Por lançar (v1.15): os 100 beta testers
+
+Pedido do utilizador (27/12/2026): «os primeiros 100 beta testers passam a ter para sempre de graça… inscrevem-se por Google… eu preciso
+saber se efetivamente usam o programa e dão feedback»; «com o countdown, se registar um, baixa logo um».
+
+- **Site** (`distribuir/site/beta/`, PHP simples com os dados em ficheiros; prefixo `bt_`; publica-se com o resto do site):
+  - `index.php`: os lugares que faltam (contador grande, que se acerta de 30 em 30 s), como funciona, «Sign up with Google» (com as
+    condições aceites) e, para quem já se inscreveu, o número, o **código** (`TD-XXXX-XXXX-XXXX`), o uso que o programa contou, o
+    feedback e «Delete my sign-up» (apaga tudo e devolve o lugar). Condições e privacidade em baixo. Quem só visita não leva cookies.
+  - `google.php`: a ida ao Google e a volta (só `openid email profile`). `api.php`: `?a=lugares` (o contador, também na página
+    inicial), e o que o programa manda por POST: `liga`, `uso`, `feedback`. `admin.php`: a página do dono (quem se inscreveu, dias e
+    minutos de uso, versão, feedback, «fica de graça», notas, tirar, CSV, abrir/fechar inscrições, emails). `setup.php?k=<chave>`: a
+    primeira configuração (cliente do Google; a conta que entra a seguir fica dona).
+  - Dados em `beta/dados/` **só no servidor** (cria-se sozinha, fechada por `.htaccess`, cada ficheiro com `<?php exit; ?>` à frente):
+    `config.php` (cliente do Google, donos, emails), `testers.php`, `limites.php`, `sessoes/`, `copias/` (14 dias). O envio do site
+    não lhes toca (só apaga o que saiu do git).
+  - **Nada de segredos no git** (o repositório é público): o cliente do Google escreve-se na página; a chave da configuração só o dono
+    a tem, e no código está o sha256 dela (`BT_SETUP_HASH`). Chave perdida: gerar outra, trocar o resumo e publicar.
+  - Limites: 100 lugares conferidos dentro da tranca; códigos errados 20 por hora por endereço; feedback 10 por dia por pessoa.
+  - Testes: `bash distribuir/testa-beta.sh` (um Google de faz de conta em `distribuir/beta-teste/`, dados numa pasta temporária;
+    40 verificações). **Nunca testado com o Google verdadeiro nem no servidor.**
+- **Programa** (`Source/Beta.h/.cpp`; só o programa, não o plugin): Options › **Beta tester…** abre a janela onde se cola o código.
+  Com ele ligado (`Documentos\Tonedraw\beta.json`), o relógio do Palco conta os minutos aberto e os minutos com guitarra (entrada
+  acima de −50 dB em metade do minuto) e manda-os de meia em meia hora, e ao arrancar o que ficou por enviar. O que sai é só o que está
+  em `beta::corpoUso`: código, versão, Windows, minutos. Sem código não conta nem envia. A janela também manda feedback e desliga o
+  código. Se o site deixar de conhecer o código, para. Dias contados em UTC pelo servidor.
+- Por decidir com ele: quantos dias de uso e quanto feedback chegam para «ficar de graça» (a página do dono mostra os números e ele
+  marca cada um à mão); contar também o uso no plugin (hoje só o programa conta).
+
 ## Novidades da v1.14 (27/12/2026)
 
 - **Sem esquema claro** (pedido do utilizador, 27/12/2026: «elimina a possibilidade de escolha do light skin»): saiu das Options; fica
