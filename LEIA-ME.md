@@ -2,6 +2,20 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## «Try the interface» no site (27/12/2026)
+
+Pedido do utilizador: «ter no site uma interface que no telemóvel e no computador desse para experimentar, mesmo que não desse som».
+
+- `distribuir/site/try/`: o ecrã verdadeiro em imagens tiradas do programa, com zonas onde se toca (`try.js`, sem bibliotecas). Como no
+  programa, um toque num pedal liga-o ou desliga-o e segurar abre os botões dele; mudam-se os canais, abre-se o BACKING TRACKS e o ecrã
+  de juntar um pedal (os 17, com o texto de cada um). Os botões rotativos não rodam e não há som (fica para a segunda fase: um sample
+  de guitarra gravado de antemão para cada combinação de efeitos).
+- As imagens fazem-se com `python3 distribuir/try/gerar.py build/linux/BactoneTeste` (82 imagens, 1,3 MB: a base, cada pedal em quatro
+  estados, a gaveta de cada pedal ligado e desligado, o amp de cada canal, e os ecrãs inteiros). O `--mapa ficheiro.json` das capturas
+  diz onde está cada coisa (pedais, canais, separadores, o «+», a gaveta e o seu ON, os pedais do ecrã de juntar): o `dados.json`.
+  **Correr outra vez a cada versão que mude o aspeto do Palco.**
+- No telemóvel ao alto o ecrã fica com 880 px e arrasta-se para os lados; deitado cabe.
+
 ## Por lançar (v1.15): os 100 beta testers
 
 Pedido do utilizador (27/12/2026): «os primeiros 100 beta testers passam a ter para sempre de graça… inscrevem-se por Google… eu preciso

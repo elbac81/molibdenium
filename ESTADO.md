@@ -29,6 +29,14 @@ feito e lançado. Nada decidido por fazer, a não ser:
   O «RAT Emissary» parece feito com um simulador de amp. **Não mexer sem ele dizer; não vender antes de resolver.**
 - A lista dos amps com uma linha por aparelho (mesma pasta + mesmo aparelho nos metadados: 634 → 74 linhas) ficou adiada por ele.
 
+## «Try the interface» no site (27/12/2026)
+
+- Feito e publicado em tonedraw.com/try/ (ver o LEIA-ME). Regenerar as imagens a cada versão que mude o aspeto.
+- **Segunda fase, pedida por ele** («ou até meter um sample que as pessoas pudessem meter efeitos», «meter um sample de guitarra»):
+  som. O plano que lhe disse: um riff da DI dele passado pelo programa (`--processa`) para cada combinação (canal × alguns pedais),
+  e a página toca o ficheiro do estado em que está, trocando sem parar. Mandar-lhe os sons para ouvir antes de irem para o site
+  (a DI é dele; só os quatro mp3 aprovados estão publicados). Por fazer.
+
 ## Por lançar (v1.15): os 100 beta testers (27/12/2026)
 
 - Feito e testado aqui: o site (`distribuir/site/beta/`) e a parte do programa (Options › Beta tester). Ver o LEIA-ME.
