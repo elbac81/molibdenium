@@ -21,7 +21,9 @@
 #include "NAM/wavenet/model.h"
 #include "NamWaveNetRapido.h"
 
-#if defined (__AVX2__)
+// (TONEDRAW_SEM_NAM_RAPIDO: compila sem o motor rápido, como nos Macs com chip Apple, para o experimentar noutra máquina.)
+#if defined (TONEDRAW_SEM_NAM_RAPIDO)
+#elif defined (__AVX2__)
  #define TONEDRAW_NAM_RAPIDO 1
  #include <immintrin.h>
 #elif defined (_M_X64) || defined (__SSE2__)
@@ -32,6 +34,11 @@
 namespace tonedraw
 {
     std::atomic<bool> namDeOrigem { false };
+   #if TONEDRAW_NAM_RAPIDO
+    bool namRapidoExiste() { return true; }
+   #else
+    bool namRapidoExiste() { return false; }
+   #endif
 }
 
 namespace nam
