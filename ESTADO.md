@@ -56,6 +56,13 @@ feito e lançado. Nada decidido por fazer, a não ser:
 
 ## v1.14, lançada a 27/12/2026
 
+- Publicada às 02:20 UTC (n.º 107, commit 90d5936; conferido no `versao.txt` do site). Leva o BACKING TRACKS, as cores B, a bolinha
+  verde do afinador e o esquema claro fora das Options.
+- **Por ver**: o fluxo «Memória» (ASan) ainda não acabou em nenhum commit com o leitor das faixas e o código dos beta testers (as
+  execuções foram sendo canceladas pelos pushes seguintes; a do 611b7f7 estava a correr às 03:45 UTC). Se falhar, corrigir primeiro.
+- **A 1.15 não foi lançada** (ele ainda não a pediu): o `main` já tem a entrada Options › Beta tester, mas o número no CMake continua
+  1.14.0. Ao lançar: subir para 1.15.0, entrada no `Novidades.h`, títulos do LEIA-ME/ESTADO, site («New in 1.15»), «Versão».
+
 - Ele escolheu a alternativa **B** das cores («Quero a B») e perguntou «quanto até isto sair para download?»: li como pedido para lançar e
   lancei a 1.14 (BACKING TRACKS + cores B). O esquema claro saiu das Options a pedido dele (27/12/2026, «esquece isso»): não voltar a propor. O Live mode não levou as cores novas.
 
