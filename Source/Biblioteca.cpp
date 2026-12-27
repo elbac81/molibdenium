@@ -385,6 +385,12 @@ juce::File pastaModelosDeOrigem()
                                .getChildFile ("Programs").getChildFile ("Tonedraw").getChildFile ("Modelos");
     if (instalado.isDirectory())
         return instalado;
+   #elif JUCE_MAC
+    // No Mac o instalar.sh deixa-os em ~/Library/Application Support/Tonedraw/Modelos (serve à aplicação e aos plugins).
+    const auto instalado = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+                               .getChildFile ("Application Support").getChildFile ("Tonedraw").getChildFile ("Modelos");
+    if (instalado.isDirectory())
+        return instalado;
    #endif
     return {};
 }

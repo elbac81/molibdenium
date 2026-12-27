@@ -42,6 +42,16 @@ instala "$APP" "$HOME/Applications"
 [ -d "$AU" ]  && instala "$AU"  "$HOME/Library/Audio/Plug-Ins/Components"
 [ -d "$VST" ] && instala "$VST" "$HOME/Library/Audio/Plug-Ins/VST3"
 
+# Os modelos NAM e as IR livres que vêm com o programa (a pasta "Modelos", ao lado deste script): ficam em
+# ~/Library/Application Support/Tonedraw/Modelos; o programa junta-os à tua biblioteca (Documentos/Tonedraw) ao abrir.
+if [ -d "Modelos" ]; then
+    DEST="$HOME/Library/Application Support/Tonedraw"
+    mkdir -p "$DEST"
+    rm -rf "$DEST/Modelos"
+    cp -R "Modelos" "$DEST/"
+    echo "  $DEST/Modelos"
+fi
+
 # O macOS guarda uma lista dos AU: isto obriga-o a procurar outra vez.
 killall -9 AudioComponentRegistrar 2>/dev/null || true
 

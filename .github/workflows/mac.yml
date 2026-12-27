@@ -27,9 +27,14 @@ jobs:
           killall -9 AudioComponentRegistrar || true
           auval -v aumf Bact Fial
 
+      # Os modelos NAM e as IR livres que vêm com o programa (os mesmos do instalador do Windows; não estão no git).
+      - name: Descarregar os modelos livres (cópia no tonedraw.com)
+        run: python3 distribuir/modelos-livres.py distribuir/modelos-livres
+
       - name: Juntar os ficheiros
         run: |
           mkdir -p "Tonedraw (Mac)"
+          cp -R distribuir/modelos-livres "Tonedraw (Mac)/Modelos"
           cp -R build-mac/Bactone_artefacts/Release/Standalone/*.app \
                 build-mac/Bactone_artefacts/Release/AU/*.component \
                 build-mac/Bactone_artefacts/Release/VST3/*.vst3 \
