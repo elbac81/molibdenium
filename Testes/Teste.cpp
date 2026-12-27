@@ -7116,7 +7116,11 @@ int main (int argc, char** argv)
         }
         novas.add (raiz.getChildFile ("fora").getChildFile ("nota.txt"));
         const bool vazia = pagina.quantas() == 0 && ! p.getLeitorFaixa().estado().ha && ! stage->trackEFicheiro();
+        // (o aviso «não deu para importar» do Palco é uma janela que ficava aberta até ao fim dos testes: aqui os erros leem-se do que a importa devolve)
+        const auto avisa = pagina.onErros;
+        pagina.onErros = nullptr;
         const auto erros = pagina.importa (novas);
+        pagina.onErros = avisa;
         const auto pasta = raiz.getChildFile ("Backing tracks");
         const bool juntou = pagina.quantas() == 2 && pagina.nome (0) == "Blues" && pagina.nome (1) == "Funk" && erros.size() == 1 && pasta.getChildFile ("Funk.wav").existsAsFile()
                             && p.getLeitorFaixa().estado().ha && p.getLeitorFaixa().estado().titulo == "Blues" && ! p.getLeitorFaixa().estado().toca && pagina.escolhida() == 0;
