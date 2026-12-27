@@ -433,7 +433,8 @@ void desenhaBotao (juce::Graphics& g, juce::Rectangle<float> d, float valor, boo
                 const float a = juce::degreesToRadians (-135.0f + 270.0f * (float) i / 12.0f);
                 const auto ponto = juce::Rectangle<float> (dp, dp).withCentre (c + juce::Point<float> (std::sin (a), -std::cos (a)) * rp);
                 // (os apagados: no ambiente claro a cor dos trilhos, para o aceso se distinguir bem)
-                g.setColour (i <= acesos && ! (i == 0 && valor <= 0.0f) ? corValor : ambienteClaro() ? trk : borda);   // (v1.14: era a borda2, que ficou clara de mais com as cores novas)
+                // (v1.14: a borda2, salvo onde ficou clara de mais para o aceso se distinguir — o Grafite novo —, que usa a borda)
+                g.setColour (i <= acesos && ! (i == 0 && valor <= 0.0f) ? corValor : ambienteClaro() ? trk : ambiente::contraste (corValor, borda2) >= 3.3 ? borda2 : borda);
                 g.fillEllipse (ponto);
             }
             const auto disco = d.reduced (10.0f * s);
