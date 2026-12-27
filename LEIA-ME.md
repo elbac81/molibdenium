@@ -8,21 +8,14 @@ Pedido do utilizador: «ter no site uma interface que no telemóvel e no computa
 
 - `distribuir/site/try/`: o ecrã verdadeiro em imagens tiradas do programa, com zonas onde se toca (`try.js`, sem bibliotecas). Como no
   programa, um toque num pedal liga-o ou desliga-o e segurar abre os botões dele; mudam-se os canais, abre-se o BACKING TRACKS e o ecrã
-  de juntar um pedal (os 17, com o texto de cada um). Os botões rotativos não rodam e não há som (fica para a segunda fase: um sample
-  de guitarra gravado de antemão para cada combinação de efeitos).
+  de juntar um pedal (os 17, com o texto de cada um). Os botões rotativos não rodam e não há som.
 - As imagens fazem-se com `python3 distribuir/try/gerar.py build/linux/BactoneTeste` (82 imagens, 1,3 MB: a base, cada pedal em quatro
   estados, a gaveta de cada pedal ligado e desligado, o amp de cada canal, e os ecrãs inteiros). O `--mapa ficheiro.json` das capturas
   diz onde está cada coisa (pedais, canais, separadores, o «+», a gaveta e o seu ON, os pedais do ecrã de juntar): o `dados.json`.
   **Correr outra vez a cada versão que mude o aspeto do Palco.**
 - No telemóvel ao alto o ecrã fica com 880 px e arrasta-se para os lados; deitado cabe.
-- **Som** (segunda fase, pedida a seguir: «meter um sample de guitarra»): `python3 distribuir/try/sons.py <BactoneTeste> <DI.wav> <pasta dos
-  modelos livres>` passa a mesma frase pelo programa (`--processa`) nas 192 combinações de 3 canais × 6 pedais (Octaver, Overdrive,
-  Chorus, Tremolo, Delay, Reverb) e grava `distribuir/site/try/som/c<canal>-<pedais>.mp3` (64 kbps, 7,85 s cada, 12 MB no total) e o
-  `som.json`. A frase vai duas vezes e fica a segunda volta, para as caudas darem a volta; o volume de cada canal acerta-se pelo som
-  sem pedais (−20 dB RMS) e os pedais ficam como saem. A página (`try.js`, `Som`) só mostra o «Play the guitar» se o `som/som.json`
-  existir; toca o mp3 do estado em que o ecrã está e, ao mudar, entra o novo no mesmo ponto da frase com uma passagem de 50 ms.
-  Compressor, NAM Pedal, Boost e EQ ligam-se no ecrã mas não entram nos sons (a página diz-o). **Os mp3 são feitos com a DI do
-  utilizador: só vão para o git depois de ele os aprovar.**
+- **Sem som** (decisão do utilizador, 27/12/2026: «tira as amostras do site. Não quero lá isso»). Houve um leitor com a frase de guitarra
+  gravada em cada combinação de canal e de pedais (192 mp3); saiu, com o script que os fazia. Está no histórico do git.
 
 ## Novidades da v1.15 (27/12/2026): os 100 beta testers
 
