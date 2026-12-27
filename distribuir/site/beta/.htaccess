@@ -1,0 +1,11 @@
+# tonedraw.com/beta — os ficheiros começados por _ e a pasta dos dados não se servem; as páginas não ficam em cache.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule (^|/)_[^/]*\.php$ - [R=404,L]
+  RewriteRule ^dados(/|$) - [R=404,L]
+</IfModule>
+<IfModule mod_headers.c>
+  <FilesMatch "\.php$">
+    Header set Cache-Control "no-store"
+  </FilesMatch>
+</IfModule>

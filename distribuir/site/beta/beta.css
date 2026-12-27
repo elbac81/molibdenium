@@ -1,0 +1,63 @@
+/* tonedraw.com/beta — o que a página dos beta testers junta ao estilo do site. */
+.beta-topo { padding-block: 48px 10px; }
+.beta-topo h1 { max-width: 16ch; font-size: clamp(40px, 6vw, 76px); }
+.sobre { margin: 0 0 14px; color: var(--ambar); font: 600 17px/1 var(--titulo); }
+.contador { margin-top: 34px; display: flex; align-items: baseline; gap: 16px; }
+.contador strong { font: 650 clamp(72px, 12vw, 132px)/0.9 var(--titulo); letter-spacing: -0.04em; color: var(--ligado); font-variant-numeric: tabular-nums; }
+.contador span { font-size: 22px; color: var(--muted); }
+.beta-passos { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 22px; padding-block: 44px 0; align-items: start; }
+.cartao { background: var(--bg2); border: 1px solid var(--line); border-radius: 14px; padding: 26px 28px 28px; }
+.cartao h2 { font-size: 24px; }
+.cartao h3 { font-size: 18px; margin-top: 26px; }
+.cartao p, .cartao ol { color: var(--muted); margin: 12px 0 0; }
+.cartao ol { padding-left: 22px; }
+.cartao li { margin-top: 10px; }
+.cartao strong { color: var(--fg); font-weight: 600; }
+.nota { font-size: 15px; color: var(--dim) !important; }
+.codigo { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.codigo code { font-size: 22px; letter-spacing: 0.04em; padding: 12px 14px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; user-select: all; overflow-wrap: anywhere; }
+.botao--pequeno { font-size: 16px; padding: 10px 18px; }
+.botao--perigo { background: #e5604f; color: #fff; }
+.botao--perigo:hover { background: #f07463; }
+button.botao { border: 0; cursor: pointer; font-family: inherit; }
+.ligacao { background: none; border: 0; padding: 0; color: var(--fg); font: inherit; text-decoration: underline; text-decoration-color: var(--dim); text-underline-offset: 4px; cursor: pointer; }
+.aceito { display: flex; gap: 10px; align-items: flex-start; margin: 16px 0 18px; color: var(--muted); font-size: 16px; line-height: 1.45; }
+.aceito input { margin-top: 4px; width: 18px; height: 18px; flex: none; accent-color: var(--ligado); }
+.ja { margin-top: 20px; font-size: 16px; color: var(--muted); }
+.cartao form label:not(.aceito) { display: block; margin-top: 16px; color: var(--muted); font-size: 15px; }
+textarea, input[type=text], input[type=email], input[type=password] {
+  display: block; width: 100%; margin: 8px 0 14px; padding: 12px 14px; background: var(--bg); color: var(--fg);
+  border: 1px solid var(--line); border-radius: 8px; font: 400 17px/1.5 var(--texto);
+}
+textarea:focus, input:focus { outline: 2px solid var(--ambar); outline-offset: 1px; }
+.escondido { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.numeros { display: flex; flex-wrap: wrap; gap: 14px 34px; margin: 16px 0 0; }
+.numeros dt { font-size: 14px; color: var(--dim); }
+.numeros dd { margin: 2px 0 0; font: 600 28px/1.1 var(--titulo); font-variant-numeric: tabular-nums; }
+.enviados { list-style: none; padding: 0; margin: 12px 0 0; }
+.enviados li { border-top: 1px solid var(--line); padding: 12px 0; color: var(--muted); font-size: 16px; overflow-wrap: anywhere; }
+.enviados time { color: var(--dim); font-size: 14px; margin-right: 8px; }
+.aviso { margin: 22px 0 0; padding: 14px 18px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg2); }
+.aviso--ok { border-color: var(--ligado); }
+.aviso--erro { border-color: #e5604f; }
+.beta-conta { display: flex; flex-wrap: wrap; gap: 14px 30px; align-items: flex-start; padding-block: 34px 0; color: var(--muted); font-size: 16px; }
+.beta-conta summary, .cartao summary { cursor: pointer; }
+.beta-conta details p { margin: 10px 0; max-width: 34em; }
+.cartao details { margin-top: 22px; }
+.beta-privacidade { padding-block: 90px 0; }
+.beta-privacidade > h2 { font-size: clamp(28px, 3.6vw, 40px); }
+.beta-admin { padding-block: 40px 0; }
+.beta-admin h1 { font-size: clamp(32px, 4.4vw, 52px); }
+.beta-admin .cartao { margin-top: 26px; }
+.acoes-admin { margin: 30px 0 12px; }
+.rola { overflow-x: auto; }
+.tabela { width: 100%; border-collapse: collapse; font-size: 16px; margin-top: 12px; }
+.tabela th { text-align: left; font-weight: 600; color: var(--dim); font-size: 14px; padding: 8px 14px 8px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.tabela td { padding: 10px 14px 10px 0; border-bottom: 1px solid var(--line); color: var(--muted); vertical-align: top; font-variant-numeric: tabular-nums; }
+.tabela td a { color: var(--fg); }
+.tabela small { color: var(--dim); }
+.tabela tr.este td { background: var(--bg2); }
+@media (max-width: 640px) {
+  .cartao { padding: 22px 20px 24px; }
+  .contador span { font-size: 18px; }
+}
