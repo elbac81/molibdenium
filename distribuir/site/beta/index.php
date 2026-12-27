@@ -131,7 +131,7 @@ if ($eu !== null) {
     <div><h3>What we keep</h3><p>From Google: your name, your email address and Google&#39;s number for your account. Nothing else: no contacts, no files, no password. From the program, only after you paste your code: the days it was used, the minutes it was open and the minutes with guitar signal, its version and your Windows version. And the feedback you write.</p></div>
     <div><h3>What we never see</h3><p>What you play, your recordings, presets, NAM models, IRs, backing tracks or any file on your computer. Without a beta code the program sends nothing about you.</p></div>
     <div><h3>Why, and for how long</h3><p>To know who the 100 testers are and whether they tested (your consent, which you can withdraw). We keep it while you are a beta tester and, if you earn the free versions, for as long as that right lasts.</p></div>
-    <div><h3>Your rights</h3><p>You can see everything on your page here, and delete it all with one button: &#8220;Delete my sign-up&#8221;. The data stays on Tonedraw&#39;s own server and is not shared or sold. This page uses one cookie, only after you sign in, to keep you signed in.<?php
+    <div><h3>Your rights</h3><p>You can see everything on your page here, and delete it all with one button: &#8220;Delete my sign-up&#8221;. The data stays on Tonedraw&#39;s own server and is not shared or sold. This page uses one cookie, only when you sign up or sign in, to keep you signed in.<?php
       echo $cfg['contacto'] !== '' ? ' Questions: <a href="mailto:' . bt_e($cfg['contacto']) . '">' . bt_e($cfg['contacto']) . '</a>.' : ' Questions: use the feedback box on your page.';
     ?> You can also complain to your data protection authority (in Portugal, the CNPD).</p></div>
   </div>
