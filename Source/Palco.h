@@ -1143,6 +1143,7 @@ namespace stage
         // (v0.85) Com o ecrã estreito os botões do arpejador não cabem todos: duas páginas e esta pílula.
         std::unique_ptr<PilulaTexto> paginaArp;
         inline static int paginaArpVista = 0;
+        inline static int paginaDelayVista = 0;   // (v1.22) o Delay passou a treze botões: numa janela estreita também vai a duas páginas
         std::vector<std::unique_ptr<AmpKnob>> knobs;
         std::vector<std::unique_ptr<FaderEq>> faders;
         juce::Rectangle<int> todosArea, direita;

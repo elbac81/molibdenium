@@ -6181,12 +6181,17 @@ void PainelPropriedades::mostra (const juce::String& novo)
     {
         passosArp = std::make_unique<PassosArpejo> (proc);
         addAndMakeVisible (*passosArp);
+    }
+    if (id == "ARPEJO" || id == "DELAY")
+    {
+        // (v1.22: também o Delay) Se os botões não chegam aos 44 px, vão a duas páginas e este botão troca de uma para a outra.
         paginaArp = std::make_unique<PilulaTexto> (juce::String::fromUTF8 ("MAIS ›"));
         paginaArp->botao = true;
-        paginaArp->setComponentID ("arp_pagina:");
+        paginaArp->setComponentID (id == "DELAY" ? "delay_pagina:" : "arp_pagina:");
         paginaArp->onClick = [this]
         {
-            paginaArpVista = 1 - paginaArpVista;
+            auto& vista = id == "DELAY" ? paginaDelayVista : paginaArpVista;
+            vista = 1 - vista;
             resized();
             repaint();
         };
@@ -7222,24 +7227,32 @@ void PainelPropriedades::resized()
         if (paginaArp != nullptr)
         {
             const bool cabem = (float) a.getWidth() / (float) knobs.size() - 22.0f >= 44.0f;
+            // (v1.22) No Delay a 1.ª página são os nove de sempre; na 2.ª, a Modulação e a 2.ª cabeça.
+            const size_t primeiros = id == "DELAY" ? 9 : 8;
+            const int vista = id == "DELAY" ? paginaDelayVista : paginaArpVista;
             paginaArp->setVisible (! cabem);
-            if (! cabem && knobs.size() > 8)
+            if (! cabem && knobs.size() > primeiros)
             {
                 vistos.clear();
                 for (size_t i = 0; i < knobs.size(); ++i)
                 {
-                    const bool nesta = paginaArpVista == 0 ? i < 8 : i >= 8;
+                    const bool nesta = vista == 0 ? i < primeiros : i >= primeiros;
                     knobs[i]->setVisible (nesta);
                     if (nesta)
                         vistos.push_back (knobs[i].get());
                 }
-                paginaArp->texto = juce::String::fromUTF8 (paginaArpVista == 0 ? "MAIS ›" : "‹ VOLTAR");
+                paginaArp->texto = juce::String::fromUTF8 (vista == 0 ? "MAIS ›" : "‹ VOLTAR");
                 paginaArp->px = 12.0f * k;
                 const int wP = paginaArp->larguraPara() + juce::roundToInt (12.0f * k);
-                auto faixa = passosArp->getBounds();
-                paginaArp->setBounds (faixa.removeFromRight (wP).withSizeKeepingCentre (wP, juce::roundToInt (28.0f * k)));
-                faixa.removeFromRight (juce::roundToInt (8.0f * k));
-                passosArp->setBounds (faixa);
+                if (passosArp != nullptr)
+                {
+                    auto faixa = passosArp->getBounds();
+                    paginaArp->setBounds (faixa.removeFromRight (wP).withSizeKeepingCentre (wP, juce::roundToInt (28.0f * k)));
+                    faixa.removeFromRight (juce::roundToInt (8.0f * k));
+                    passosArp->setBounds (faixa);
+                }
+                else   // (o Delay: no canto de cima, à direita, por cima dos botões)
+                    paginaArp->setBounds (direita.getRight() - wP, juce::roundToInt (5.0f * k), wP, juce::roundToInt (26.0f * k));
             }
             else
                 for (auto& kn : knobs)
