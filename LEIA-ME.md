@@ -44,8 +44,8 @@ histórico do git. Ficam no programa de testes as opções que ele usava (`--map
   «waiting for a chord», enquanto o pedal está ligado.
 - **Logótipo novo** (queixa do utilizador, com captura: «no pc tem muito mau aspecto assim como em todo o lado»; escolheu o «design c» de
   quatro): o nome na Bricolage Grotesque (a letra dos títulos do site, peso 760), «tone» claro e «draw» em âmbar, sem o botão no «o»
-  nem «GUITAR MODELER». `distribuir/site/logo.svg` e `Source/Logotipo.h` (as mesmas linhas). O ícone está por escolher (mandei-lhe doze
-  alternativas em três levas; a última: o «t» sobre âmbar com um traço que é um captador, um braço, uma ficha ou uma corda).
+  nem «GUITAR MODELER». `distribuir/site/logo.svg` e `Source/Logotipo.h` (as mesmas linhas). O ícone novo (o botão de amp de sempre sobre um fundo
+  grafite em degradê com duas ondas, ponteiro âmbar) escolheu-o depois e entra no programa na versão a seguir à 1.16.
 - **Dicas (tooltips)** (queixa do utilizador, com captura: «estes tooltips estão difíceis de ler»): eram as de origem do JUCE (negrito,
   centradas, fundo meio transparente, por cima dos botões). `look::GuitarLookAndFeel::drawTooltip`/`getTooltipBounds`: fundo opaco com
   contorno, letra normal de 15 px alinhada à esquerda, 340 px de largura, margens, e por baixo do rato (por cima se não couber).
