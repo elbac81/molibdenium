@@ -24,11 +24,16 @@ namespace resample
         static constexpr double passbandHz = 20000.0;    // plano até aqui (ou 45% da taxa baixa, se for menos)
         // Zeros de cada lado do sinc, contados à taxa mais baixa (a latência de cada sentido), para
         // essa taxa: os da fórmula de Kaiser, entre 8 e 64.
-        static int zeroCrossingsFor (double lowerRate);
+        static int zeroCrossingsFor (double lowerRate, double passband = passbandHz, double attenuation = attenuationDb);
+        // (v1.16) O filtro de quem toca em tempo real (a ida e volta dos modelos NAM): plano até aos 16 kHz e 80 dB fora da banda.
+        // Fica com menos de metade do comprimento: 18 amostras de atraso na ida e volta a 48 kHz em vez de 40 (0,46 ms a menos), e
+        // 20 em vez de 70 a 44,1 kHz. Acima dos 16 kHz desce até 2 dB aos 20 kHz; o aliasing dos modelos está 30 dB acima destes 80.
+        static constexpr double passbandTempoRealHz = 16000.0, attenuationTempoRealDb = 80.0;
 
         // Aloca: fora da thread de áudio. maxInput: o máximo de amostras numa chamada a process().
         // lowerRate: a mais baixa das duas taxas, em Hz (decide a banda e o comprimento).
-        void prepare (int64_t num, int64_t den, int maxInput, double lowerRate = 48000.0);
+        void prepare (int64_t num, int64_t den, int maxInput, double lowerRate = 48000.0,
+                      double passband = passbandHz, double attenuation = attenuationDb);
         void reset();   // volta ao silêncio, sem alocar
 
         // Recebe 'numInput' amostras (no máximo maxInput) e escreve em 'output' todas as que já
