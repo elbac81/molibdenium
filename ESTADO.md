@@ -59,6 +59,11 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - Ele pediu para eu ver o que podia melhorar no som; medi a cadeia toda (ver o LEIA-ME) e ele disse «Sim» ao limitador e à latência.
   Feito: o limitador de saída que baixa o volume em vez de cortar, o filtro curto dos modelos NAM (−0,46 ms) e, por queixa dele com
   captura, os tooltips redesenhados, com a opção de os desligar (Options › Tooltips), que ele pediu a seguir. **Por ouvir num PC**: o limitador com um patch alto de mais (aqui só medido).
+- **Auto-wah no loop** (pedido dele): feito (segue a guitarra de antes do amp). **Por ouvir** com guitarra e um amp de muito ganho.
+- **A 1.16 NÃO está lançada**: ele parou-me a meio (28/12, 00:26 UTC) quando eu ia montá-la, e a seguir pediu os convites, o Auto-wah,
+  tirar o «Try the interface» e queixou-se do logótipo. O trabalho da 1.16 está no ramo, num pull request por juntar; o site (convites,
+  sem o Try) publicou-se à parte, ainda com «New in 1.15». **Perguntar uma vez se lanço; não lançar sem ele dizer.**
+- **Logótipo**: queixou-se («no pc tem muito mau aspecto assim como em todo o lado», com captura do site). Por tratar: mostrar-lhe alternativas.
 - **Disse-lhe que a latência dos NAM dava para «quase eliminar» (0,8 ms); o que se tirou foi 0,46 ms** (filtro mais curto, mesma fase
   linear). Tirar o resto pedia filtros de fase mínima, que desalinham o som direto do pedal NAM com a Mistura: não se fez.
 - As amostras de som do «Try the interface» saíram do site a pedido dele («Não quero lá isso»): não voltar a propor som no site.

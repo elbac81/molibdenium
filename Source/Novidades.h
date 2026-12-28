@@ -26,6 +26,8 @@ namespace novidades
                   "And you can turn them off: Options, Tooltips (on by default)." },
                 { "Saída: um som alto de mais deixa de sair distorcido. O volume baixa sozinho quando passa do limite; os picos curtos ficam como eram.",
                   "Output: a sound that is too loud no longer comes out distorted. The level drops by itself past the limit; short peaks stay as they were." },
+                { "Auto-wah no loop: lá continua a seguir a força da palhetada (ouve a guitarra antes do amp) e filtra o som já com o amp.",
+                  "Auto-wah in the loop: there it still follows how hard you pick (it hears the guitar before the amp) and filters the sound after the amp." },
                 { "Modelos NAM com menos atraso: meio milissegundo a menos a 48 kHz e um milissegundo a 44,1 kHz, com o mesmo som.",
                   "NAM models with less delay: half a millisecond less at 48 kHz and one millisecond at 44.1 kHz, with the same sound." },
             } },

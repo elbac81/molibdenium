@@ -27,6 +27,12 @@ histórico do git. Ficam no programa de testes as opções que ele usava (`--map
   com 80 dB fora da banda (era plano até 20 kHz, 100 dB): 18 amostras em vez de 40 a 48 kHz (−0,46 ms) e 20 em vez de 70 a 44,1 kHz
   (−1,1 ms). Medido com três modelos: até 16 kHz o som e o aliasing ficam iguais; entre 18 e 20 kHz perde 0,1 dB. As IR continuam a
   reamostrar-se com o filtro de antes. Com um amp de muito ganho e coluna, o programa junta agora 1,6 ms (eram 2,1).
+- **Auto-wah no loop** (pedido do utilizador, 28/12/2026: «o auto wah devia dar para pôr no loop»). Já se podia arrastar para lá, mas levava
+  o aviso «MELHOR EM FRENTE» e funcionava mal: a envolvente ouvia o som que vinha do amp, que comprime (a força da palhetada perde-se).
+  Agora, no loop, o filtro mexe-se pela guitarra ouvida à entrada da fila (`fx::AutoWah::Ajustes::pelaGuitarra`, a do `ouveGuitarra` do
+  bloco) e filtra o som que chega do amp; em frente fica como era. Saiu o aviso (fica no Octaver), a ajuda do pedal diz que serve nos dois
+  sítios, e o ecrã de juntar um pedal diz quando o sítio que se queria está cheio («The loop is full: …»; antes só ficava apagado).
+  Medido com um «amp» que nivela tudo: no loop abre muito mais a tocar forte do que fraco; a ouvir só o amp abria sempre igual.
 - **Dicas (tooltips)** (queixa do utilizador, com captura: «estes tooltips estão difíceis de ler»): eram as de origem do JUCE (negrito,
   centradas, fundo meio transparente, por cima dos botões). `look::GuitarLookAndFeel::drawTooltip`/`getTooltipBounds`: fundo opaco com
   contorno, letra normal de 15 px alinhada à esquerda, 340 px de largura, margens, e por baixo do rato (por cima se não couber).
