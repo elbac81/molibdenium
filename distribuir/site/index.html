@@ -35,7 +35,6 @@
   <nav aria-label="Sections">
     <a href="#tour">Tour</a>
     <a href="#screen">The screen</a>
-    <a href="#listen">Listen</a>
     <a href="#features">Features</a>
     <a href="#install">Install</a>
     <a href="#questions">Questions</a>
@@ -94,42 +93,17 @@
     </div>
   </section>
 
-  <section class="seccao" id="listen">
-    <div class="wrap">
-      <h2>Hear it</h2>
-      <p>One guitar recorded straight in, played through Tonedraw with the models that come in the installer. Only the volume was matched.</p>
-      <ul class="sons">
-        <li>
-          <button type="button" class="toca" data-som="assets/sons/clean.mp3?v=1" aria-label="Play Clean"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="play" d="M8 5v14l11-7z"/><path class="pausa" d="M7 5h4v14H7zM14 5h4v14h-4z"/></svg></button>
-          <div><b>Clean</b><span>A light compressor and a touch of plate reverb.</span><i class="andamento"><i></i></i></div>
-        </li>
-        <li>
-          <button type="button" class="toca" data-som="assets/sons/crunch.mp3?v=1" aria-label="Play Crunch"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="play" d="M8 5v14l11-7z"/><path class="pausa" d="M7 5h4v14H7zM14 5h4v14h-4z"/></svg></button>
-          <div><b>Crunch</b><span>Amp and cabinet, with a small room.</span><i class="andamento"><i></i></i></div>
-        </li>
-        <li>
-          <button type="button" class="toca" data-som="assets/sons/lead.mp3?v=1" aria-label="Play Lead"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="play" d="M8 5v14l11-7z"/><path class="pausa" d="M7 5h4v14H7zM14 5h4v14h-4z"/></svg></button>
-          <div><b>Lead</b><span>High gain with delay and hall.</span><i class="andamento"><i></i></i></div>
-        </li>
-        <li>
-          <button type="button" class="toca" data-som="assets/sons/ambient.mp3?v=1" aria-label="Play Ambient"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="play" d="M8 5v14l11-7z"/><path class="pausa" d="M7 5h4v14H7zM14 5h4v14h-4z"/></svg></button>
-          <div><b>Ambient</b><span>The clean phrase again, now with chorus, delay and Shimmer.</span><i class="andamento"><i></i></i></div>
-        </li>
-      </ul>
-      <noscript><p><a href="assets/sons/clean.mp3">Clean</a> · <a href="assets/sons/crunch.mp3">Crunch</a> · <a href="assets/sons/lead.mp3">Lead</a> · <a href="assets/sons/ambient.mp3">Ambient</a></p></noscript>
-    </div>
-  </section>
-
   <section class="seccao" id="sound">
     <div class="wrap">
       <h2>Your NAM models and your IRs</h2>
       <p>Each channel, Clean, Crunch and Lead, plays a NAM (Neural Amp Modeler) capture of a real amplifier and its own cabinet IR. There are thousands of them, many free. Drag the <code>.nam</code> and <code>.wav</code> files onto the window; if a capture already includes the cabinet, Tonedraw notices and leaves the IR out.</p>
       <ol class="cadeia" aria-label="The signal chain">
         <li><b>Guitar</b><span>input</span></li>
-        <li class="frente"><b>In front</b><span>compressor, octaver, overdrive, NAM pedal, boost</span></li>
+        <li class="frente"><b>In front</b><span>compressor, octaver, overdrive, NAM pedal</span></li>
         <li class="amp"><b>Amp</b><span>gate and drive, your NAM model, EQ and master</span></li>
-        <li class="loop"><b>Effects loop</b><span>EQ, chorus, tremolo, delay, reverb</span></li>
+        <li class="loop"><b>Effects loop</b><span>EQ, chorus, delay, reverb</span></li>
         <li><b>Cabinet</b><span>the channel&#39;s IR</span></li>
+        <li><b>Outboard</b><span>two NAM captures of studio gear</span></li>
         <li><b>Out</b><span>level, DI recording</span></li>
       </ol>
     </div>
@@ -265,23 +239,6 @@
 fetch('beta/api.php?a=lugares', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
   if (typeof d.livres === 'number') document.getElementById('beta-livres').textContent = d.livres;
 }).catch(function () {});
-// «Hear it»: um som de cada vez; só se descarrega quando se toca.
-(() => {
-  let audio = null, atual = null;
-  const para = () => { if (audio) audio.pause(); if (atual) { atual.classList.remove('a-tocar'); atual.setAttribute('aria-label', atual.getAttribute('aria-label').replace('Pause', 'Play')); } };
-  document.querySelectorAll('.toca').forEach(b => b.addEventListener('click', () => {
-    if (b === atual && audio && !audio.paused) { para(); return; }
-    para();
-    if (b !== atual) {
-      if (atual) atual.closest('li').querySelector('.andamento i').style.width = '0';
-      audio = new Audio(b.dataset.som); atual = b;
-      const barra = b.closest('li').querySelector('.andamento i'), este = audio;
-      audio.addEventListener('timeupdate', () => { if (este.duration) barra.style.width = (100 * este.currentTime / este.duration) + '%'; });
-      audio.addEventListener('ended', () => { para(); barra.style.width = '0'; atual = null; });
-    }
-    audio.play().then(() => { b.classList.add('a-tocar'); b.setAttribute('aria-label', b.getAttribute('aria-label').replace('Play', 'Pause')); }).catch(para);
-  }));
-})();
 </script>
 <script>
 // A versão e os links do download leem-se do download/versao.txt, que a «Versão» do GitHub envia com os zips:
