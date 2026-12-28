@@ -68,7 +68,7 @@ feito e lançado. Nada decidido por fazer, a não ser:
   fim, «cinza, azul e preto»: ficou o **grafite ao preto com o ponteiro âmbar**. Rejeitou: letras («t» lembra a Thomann; «td» também
   não), guitarras desenhadas, fundos de cores vivas. `distribuir/site/icone.svg` (sem filtros nem recortes: o JUCE faz dele o ícone do
   programa e desenha-o igual ao browser, conferido com o `juceaide winicon`), `favicon.ico`, `icone-180.png`, `distribuir/instalador.ico`
-  e `logo.png`. **No site já; no programa e no instalador só na próxima versão** (a 1.16 foi montada antes).
+  e `logo.png`. No site desde logo; no programa e no instalador desde a **1.17**, que ele mandou lançar só para isso («Lançar com o ícone», 28/12).
 - Pedidos dele que foram na 1.16: seis lugares no loop (queria o Auto-wah e o pedal NAM lá), Octaver «200 Hz Nudge», o acorde
   do Arpeggiator no pedal e no painel. Perguntou «como importo um pedal?»: expliquei o pedal NAM («Choose a .nam file…»).
 - **Disse-lhe que a latência dos NAM dava para «quase eliminar» (0,8 ms); o que se tirou foi 0,46 ms** (filtro mais curto, mesma fase
