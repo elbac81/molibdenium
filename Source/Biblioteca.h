@@ -119,6 +119,9 @@ namespace biblioteca
     Categoria categoriaAutomatica (const Modelo&);
     // Um pedal (o filtro PEDAIS da lista): o "gear_type" diz "pedal" ou está numa pasta de pedais.
     bool ePedal (const Modelo&);
+    // (v1.19) Uma captura de material de estúdio (um pré, uma fita, um canal de mesa): o "gear_type" «studio» dos metadados do NAM
+    // («outboard» no Tone3000), ou um ficheiro numa pasta «Outboard» / «Estúdio».
+    bool eOutboard (const Modelo&);
 
     // "limpo", "crunch", "distorcido" (o que vai para o ficheiro) e o nome no ecrã ("Limpo"...).
     juce::String chaveCategoria (Categoria);

@@ -5034,8 +5034,13 @@ const juce::StringArray& BactoneProcessor::pedaisDasFilas()
 
 const juce::StringArray& BactoneProcessor::naFilaDeOrigem()
 {
-    static const juce::StringArray l { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "PEDAL NAM", "BOOST", "EQ", "CHORUS", "TREMOLO", "DELAY", "REVERB" };
+    // (v1.19: quatro por fila; o Boost e o Tremolo passam a esperar fora, com o «+»)
+    static const juce::StringArray l { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "PEDAL NAM", "EQ", "CHORUS", "DELAY", "REVERB" };
     static const juce::StringArray semFuzz = [] { auto c = l; c.removeString ("FUZZ"); return c; }();
+    static const juce::StringArray antes { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "PEDAL NAM", "BOOST", "EQ", "CHORUS", "TREMOLO", "DELAY", "REVERB" };
+    static const juce::StringArray antesSemFuzz = [] { auto c = antes; c.removeString ("FUZZ"); return c; }();
+    if (filasDeAntes)
+        return fuzzDisponivel ? antes : antesSemFuzz;
     return fuzzDisponivel ? l : semFuzz;
 }
 
@@ -5116,7 +5121,25 @@ juce::StringArray BactoneProcessor::getNaFila (int fila) const
 void BactoneProcessor::leNaFilaDoEstado (bool deOrigem)
 {
     if (! deOrigem && params.state.hasProperty ("naFila"))
+    {
+        // (v1.19) Cabem quatro por fila: numa fila de antes com mais, saem os desligados a mais, primeiro os que já não são de
+        // origem (o Boost, o Tremolo) e depois do fim para o princípio. Os ligados ficam todos.
+        for (int fila = 0; fila < 2 && ! filasDeAntes; ++fila)
+        {
+            auto l = getNaFila (fila);
+            for (const bool soOsDeFora : { true, false })
+                for (int i = l.size(); --i >= 0 && l.size() > lugaresDaFila (fila);)
+                {
+                    const char* on = pedalOnParam (l[i]);
+                    if (on != nullptr && params.getRawParameterValue (on)->load() < 0.5f && (! soOsDeFora || ! naFilaDeOrigem().contains (l[i])))
+                    {
+                        setNaFila (l[i], false);
+                        l.remove (i);
+                    }
+                }
+        }
         return;
+    }
     // Um estado sem filas (novo, ou de até à v0.35): os de origem. Num de antes, os ligados têm a
     // prioridade: cada fila fica com os ligados e enche-se até maxNaFila com os de origem (que estão
     // desligados). Com mais ligados do que lugares, ficam todos (ver getNaFila).

@@ -54,7 +54,15 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - Por ver no servidor: se o `mail()` entrega (avisos a ele e convites); se não, manda os convites do email dele («Abrir no meu email»).
 - **«Try the interface»**: tirado do site a pedido dele (primeiro o som, depois a página). Não voltar a propor.
 
-## Outboard gear a seguir à coluna (pedido de 28/12/2026; por fazer, à espera de ele acabar o desenho)
+## Outboard: programado (v1.19, 28/12/2026), por lançar
+
+- Ele disse «já editei o artifact, programa o outboard», mas o artifact estava byte a byte como eu o deixei (as alterações dele não
+  ficaram gravadas). Programei a proposta B que ele escolheu: o som (duas unidades NAM a seguir à coluna) e o ecrã (quatro pedais por
+  fila, duas unidades de rack à direita). Ver o LEIA-ME. **Falta**: ele mostrar-me o que mudou no desenho (uma captura de ecrã chega);
+  lançar a 1.19 só quando ele disser; depois refazer as capturas e o vídeo do site (ainda com seis por fila).
+- Decidi sem ele (disse-lho): num patch de antes com mais de quatro pedais numa fila saem os desligados a mais e os ligados ficam todos.
+
+## Outboard gear a seguir à coluna (pedido de 28/12/2026): a análise
 
 - Pedido: «quero meter feature outboard gear, a seguir à coluna… NAMs de outboard gear». Escolheu, de várias maquetes, **quatro pedais por
   fila (em frente e no loop) e, no espaço que sobra à direita, duas unidades de rack em série** (proposta B). Quis editar ele o ecrã:

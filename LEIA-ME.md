@@ -9,6 +9,32 @@ mandou tirar primeiro o som («Não quero lá isso») e depois a página toda (�
 `distribuir/site/try/`, o botão e a ligação da página inicial, a entrada do sitemap e o gerador `distribuir/try/gerar.py`. Está tudo no
 histórico do git. Ficam no programa de testes as opções que ele usava (`--mapa`, `--faixas`, `--beta`). **Não voltar a propor.**
 
+## Novidades da v1.19 (28/12/2026, por lançar)
+
+- **Outboard** (pedido do utilizador: «quero meter feature outboard gear, a seguir à coluna… NAMs de outboard gear»; escolheu a
+  proposta B de várias maquetes: «apenas 4 pedais disponíveis para o front of amp e loop, e com o espaço que ganharmos metemos o
+  outboard», duas unidades em série). **O som**: `BactoneProcessor::Outboard` × 2 (`numOutboards`), cada uma com um `CapturaPedal` e
+  um `fx::Overdrive` no modo captura (o motor do pedal NAM: o som direto espera pelo atraso do modelo; ligar, desligar e trocar não
+  estalam), em `processaOutboards`, logo a seguir a `processaCabine` e antes do Master (ali o som é mono; com o loop antes da coluna
+  o lado estéreo passa ao lado). Parâmetros `outbN_on`, `outbN_drive` (5 = como foi captado; ±12 dB a entrar no modelo, e o Nível
+  desce o mesmo: muda a cor, não o volume), `outbN_mix`, `outbN_level` (sem botão no ecrã: para a automação). O estado guarda os
+  caminhos (`outboard1`, `outboard2`); sem o ficheiro neste PC a unidade fica vazia. A latência do modelo soma-se à do programa.
+  Num A2 toca o Full ou o Lite dos canais. Custo medido (programa inteiro, % de um núcleo, bloco de 128): cada captura A2 Full
+  +4,8 %, A2 Lite +1,1 %.
+- **O ecrã**: `stage::UnidadeOutboard` (no `PainelColuna.cpp`), duas, nos 30 % da direita das filas: nome da unidade e ON / OFF, o
+  medidor desenhado (o ponteiro é o Drive), o nome da captura (um toque abre o menu: as capturas, «Sem captura», «Escolher um
+  ficheiro .nam…»), ‹ › e os botões Drive e Mix. As capturas da lista são as da biblioteca marcadas como de estúdio
+  (`biblioteca::eOutboard`: `gear_type` «studio» ou uma pasta «Outboard» / «Estúdio»); sem nenhuma, as da pasta da que lá está.
+  Numa janela pequena a unidade arruma-se de outra maneira (os ‹ › ao lado do nome, sem medidor). No Live mode só o ON / OFF responde.
+- **Quatro pedais por fila** (`lugaresDaFila` 4; de origem Compressor, Octaver, Overdrive, pedal NAM | EQ, Chorus, Delay, Reverb; o
+  Boost e o Tremolo esperam no «+»). Um estado ou preset de antes com mais de quatro numa fila: saem os desligados a mais (primeiro os
+  que já não são de origem); os ligados ficam todos, mais estreitos. `BactoneProcessor::filasDeAntes` (só nos testes) repõe as filas
+  de seis e esconde o outboard: os testes de até à v1.18 correm assim e os de agora estão no `TesteOutboard.h`.
+- **Capturas**: `BactoneTeste --captura … --outboard` carrega duas capturas de exemplo (nomes inventados).
+- **Por fazer / por ver**: as alterações que o utilizador fez no artifact do desenho não ficaram gravadas (o artifact estava igual ao
+  que lá pus): o ecrã segue a maquete B que ele escolheu. Nunca ouvido com uma captura verdadeira (os testes usam modelos lineares).
+  Por ver num PC. O site, o vídeo e as capturas do site ainda mostram as filas de seis.
+
 ## Novidades da v1.18 (28/12/2026)
 
 - **Compressor: o Tom** (o utilizador pediu «melhora outro pedal»; escolhi o Compressor, o único dos pedais sem o botão que os de topo

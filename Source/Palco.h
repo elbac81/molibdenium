@@ -685,6 +685,40 @@ namespace stage
         bool aberto = false, carregado = false;
     };
 
+    // (v1.19) Uma unidade do outboard, à direita das filas dos pedais (escolha do utilizador: quatro pedais por fila e, no
+    // espaço que sobra, duas unidades de rack em série): o nome da captura (um toque abre o menu), ‹ ›, o ON / OFF e os
+    // botões Drive e Mistura. O ponteiro do medidor desenhado mostra quanto se empurra o aparelho (o Drive).
+    class UnidadeOutboard : public juce::Component
+    {
+    public:
+        UnidadeOutboard (int unidade, juce::RangedAudioParameter& drive, juce::RangedAudioParameter& mix);
+        void set (const juce::String& nome, bool temCaptura, bool ligada);
+        void refresh();        // os botões (e o ponteiro)
+        bool locked = false;   // o Live mode: só o ON / OFF responde
+        std::function<void()> onLigar, onMenu;
+        std::function<void (int)> onPasso;
+        void paint (juce::Graphics&) override;
+        void resized() override;
+        void mouseDown (const juce::MouseEvent&) override;
+        void mouseUp (const juce::MouseEvent&) override;
+        // Para os testes.
+        PilulaTexto& getLigar() { return ligar; }
+        PilulaTexto& getPasso (int dir) { return dir < 0 ? anterior : seguinte; }
+        AmpKnob& getKnob (int i) { return *knobs[(size_t) juce::jlimit (0, 1, i)]; }
+        const juce::String& getNome() const { return nome; }
+        bool temCaptura() const { return tem; }
+        juce::Rectangle<float> getZonaNome() const { return texto; }
+
+    private:
+        int unidade = 0;
+        juce::String nome;
+        bool tem = false, carregado = false;
+        float ponteiro = 0.5f, k = 1.0f;
+        PilulaTexto ligar, anterior, seguinte;
+        std::array<std::unique_ptr<AmpKnob>, 2> knobs;
+        juce::Rectangle<float> medidor, cima, texto;
+    };
+
     // A faixa por baixo das filas com o painel da coluna aberto (v0.53): o canal escolhido e as ações
     // dele (Escolher IR, Importar IR, Sem IR) e copiar a coluna para os outros dois canais.
     class FaixaColuna : public juce::Component
@@ -1883,6 +1917,9 @@ namespace stage
         int canalDaColuna() const;   // o canal escolhido no painel (de origem, o que toca)
         PainelColuna& getPainelColuna() { return painelColuna; }
         CartaoColuna& getCartaoColuna() { return cartaoColuna; }
+        UnidadeOutboard& getOutboard (int unidade) { return *outboard[(size_t) juce::jlimit (0, BactoneProcessor::numOutboards - 1, unidade)]; }
+        void passoOutboard (int unidade, int dir);   // ‹ › de uma unidade
+        std::vector<juce::File> capturasDoOutboard (int unidade) const;   // as da biblioteca; sem nenhuma, as da pasta da que lá está
         FaixaColuna& getFaixaColuna() { return faixaColuna; }
         // Abre o tone3000.com no browser (21/12/2026: sem a ligação à API).
         void abreTone3000();
@@ -2038,6 +2075,7 @@ namespace stage
         void showCabMenu();
         struct Menu { juce::PopupMenu menu; std::function<void (int)> escolhe; };
         Menu capturaMenu();   // MAIS OPÇÕES da lista dos pedais (o pedal NAM)
+        Menu outboardMenu (int unidade);   // (v1.19) o menu de uma unidade do outboard
         void passoCaptura (int dir);   // ‹ › do pedal NAM
         std::unique_ptr<juce::FileChooser> escolheCaptura;
         Menu ampMenu (int amp, bool soOpcoes = false);
@@ -2172,6 +2210,9 @@ namespace stage
         PedalDesenhado pedalDesenhado;
         PainelColuna painelColuna;
         CartaoColuna cartaoColuna;
+        std::array<std::unique_ptr<UnidadeOutboard>, BactoneProcessor::numOutboards> outboard;   // (v1.19)
+        std::unique_ptr<juce::FileChooser> escolheOutboard;
+        void refreshOutboard();
         FaixaColuna faixaColuna;
         FilaPatches filaPatches;   // (v0.73)
     public:

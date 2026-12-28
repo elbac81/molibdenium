@@ -538,11 +538,17 @@ public:
     // (desligados) e voltam com o «+». Vai no estado e nos presets (propriedade "naFila"), com a
     // ordem: um patch guarda os pedais e o sítio de cada um. Os ids são os da ordem e mais "EQ"
     // (o EQ gráfico, na fila do seu "geq_pos"), "DELAY" e "REVERB" (no fim do loop).
-    static constexpr int maxNaFila = 5;
+    // (v1.19, escolha do utilizador: «apenas 4 pedais disponíveis para o front of amp e loop, e com o espaço que ganharmos metemos
+    // o outboard») Quatro por fila. Um estado ou preset de antes com mais: os desligados a mais saem da fila (ficam à espera, com o
+    // «+»); os ligados ficam todos (nenhum som se esconde), e a fila mostra-os mais estreitos.
+    // filasDeAntes (só os testes de até à v1.18 a ligam, como o botoesComoAntes): as filas de antes, com cinco de origem e seis
+    // lugares, e sem o outboard no ecrã. O que esses testes verificam (ordem, arrastar, gavetas, presets) é o mesmo código.
+    static inline bool filasDeAntes = false;
+    static int maxNaFila() { return filasDeAntes ? 5 : 4; }
     // v1.06: em frente cabem seis (com o pedal NAM a fila de origem já tem cinco, e o «+» tem de ter lugar).
     // v1.16 (pedido do utilizador: o Auto-wah e o pedal NAM «deviam dar para pôr no loop»; a fila do loop já vinha cheia de origem,
     // sem o «+»): no loop também cabem seis.
-    static int lugaresDaFila (int) { return maxNaFila + 1; }
+    static int lugaresDaFila (int) { return filasDeAntes ? 6 : 4; }
     static const juce::StringArray& pedaisDasFilas();   // todos, pela ordem de sempre
     // A fila de um pedal: 0 em frente, 1 no loop (o EQ: em frente só com "geq_pos" Frente).
     int filaDe (const juce::String& id) const;

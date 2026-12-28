@@ -149,3 +149,176 @@ static void testaOutboard (double sr, int bloco)
     }
     pasta.deleteRecursively();
 }
+
+// (v1.19) O ecrã de agora: quatro pedais por fila e as duas unidades do outboard à direita. Os testes de antes correm com as filas
+// de seis (BactoneProcessor::filasDeAntes); aqui ligam-se as de agora, sem o Fuzz, como o programa sai.
+static void testaOutboardNoEcra (double sr, int bloco)
+{
+    struct DeAgora
+    {
+        const bool filas = BactoneProcessor::filasDeAntes, fuzz = BactoneProcessor::fuzzDisponivel;
+        DeAgora() { BactoneProcessor::filasDeAntes = false; BactoneProcessor::fuzzDisponivel = false; }
+        ~DeAgora() { BactoneProcessor::filasDeAntes = filas; BactoneProcessor::fuzzDisponivel = fuzz; }
+    } deAgora;
+    std::printf ("\n--- v1.19: quatro pedais por fila e o outboard no ecrã ---\n");
+
+    // 1. De origem: quatro em frente e quatro no loop. Um estado de antes, com cinco por fila: os desligados a mais saem (primeiro
+    // o Boost e o Tremolo, que deixaram de ser de origem); os ligados ficam todos.
+    auto comFilas = [&] (const char* naFila, std::initializer_list<const char*> ligados)
+    {
+        BactoneProcessor molde;
+        auto t = molde.params.copyState();
+        t.setProperty ("naFila", naFila, nullptr);
+        for (const char* id : ligados)
+            t.getChildWithProperty ("id", id).setProperty ("value", 1.0f, nullptr);
+        juce::MemoryBlock m;
+        juce::AudioProcessor::copyXmlToBinary (*t.createXml(), m);
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        p.setStateInformation (m.getData(), (int) m.getSize());
+        return p.getNaFila (0).joinIntoString (",") + " | " + p.getNaFila (1).joinIntoString (",");
+    };
+    {
+        BactoneProcessor p;
+        const auto origem = p.getNaFila (0).joinIntoString (",") + " | " + p.getNaFila (1).joinIntoString (",");
+        const char* deAntes = "COMPRESSOR,OCTAVER,OVERDRIVE,PEDAL NAM,BOOST,EQ,CHORUS,TREMOLO,DELAY,REVERB";
+        const auto desligados = comFilas (deAntes, {});
+        const auto comDois = comFilas (deAntes, { "boost_on", "trem_on" });
+        const auto todos = comFilas (deAntes, { "comp_on", "oct_on", "od_on", "nam_on", "boost_on" });
+        std::printf ("      Filas de origem [%s]; de antes desligados [%s]; com o Boost e o Tremolo ligados [%s]; cinco ligados em frente [%s]\n",
+                     origem.toRawUTF8(), desligados.toRawUTF8(), comDois.toRawUTF8(), todos.toRawUTF8());
+        verifica (origem == "COMPRESSOR,OCTAVER,OVERDRIVE,PEDAL NAM | EQ,CHORUS,DELAY,REVERB" && BactoneProcessor::lugaresDaFila (0) == 4 && BactoneProcessor::lugaresDaFila (1) == 4,
+                  "filas (v1.19): de origem quatro em frente (Compressor, Octaver, Overdrive, pedal NAM) e quatro no loop (EQ, Chorus, Delay, Reverb)");
+        verifica (desligados == origem, "filas (v1.19): um estado de antes com cinco por fila, tudo desligado, fica com os quatro de origem");
+        verifica (comDois.contains ("BOOST") && comDois.contains ("TREMOLO") && comDois.upToFirstOccurrenceOf (" | ", false, false).containsChar (',')
+                  && juce::StringArray::fromTokens (comDois.upToFirstOccurrenceOf (" | ", false, false), ",", {}).size() == 4
+                  && juce::StringArray::fromTokens (comDois.fromFirstOccurrenceOf (" | ", false, false), ",", {}).size() == 4,
+                  "filas (v1.19): os pedais ligados ficam na fila e sai um desligado para dar os quatro");
+        verifica (juce::StringArray::fromTokens (todos.upToFirstOccurrenceOf (" | ", false, false), ",", {}).size() == 5,
+                  "filas (v1.19): com cinco ligados numa fila ficam os cinco (nenhum som se esconde)");
+    }
+
+    // 2. No ecrã, em quatro tamanhos de janela: as unidades à direita das filas, dentro da janela, sem tapar nada; os botões e as
+    // setas com tamanho para se usarem; filas cheias sem «+».
+    auto pasta = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("TonedrawTesteOutboardEcra");
+    pasta.deleteRecursively();
+    const auto um = criaModeloNam (pasta.getChildFile ("Canal de mesa quente.nam"), "Canal de mesa quente", "studio", {}, 0.5);
+    const auto dois = criaModeloNam (pasta.getChildFile ("Fita a 15 ips.nam"), "Fita a 15 ips", "studio", {}, 0.5);
+    {
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        juce::String erro;
+        p.loadOutboard (0, um, erro);
+        juce::StringArray problemas;
+        for (const auto& [w, h] : { std::pair<int, int> { 1000, 660 }, { 1100, 700 }, { 1400, 820 }, { 1600, 940 }, { 2400, 1400 } })
+        {
+            editor->setSize (w, h);
+            stage->refresh ({}, {}, {}, {});
+            const auto onde = juce::String (w) + "x" + juce::String (h) + ": ";
+            const auto coluna = stage->getCartaoColuna().getBounds();
+            for (int u = 0; u < BactoneProcessor::numOutboards; ++u)
+            {
+                auto& un = stage->getOutboard (u);
+                const auto b = un.getBounds();
+                if (! un.isVisible() || ! stage->getLocalBounds().contains (b) || b.getWidth() < 240 || b.getHeight() < 56)
+                    problemas.add (onde + "unidade " + juce::String (u + 1) + " fora da janela ou pequena");
+                if (std::abs (b.getRight() - coluna.getRight()) > 3)
+                    problemas.add (onde + "unidade " + juce::String (u + 1) + " não alinha com a coluna");
+                for (int c = 0; c < 2; ++c)
+                {
+                    for (const auto& id : stage->filaNoEcra (c))
+                        if (auto* pill = stage->getPill (id); pill != nullptr && pill->getBounds().reduced (4).intersects (b))
+                            problemas.add (onde + "unidade " + juce::String (u + 1) + " por cima do pedal " + id);
+                    if (stage->getAddButton (c)->isVisible())
+                        problemas.add (onde + "fila cheia com o «+» à vista");
+                }
+                for (int i = 0; i < 2; ++i)
+                {
+                    auto& kn = un.getKnob (i);
+                    if (! un.getLocalBounds().contains (kn.getBounds()) || kn.diametro() < (h >= 820 ? 44.0f : 26.0f) || ! kn.nomeCabe())
+                        problemas.add (onde + "botão " + kn.getName() + " pequeno ou cortado (" + juce::String (kn.diametro(), 1) + ")");
+                }
+                for (const int dir : { -1, 1 })
+                    if (auto& s = un.getPasso (dir); ! un.getLocalBounds().contains (s.getBounds()) || s.getWidth() < 28 || s.getHeight() < 24
+                                                       || s.getBounds().intersects (un.getKnob (0).getBounds()))
+                        problemas.add (onde + "‹ › da unidade " + juce::String (u + 1) + " fora do sítio ou pequeno");
+                if (un.getLigar().getBounds().intersects (un.getKnob (0).getBounds()) || un.getZonaNome().getWidth() < 70.0f)
+                    problemas.add (onde + "o ON / OFF ou o nome da unidade " + juce::String (u + 1) + " sem lugar");
+            }
+            if (stage->getOutboard (0).getBottom() > stage->getOutboard (1).getY())
+                problemas.add (onde + "as duas unidades sobrepõem-se");
+            for (int c = 0; c < 2; ++c)
+                for (const auto& id : stage->filaNoEcra (c))
+                    if (auto* pill = stage->getPill (id); pill == nullptr || pill->getWidth() < 100)
+                        problemas.add (onde + "pedal estreito " + id);
+        }
+        for (const auto& pr : problemas)
+            std::printf ("      %s\n", pr.toRawUTF8());
+        verifica (problemas.isEmpty(), "outboard no ecrã: de 1000 x 660 a 2400 x 1400 as duas unidades cabem à direita das filas, alinhadas com a coluna, com botões e setas que se usam");
+
+        // 3. O que a unidade mostra e faz: o nome da captura, ligar e desligar, ‹ › pelas capturas da pasta, o menu, o Live mode.
+        editor->setSize (1400, 820);
+        stage->refresh ({}, {}, {}, {});
+        auto& un = stage->getOutboard (0);
+        auto ligada = [&] { return p.params.getRawParameterValue ("outb1_on")->load() > 0.5f; };
+        const bool mostra = un.temCaptura() && un.getNome() == "Canal de mesa quente" && ! stage->getOutboard (1).temCaptura();
+        un.getLigar().onClick();
+        const bool ligou = ligada();
+        un.getLigar().onClick();
+        const bool desligou = ! ligada();
+        // ‹ ›: sem capturas marcadas na biblioteca, anda pelas da pasta da que lá está, e liga a unidade.
+        un.getPasso (1).onClick();
+        const bool seguinte = p.getOutboardFile (0) == dois && ligada();
+        un.getPasso (1).onClick();
+        const bool volta = p.getOutboardFile (0) == um;
+        un.getPasso (-1).onClick();
+        const bool anterior = p.getOutboardFile (0) == dois;
+        // O menu: as capturas pelo nome, a que toca marcada; «Sem captura» tira-a.
+        auto menu = stage->outboardMenu (0);
+        juce::StringArray itens;
+        for (juce::PopupMenu::MenuItemIterator it (menu.menu); it.next();)
+            itens.add (it.getItem().text + (it.getItem().isTicked ? "*" : ""));
+        const bool lista = itens.contains ("Canal de mesa quente") && itens.contains ("Fita a 15 ips*");
+        menu.escolhe (100);   // a primeira da lista
+        const bool escolheu = p.getOutboardFile (0) == um;
+        // O Live mode: as setas não mexem; o ON / OFF sim.
+        stage->setConcertMode (true);
+        stage->refresh ({}, {}, {}, {});
+        un.getPasso (1).onClick();
+        const bool trancado = p.getOutboardFile (0) == um && un.locked;
+        const bool antes = ligada();
+        un.getLigar().onClick();
+        const bool ligaNoLive = ligada() != antes;
+        stage->setConcertMode (false);
+        menu = stage->outboardMenu (0);
+        menu.escolhe (1);
+        stage->refresh ({}, {}, {}, {});
+        const bool tirou = p.getOutboardFile (0) == juce::File() && ! un.temCaptura();
+        std::printf ("      Unidade do outboard: mostra %d, liga %d, desliga %d, › %d, volta %d, ‹ %d, menu [%s] %d, escolhe %d, Live mode %d %d, sem captura %d\n",
+                     (int) mostra, (int) ligou, (int) desligou, (int) seguinte, (int) volta, (int) anterior, itens.joinIntoString (" | ").toRawUTF8(), (int) lista,
+                     (int) escolheu, (int) trancado, (int) ligaNoLive, (int) tirou);
+        verifica (mostra && ligou && desligou, "outboard no ecrã: a unidade mostra o nome da captura e o ON / OFF liga-a e desliga-a");
+        verifica (seguinte && volta && anterior, "outboard no ecrã: ‹ › andam pelas capturas da pasta (em roda) e ligam a unidade");
+        verifica (lista && escolheu && tirou, "outboard no ecrã: o menu lista as capturas, marca a que toca, escolhe outra e tira a captura");
+        verifica (trancado && ligaNoLive, "outboard no ecrã: no Live mode as setas não mexem e o ON / OFF continua a responder");
+
+        // 4. As filas de quatro: cheia não entra mais nenhum; tirando um, o «+» aparece e o Boost entra. Abrir um pedal que está
+        // fora das filas não rebenta.
+        const bool cheia = ! stage->poePedal ("BOOST");
+        stage->removePedal ("OCTAVER");
+        stage->refresh ({}, {}, {}, {});
+        const bool comMais = stage->getAddButton (0)->isVisible() && stage->filaNoEcra (0).size() == 3;
+        const bool entrou = stage->poePedal ("BOOST");
+        stage->refresh ({}, {}, {}, {});
+        const bool outraVez = stage->filaNoEcra (0).contains ("BOOST") && ! stage->getAddButton (0)->isVisible();
+        stage->abrePropriedades ("TREMOLO");
+        stage->refresh ({}, {}, {}, {});
+        std::printf ("      Filas de quatro: cheia %d, «+» ao tirar um %d, o Boost entra %d, cheia outra vez %d\n", (int) cheia, (int) comMais, (int) entrou, (int) outraVez);
+        verifica (cheia && comMais && entrou && outraVez, "filas (v1.19): com quatro não entra mais nenhum; ao tirar um aparece o «+» e entra outro");
+    }
+    pasta.deleteRecursively();
+}

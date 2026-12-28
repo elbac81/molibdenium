@@ -662,6 +662,179 @@ void CartaoColuna::mouseUp (const juce::MouseEvent& e)
         onAbrir();
 }
 
+// --- (v1.19) Uma unidade do outboard: um aparelho de rack à direita das filas dos pedais ---
+
+UnidadeOutboard::UnidadeOutboard (int u, juce::RangedAudioParameter& drive, juce::RangedAudioParameter& mix) : unidade (u)
+{
+    for (auto* p : { &ligar, &anterior, &seguinte })
+    {
+        p->soToque = true;
+        addAndMakeVisible (p);
+    }
+    ligar.onClick = [this] { if (onLigar != nullptr) onLigar(); };
+    anterior.onClick = [this] { if (! locked && onPasso != nullptr) onPasso (-1); };
+    seguinte.onClick = [this] { if (! locked && onPasso != nullptr) onPasso (1); };
+    knobs[0] = std::make_unique<AmpKnob> (drive, "Drive");
+    knobs[1] = std::make_unique<AmpKnob> (mix, lingua::N ("Mistura"));
+    for (auto& kn : knobs)
+        addAndMakeVisible (*kn);
+}
+
+void UnidadeOutboard::set (const juce::String& n, bool temCaptura, bool lig)
+{
+    if (n == nome && temCaptura == tem && lig == ligar.ligada)
+        return;
+    nome = n;
+    tem = temCaptura;
+    ligar.ligada = lig;
+    for (auto& kn : knobs)
+        if (const bool apagado = ! (lig && temCaptura); kn->apagado != apagado)
+        {
+            kn->apagado = apagado;
+            kn->repaint();
+        }
+    repaint();
+}
+
+void UnidadeOutboard::refresh()
+{
+    for (auto& kn : knobs)
+    {
+        kn->locked = locked;
+        kn->refresh();
+    }
+    if (const float p = knobs[0]->getParam().getValue(); std::abs (p - ponteiro) > 0.002f)
+    {
+        ponteiro = p;
+        repaint (medidor.getSmallestIntegerContainer());
+    }
+}
+
+void UnidadeOutboard::resized()
+{
+    const auto r = getLocalBounds().toFloat();
+    k = juce::jlimit (0.6f, 1.3f, r.getHeight() / 116.0f);
+    const float m = 9.0f * k, orelha = 14.0f * k;
+    auto a = r.reduced (orelha + 4.0f * k, m);
+    // À direita os dois botões, à altura toda (numa janela pequena é a altura que há); à esquerda, em cima, o nome da unidade e o
+    // ON / OFF; por baixo o medidor (se couber) e o nome da captura com os ‹ ›.
+    const float wBotao = juce::jlimit (44.0f, 66.0f, a.getWidth() * 0.17f);
+    for (int i = 1; i >= 0; --i)
+    {
+        auto& kn = *knobs[(size_t) i];
+        // (numa janela pequena a unidade é baixa: os botões ficam com a altura toda dela e encostam ao fundo, para o disco não minguar)
+        const bool baixa = r.getHeight() < 92.0f;
+        kn.letraNome = juce::jmax (9.5f, 12.0f * k);
+        kn.letraValor = juce::jmax (8.5f, 10.5f * k);
+        kn.aoFundo = baixa;
+        kn.diametroMax = 48.0f;
+        const auto zona = a.removeFromRight (wBotao);
+        kn.setBounds ((baixa ? zona.withY (r.getY() + 2.0f).withBottom (r.getBottom() - 3.0f) : zona).toNearestInt());
+    }
+    a.removeFromRight (8.0f * k);
+    cima = a.removeFromTop (juce::jmax (12.0f, 15.0f * k));
+    // (a zona de toque do ON / OFF cresce para cima, para baixo e para a esquerda; à direita estão os botões)
+    ligar.setBounds (cima.withLeft (cima.getRight() - 58.0f * k).expanded (m, m).getIntersection (r.withRight (cima.getRight() + 3.0f * k)).toNearestInt());
+    a.removeFromTop (3.0f * k);
+    medidor = {};
+    const bool baixa = a.getHeight() < 56.0f;   // (aí os ‹ › vão para a direita do nome: o medidor só entra se sobrar largura)
+    if (a.getWidth() > (baixa ? 260.0f : 190.0f * k))
+    {
+        medidor = a.removeFromLeft (58.0f * k).withSizeKeepingCentre (58.0f * k, juce::jmin (36.0f * k, a.getHeight()));
+        a.removeFromLeft (10.0f * k);
+    }
+    texto = a;
+    const float w = baixa ? 28.0f : juce::jmin (36.0f * juce::jmax (1.0f, k), texto.getWidth() * 0.22f + 14.0f);
+    if (baixa)
+    {
+        // Baixa: os ‹ › à direita do nome, na mesma linha.
+        auto setas = texto.removeFromRight (2.0f * w + 4.0f).withSizeKeepingCentre (2.0f * w + 4.0f, juce::jmin (texto.getHeight(), 32.0f));
+        texto.removeFromRight (6.0f);
+        anterior.setBounds (setas.removeFromLeft (w).toNearestInt());
+        seguinte.setBounds (setas.removeFromRight (w).toNearestInt());
+    }
+    else
+    {
+        auto baixo = texto.removeFromBottom (juce::jmax (28.0f, 30.0f * k));
+        anterior.setBounds (baixo.removeFromLeft (w).toNearestInt());
+        baixo.removeFromLeft (juce::jmin (6.0f * k, juce::jmax (0.0f, baixo.getWidth() - w)));
+        seguinte.setBounds (baixo.removeFromLeft (w).toNearestInt());
+    }
+}
+
+void UnidadeOutboard::paint (juce::Graphics& g)
+{
+    const auto r = getLocalBounds().toFloat();
+    // A frente do aparelho: um degradê suave, o contorno e os dois parafusos das orelhas do rack.
+    g.setGradientFill ({ up2, 0.0f, r.getY(), up, 0.0f, r.getBottom(), false });
+    g.fillRoundedRectangle (r.reduced (0.5f), 6.0f);
+    if (carregado)
+    {
+        g.setColour (up2.withAlpha (0.5f));
+        g.fillRoundedRectangle (r.reduced (1.0f), 6.0f);
+    }
+    g.setColour (borda2);
+    g.drawRoundedRectangle (r.reduced (0.5f), 6.0f, 1.0f);
+    for (const float x : { r.getX() + 10.0f * k, r.getRight() - 10.0f * k })
+    {
+        const auto p = juce::Rectangle<float> (7.0f * k, 7.0f * k).withCentre ({ x, r.getCentreY() });
+        g.setColour (bg);
+        g.fillEllipse (p);
+        g.setColour (borda2);
+        g.drawEllipse (p, 1.0f);
+    }
+    const bool soa = ligar.ligada && tem;
+    // Em cima: OUTBOARD n e o ON / OFF (verde com a unidade ligada).
+    {
+        g.setColour (mut);
+        g.setFont (fonteEtiqueta (juce::jmax (8.5f, 10.5f * k)));
+        g.drawText ("OUTBOARD " + juce::String (unidade + 1), cima, juce::Justification::centredLeft, false);
+        const auto cor = ligar.ligada ? colours::on : mut;
+        const auto f = letra (juce::jmax (9.5f, 11.0f * k), 700).withExtraKerningFactor (0.06f);
+        const juce::String estado (ligar.ligada ? "ON" : "OFF");
+        const float w = juce::GlyphArrangement::getStringWidth (f, estado) + 2.0f, d = juce::jmax (5.0f, 6.5f * k);
+        g.setColour (cor);
+        g.setFont (f);
+        g.drawText (estado, cima, juce::Justification::centredRight, false);
+        g.fillEllipse (juce::Rectangle<float> (d, d).withCentre ({ cima.getRight() - w - 5.0f * k - d * 0.5f, cima.getCentreY() }));
+    }
+    // O medidor: o ponteiro segue o Drive (quanto se empurra o aparelho); apagado sem som.
+    if (! medidor.isEmpty())
+    {
+        const auto vidro = juce::Colour (0xfff0deb0).withMultipliedBrightness (soa ? 1.0f : 0.55f);
+        g.setGradientFill ({ vidro, 0.0f, medidor.getY(), vidro.darker (0.18f), 0.0f, medidor.getBottom(), false });
+        g.fillRoundedRectangle (medidor, 4.0f * k);
+        g.setColour (juce::Colours::black.withAlpha (0.7f));
+        g.drawRoundedRectangle (medidor.reduced (0.5f), 4.0f * k, 1.0f);
+        const juce::Point<float> eixo (medidor.getCentreX(), medidor.getBottom() + medidor.getHeight() * 0.25f);
+        const float comprimento = medidor.getHeight() * 1.05f, ang = (ponteiro - 0.5f) * 1.5f;   // ±43 graus
+        juce::Graphics::ScopedSaveState estado (g);
+        g.reduceClipRegion (medidor.reduced (1.5f).toNearestInt());
+        g.setColour (juce::Colour (0xff2a2a2a));
+        g.drawLine ({ eixo, eixo + juce::Point<float> (std::sin (ang), -std::cos (ang)) * comprimento }, juce::jmax (1.2f, 1.6f * k));
+    }
+    // O nome da captura (ou o convite para escolher uma) e os ‹ ›.
+    g.setColour (soa ? tx2 : mut);
+    desenhaNomeIr (g, tem ? nome : T ("Escolher uma captura…"), texto, juce::jmax (11.5f, 15.5f * k));
+    desenhaPasso (g, anterior, false, juce::jmax (0.7f, k * 0.82f), ! locked);
+    desenhaPasso (g, seguinte, true, juce::jmax (0.7f, k * 0.82f), ! locked);
+}
+
+void UnidadeOutboard::mouseDown (const juce::MouseEvent& e)
+{
+    carregado = ! locked && texto.expanded (4.0f).contains (e.position);
+    repaint();
+}
+
+void UnidadeOutboard::mouseUp (const juce::MouseEvent& e)
+{
+    const bool foi = carregado && getLocalBounds().contains (e.getPosition());
+    carregado = false;
+    repaint();
+    if (foi && onMenu != nullptr)
+        onMenu();
+}
+
 void PainelColuna::mouseUp (const juce::MouseEvent& e)
 {
     if (locked || e.mouseWasDraggedSinceMouseDown())
