@@ -19,6 +19,14 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "1.19", {
+                { "Outboard: duas unidades de rack a seguir à coluna, cada uma com uma captura NAM de material de estúdio (um pré, uma fita, um canal de mesa). Um toque no nome escolhe a captura, as setas andam pelas da pasta.",
+                  "Outboard: two rack units after the cabinet, each with a NAM capture of studio gear (a preamp, a tape machine, a console channel). Tap the name to choose the capture; the arrows step through the folder." },
+                { "Em cada unidade: Drive (quanto se empurra o aparelho, sem mexer no volume) e Mix (junta o som direto).",
+                  "On each unit: Drive (how hard you push it, without changing the volume) and Mix (blends in the dry sound)." },
+                { "As filas passam a ter quatro pedais cada, para dar lugar ao outboard. Num patch com mais, os desligados a mais ficam à espera no «+»; os ligados ficam todos.",
+                  "Each row now holds four pedals, to make room for the outboard. In a patch with more, the extra ones that are off wait behind the +; the ones that are on all stay." },
+            } },
             { "1.18", {
                 { "Compressor: botão novo, Tom. Para a direita mais brilho e menos graves; para a esquerda o contrário, e tira o chiado que o Sustain alto levanta. A 5 não mexe.",
                   "Compressor: a new knob, Tone. To the right more sparkle and less low end; to the left the opposite, and it tames the hiss a high Sustain brings up. At 5 it does nothing." },

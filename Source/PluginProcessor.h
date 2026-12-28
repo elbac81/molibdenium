@@ -202,6 +202,17 @@ public:
     void clearCapturaOd();
     juce::File getCapturaOdFile() const;
     bool getCapturaOdLite() const { return capturaA2.load() && capturaLite.load(); }   // a captura toca o Lite de um A2
+    // (v1.19, pedido do utilizador: «outboard gear, a seguir à coluna… NAMs de outboard gear») O outboard: duas unidades em série,
+    // cada uma com uma captura NAM de material de estúdio (um pré, uma fita, um canal de mesa), logo a seguir à coluna e antes do
+    // Master. O motor é o do pedal NAM (o som direto espera pelo atraso do modelo; ligar, desligar e trocar não estalam). O Drive é
+    // quanto se empurra o aparelho (5 = como foi captado) e sai compensado, para mudar a cor e não o volume; o preset guarda os
+    // caminhos ("outboard1", "outboard2").
+    static constexpr int numOutboards = 2;
+    bool loadOutboard (int unidade, const juce::File& file, juce::String& error);
+    void clearOutboard (int unidade);
+    juce::File getOutboardFile (int unidade) const;
+    static juce::String outboardProperty (int unidade) { return "outboard" + juce::String (unidade + 1); }
+    static juce::String outboardParam (int unidade, const char* nome) { return "outb" + juce::String (unidade + 1) + "_" + nome; }
     juce::String getNamModelName (int amp) const;
     // O modelo que o canal tinha antes do de agora (vazio se nunca trocou): para comparar dois (A/B).
     juce::File getPreviousNamModelFile (int amp) const;
@@ -527,11 +538,17 @@ public:
     // (desligados) e voltam com o «+». Vai no estado e nos presets (propriedade "naFila"), com a
     // ordem: um patch guarda os pedais e o sítio de cada um. Os ids são os da ordem e mais "EQ"
     // (o EQ gráfico, na fila do seu "geq_pos"), "DELAY" e "REVERB" (no fim do loop).
-    static constexpr int maxNaFila = 5;
+    // (v1.19, escolha do utilizador: «apenas 4 pedais disponíveis para o front of amp e loop, e com o espaço que ganharmos metemos
+    // o outboard») Quatro por fila. Um estado ou preset de antes com mais: os desligados a mais saem da fila (ficam à espera, com o
+    // «+»); os ligados ficam todos (nenhum som se esconde), e a fila mostra-os mais estreitos.
+    // filasDeAntes (só os testes de até à v1.18 a ligam, como o botoesComoAntes): as filas de antes, com cinco de origem e seis
+    // lugares, e sem o outboard no ecrã. O que esses testes verificam (ordem, arrastar, gavetas, presets) é o mesmo código.
+    static inline bool filasDeAntes = false;
+    static int maxNaFila() { return filasDeAntes ? 5 : 4; }
     // v1.06: em frente cabem seis (com o pedal NAM a fila de origem já tem cinco, e o «+» tem de ter lugar).
     // v1.16 (pedido do utilizador: o Auto-wah e o pedal NAM «deviam dar para pôr no loop»; a fila do loop já vinha cheia de origem,
     // sem o «+»): no loop também cabem seis.
-    static int lugaresDaFila (int) { return maxNaFila + 1; }
+    static int lugaresDaFila (int) { return filasDeAntes ? 6 : 4; }
     static const juce::StringArray& pedaisDasFilas();   // todos, pela ordem de sempre
     // A fila de um pedal: 0 em frente, 1 no loop (o EQ: em frente só com "geq_pos" Frente).
     int filaDe (const juce::String& id) const;
@@ -804,6 +821,17 @@ private:
         bool reforma (Troca* t);
     };
     CapturaPedal capturaOd;
+    struct Outboard
+    {
+        CapturaPedal captura;
+        fx::Overdrive motor;
+        juce::File ficheiro;                                   // com o capturaLock
+        std::atomic<bool> a2 { false }, lite { false };
+        std::atomic<float>* on = nullptr, *drive = nullptr, *mix = nullptr, *level = nullptr;
+    };
+    std::array<Outboard, numOutboards> outboards;
+    void processaOutboards (float* d, int numSamples);
+    int latenciaOutboards() const;
     juce::CriticalSection capturaLock;
     juce::File capturaOdFile;              // com o capturaLock
     std::atomic<double> capturaNivel { std::numeric_limits<double>::quiet_NaN() };   // input_level_dbu do modelo

@@ -7531,6 +7531,37 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     cartaoColuna.onAbrir = [this] { abreColuna (! colunaAberta); };
     cartaoColuna.onPassoIr = [this] (int dir) { passoIr (juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load()), dir); };
     addAndMakeVisible (cartaoColuna);
+    // (v1.19) O outboard: duas unidades à direita das filas.
+    for (int u = 0; u < BactoneProcessor::numOutboards; ++u)
+    {
+        auto* drive = dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter (BactoneProcessor::outboardParam (u, "drive")));
+        auto* mix = dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter (BactoneProcessor::outboardParam (u, "mix")));
+        auto unidade = std::make_unique<UnidadeOutboard> (u, *drive, *mix);
+        unidade->onLigar = [this, u]
+        {
+            if (auto* par = proc.params.getParameter (BactoneProcessor::outboardParam (u, "on")))
+            {
+                // Sem captura, ligar abre o menu para escolher uma (uma unidade vazia ligada não faz nada).
+                if (par->getValue() < 0.5f && proc.getOutboardFile (u) == juce::File() && ! concert)
+                {
+                    showMenu (outboardMenu (u), outboard[(size_t) u].get());
+                    return;
+                }
+                par->beginChangeGesture();
+                par->setValueNotifyingHost (par->getValue() > 0.5f ? 0.0f : 1.0f);
+                par->endChangeGesture();
+            }
+        };
+        unidade->onMenu = [this, u] { if (! concert) showMenu (outboardMenu (u), outboard[(size_t) u].get()); };
+        unidade->onPasso = [this, u] (int dir) { passoOutboard (u, dir); };
+        for (int i = 0; i < 2; ++i)
+        {
+            unidade->getKnob (i).onRightClick = [this] (const juce::String& id, juce::Component* c) { midiMenu (id, c); };
+            unidade->getKnob (i).setTooltip (ajuda::parametro (BactoneProcessor::outboardParam (u, i == 0 ? "drive" : "mix")));
+        }
+        addAndMakeVisible (*unidade);
+        outboard[(size_t) u] = std::move (unidade);
+    }
     addChildComponent (faixaColuna);
 
     // As pílulas: todas existem; só as da fila ficam à vista (arrumaFilas).
@@ -8682,8 +8713,16 @@ void StageView::resized()
     }
     else
     {
-        filas[0] = { xDireita, yFila1, larguraDireita, hFila };
-        filas[1] = { xDireita, yFila2, larguraDireita, hFila };
+        // (v1.19, escolha do utilizador) O terço da direita das filas é do outboard: duas unidades, uma à altura de cada fila.
+        const bool comOutboard = ! BactoneProcessor::filasDeAntes;
+        const int gapOutboard = comOutboard ? juce::roundToInt (14.0f * kx) : 0, wOutboard = comOutboard ? juce::roundToInt ((float) larguraDireita * 0.3f) : 0;
+        filas[0] = { xDireita, yFila1, larguraDireita - wOutboard - gapOutboard, hFila };
+        filas[1] = { xDireita, yFila2, larguraDireita - wOutboard - gapOutboard, hFila };
+        for (int u = 0; u < BactoneProcessor::numOutboards; ++u)
+        {
+            outboard[(size_t) u]->setVisible (comOutboard);
+            outboard[(size_t) u]->setBounds (xDireita + larguraDireita - wOutboard, u == 0 ? yFila1 : yFila2, wOutboard, hFila);
+        }
         propriedades.setBounds (xDireita, yPainel, larguraDireita, hPainel);
         filaPatches.setBounds (xDireita, yPainel + hPainel + gapPatches, larguraDireita, hPatches);
         faixaColuna.setBounds (propriedades.getBounds());
@@ -8807,7 +8846,7 @@ void StageView::arrumaFilas()
     std::array<int, 2> wMais;
     wMais.fill (juce::jmax (56, juce::roundToInt (72.0f * kx)));
     std::array<bool, 2> mais {};
-    std::array<int, 2> lugares { BactoneProcessor::maxNaFila, BactoneProcessor::maxNaFila };   // (v1.06: cada fila com os seus)
+    std::array<int, 2> lugares { BactoneProcessor::maxNaFila(), BactoneProcessor::maxNaFila() };   // (v1.06: cada fila com os seus)
     for (int c = 0; c < 2; ++c)
     {
         int escolhidos = 0;
@@ -8843,7 +8882,7 @@ void StageView::arrumaFilas()
         // (as colunas deixam de alinhar), com o «+» estreito; e uma fila cheia, sem o «+», não lhe guarda o lugar.
         for (int c = 0; c < 2; ++c)
             wPilulas[(size_t) c] = larguraDasPilulas (fimDoLoop(),
-                                                      juce::jmax (BactoneProcessor::maxNaFila, naFilaMostrada[(size_t) c].size()),
+                                                      juce::jmax (BactoneProcessor::maxNaFila(), naFilaMostrada[(size_t) c].size()),
                                                       mais[(size_t) c] ? wMais[(size_t) c] : 0);
     }
     // A letra que caiba em todas (o nome mais comprido manda).
@@ -9626,6 +9665,7 @@ void StageView::atualizaPainelColuna()
     painelColuna.set (canais, active, canalDaColuna(), colunaLigada (canalDaColuna()), colunaMesma());
     cartaoColuna.locked = concert;
     cartaoColuna.set (canais[(size_t) active], colunaLigada (active), colunaAberta);
+    refreshOutboard();
     if (faixaColuna.isVisible())
         faixaColuna.set (canalDaColuna(), concert);
 }
@@ -10077,6 +10117,124 @@ StageView::Menu StageView::styleMenu()
             procuraVersao();
         else if (escolha == idDoBeta)
             abreBeta();
+    };
+    return resultado;
+}
+
+// --- (v1.19) O outboard ---
+
+void StageView::refreshOutboard()
+{
+    for (int u = 0; u < BactoneProcessor::numOutboards; ++u)
+    {
+        auto& unidade = *outboard[(size_t) u];
+        const auto f = proc.getOutboardFile (u);
+        unidade.locked = concert;
+        unidade.set (f.getFileNameWithoutExtension(), f != juce::File(),
+                     proc.params.getRawParameterValue (BactoneProcessor::outboardParam (u, "on"))->load() > 0.5f);
+        unidade.refresh();
+    }
+}
+
+std::vector<juce::File> StageView::capturasDoOutboard (int unidade) const
+{
+    std::vector<juce::File> lista;
+    for (const auto& m : modelosDaBiblioteca())
+        if (biblioteca::eOutboard (m))
+            lista.push_back (m.ficheiro);
+    // Sem nenhuma marcada na biblioteca: as que estão na pasta da que lá está (por ordem do nome).
+    if (const auto atual = proc.getOutboardFile (unidade); lista.empty() && atual != juce::File())
+    {
+        auto irmas = atual.getParentDirectory().findChildFiles (juce::File::findFiles, false, "*.nam");
+        irmas.sort();
+        for (const auto& f : irmas)
+            lista.push_back (f);
+    }
+    return lista;
+}
+
+// Carrega a captura e liga a unidade (como o pedal NAM).
+static bool poeOutboard (BactoneProcessor& proc, int unidade, const juce::File& f, juce::String& erro)
+{
+    if (! proc.loadOutboard (unidade, f, erro))
+        return false;
+    if (auto* par = proc.params.getParameter (BactoneProcessor::outboardParam (unidade, "on")); par != nullptr && par->getValue() < 0.5f)
+    {
+        par->beginChangeGesture();
+        par->setValueNotifyingHost (1.0f);
+        par->endChangeGesture();
+    }
+    return true;
+}
+
+void StageView::passoOutboard (int unidade, int dir)
+{
+    const auto lista = capturasDoOutboard (unidade);
+    const int n = (int) lista.size();
+    if (n == 0)
+    {
+        showMenu (outboardMenu (unidade), outboard[(size_t) juce::jlimit (0, BactoneProcessor::numOutboards - 1, unidade)].get());
+        return;
+    }
+    const auto it = std::find (lista.begin(), lista.end(), proc.getOutboardFile (unidade));
+    int i = it == lista.end() ? (dir > 0 ? -1 : n) : (int) (it - lista.begin());
+    juce::StringArray erros;
+    for (int tentativas = 0; tentativas < juce::jmin (n, 8); ++tentativas)
+    {
+        i = ((i + (dir > 0 ? 1 : -1)) % n + n) % n;
+        juce::String erro;
+        if (poeOutboard (proc, unidade, lista[(size_t) i], erro))
+            break;
+        erros.add (lista[(size_t) i].getFileNameWithoutExtension() + ": " + erro);
+    }
+    if (! erros.isEmpty())
+        showErrors (erros);
+}
+
+StageView::Menu StageView::outboardMenu (int unidade)
+{
+    Menu resultado;
+    const auto atual = proc.getOutboardFile (unidade);
+    const auto lista = capturasDoOutboard (unidade);
+    resultado.menu.addSectionHeader ("OUTBOARD " + juce::String (unidade + 1));
+    resultado.menu.addItem (1, T ("Sem captura (som direto)"), atual != juce::File());
+    constexpr int primeira = 100, maximo = 60;
+    for (int i = 0; i < juce::jmin (maximo, (int) lista.size()); ++i)
+        resultado.menu.addItem (primeira + i, lista[(size_t) i].getFileNameWithoutExtension(), true, lista[(size_t) i] == atual);
+    resultado.menu.addSectionHeader (T ("JUNTAR CAPTURAS"));
+    resultado.menu.addItem (10, T ("Escolher um ficheiro .nam..."));
+    resultado.menu.addItem (14, T ("Mais modelos gratuitos em tone3000.com..."));
+    resultado.menu.addItem (11, T ("Abrir a pasta dos modelos"));
+    resultado.escolhe = [this, unidade, lista] (int escolha)
+    {
+        if (escolha == 1)
+            proc.clearOutboard (unidade);
+        else if (escolha == 14)
+            abreTone3000();
+        else if (escolha == 11)
+        {
+            namFolder.createDirectory();
+            namFolder.startAsProcess();
+        }
+        else if (escolha >= primeira && escolha - primeira < (int) lista.size())
+        {
+            juce::String erro;
+            if (! poeOutboard (proc, unidade, lista[(size_t) (escolha - primeira)], erro))
+                showErrors (juce::StringArray (lista[(size_t) (escolha - primeira)].getFileName() + ": " + erro));
+        }
+        else if (escolha == 10)
+        {
+            juce::Component::SafePointer<StageView> eu (this);
+            const auto pasta = proc.getOutboardFile (unidade) != juce::File() ? proc.getOutboardFile (unidade).getParentDirectory() : namFolder;
+            escolheOutboard = std::make_unique<juce::FileChooser> (T ("Captura NAM de um aparelho de estúdio"), pasta, "*.nam");
+            escolheOutboard->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                                          [eu, unidade] (const juce::FileChooser& fc)
+                                          {
+                                              juce::String erro;
+                                              if (eu != nullptr && fc.getResult() != juce::File() && ! poeOutboard (eu->proc, unidade, fc.getResult(), erro))
+                                                  eu->showErrors (juce::StringArray (fc.getResult().getFileName() + ": " + erro));
+                                          });
+        }
     };
     return resultado;
 }

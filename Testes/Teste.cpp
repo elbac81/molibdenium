@@ -1303,6 +1303,7 @@ namespace
 #include "TesteCustoNam.h"
 #include "TesteNamRapido.h"
 #include "TesteCaptura.h"
+#include "TesteOutboard.h"
 #include "TesteConcerto.h"
 #include "TesteVolumes.h"
 #include "TesteEstalos.h"
@@ -1598,6 +1599,9 @@ int main (int argc, char** argv)
     BactoneProcessor::fuzzDisponivel = true;
     BactoneProcessor::flangerDisponivel = true;   // v0.99: saiu, mas os testes dele continuam (testeSemFlanger vê-o fora)
     BactoneProcessor::pitchDisponivel = true;     // v1.12: idem (testeSemPitch)
+    // v1.19: as filas passaram a ter quatro lugares e o outboard à direita; os testes de até à v1.18 correm com as de antes
+    // (o que verificam é o mesmo código), e as de agora têm os seus (testaOutboard).
+    BactoneProcessor::filasDeAntes = true;
     NamModel::guardaMedidasEm ({});   // só em memória, sem mexer nas medidas de quem corre os testes
     const double sr = 48000.0;
     const int bloco = 256;
@@ -1825,6 +1829,8 @@ int main (int argc, char** argv)
     {
         testaOverdrive (sr, bloco);
         testaCapturaOd (sr, bloco);
+        testaOutboard (sr, bloco);
+        testaOutboardNoEcra (sr, bloco);
         return falhas == 0 ? 0 : 1;
     }
 
@@ -2510,6 +2516,7 @@ int main (int argc, char** argv)
             if (juce::String (argv[i]) == "--youtube-falso")
                 youtube::fabrica() = [] { return std::make_unique<testeYoutube::Falso>(); };
         BactoneProcessor::fuzzDisponivel = false;   // as capturas mostram o programa como sai
+        BactoneProcessor::filasDeAntes = false;
         BactoneProcessor::flangerDisponivel = false;
         BactoneProcessor::pitchDisponivel = false;
         BactoneProcessor p;
@@ -2669,6 +2676,19 @@ int main (int argc, char** argv)
             if (juce::String (argv[a]) == "--todos-ligados")
                 for (auto id : { "comp_on", "oct_on", "od_on", "boost_on", "geq_on", "chorus_on", "trem_on", "delay_on", "reverb_on" })
                     liga (p, id, 1);
+            if (juce::String (argv[a]) == "--outboard")
+            {
+                // (v1.19) O outboard com duas capturas de exemplo (nomes inventados, sem marcas: vão para o site), ligadas.
+                const auto pasta = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste captura outboard");
+                pasta.deleteRecursively();
+                juce::String erro;
+                p.loadOutboard (0, criaModeloNam (pasta.getChildFile ("Console Pre Warm.nam"), "Console Pre Warm", "studio"), erro);
+                p.loadOutboard (1, criaModeloNam (pasta.getChildFile ("Tape Machine 15 ips.nam"), "Tape Machine 15 ips", "studio"), erro);
+                liga (p, "outb1_on", 1);
+                liga (p, "outb2_on", 1);
+                liga (p, "outb1_drive", 6.5f);
+                liga (p, "outb2_mix", 70.0f);
+            }
             if (juce::String (argv[a]) == "--nam-exemplos")
             {
                 // Modelos NAM de exemplo: o Clean precisa de cabine, o Crunch (o escolhido) já a
@@ -2796,6 +2816,12 @@ int main (int argc, char** argv)
                         e->getStageView()->abreColuna (true);
                     else
                         e->getStageView()->abrePropriedades (juce::String::fromUTF8 (argv[a + 1]));
+                }
+                // --tira PEDAL (v1.19): tira um pedal da sua fila (as filas de quatro vêm cheias: assim vê-se o «+»). Antes do --juntar.
+                if (juce::String (argv[a]) == "--tira" && a + 1 < argc)
+                {
+                    e->getStageView()->removePedal (juce::String::fromUTF8 (argv[a + 1]));
+                    e->getStageView()->refresh ({}, {}, {}, {});
                 }
                 // --juntar FILA PEDAL: o ecrã de juntar um pedal (v1.11).
                 if (juce::String (argv[a]) == "--juntar" && a + 2 < argc)
@@ -11746,6 +11772,8 @@ int main (int argc, char** argv)
             testaPedaisNovos (sr, bloco);
             testaOverdrive (sr, bloco);
             testaCapturaOd (sr, bloco);
+            testaOutboard (sr, bloco);
+            testaOutboardNoEcra (sr, bloco);
             testaPainelOd (sr, bloco);
             testaConcerto (sr, bloco, 4.0, 1);
             testaVolumes (sr, bloco);

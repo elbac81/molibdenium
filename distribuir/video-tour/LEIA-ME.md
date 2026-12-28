@@ -4,9 +4,9 @@ Um vídeo sem som, com anotações, feito de capturas verdadeiras do programa. N
 `../site/assets/tour.mp4`, `tour.webm` e `tour-capa.webp`.
 
 1. As capturas (1600 × 900, em inglês), nesta pasta, com o `BactoneTeste` (ver o CLAUDE.md, «Capturas para o site»):
-   `rig`, `menuamp` (`--menu-amp`), `ligados` (`--ligados`), `juntar` (`--juntar 0 PHASER`), `afinador` (`--afinador`),
+   `rig`, `menuamp` (`--menu-amp`), `ligados` (`--ligados`), `semum` (`--tira OCTAVER`), `juntar` (`--tira OCTAVER --juntar 0 PHASER`), `afinador` (`--afinador`),
    `youtube` (`--youtube-falso x`), `faixas` (`--faixas`), `looper` (`--looper`), `live` (`--live`); todas com
-   `--estilo pedaleira --lingua en --maquete --nam-exemplos --niveis -9 -8 --ambiente grafite` e, menos a do YouTube,
+   `--estilo pedaleira --lingua en --maquete --nam-exemplos --outboard --niveis -9 -8 --ambiente grafite` e, menos a do YouTube,
    `--youtube-falso rig`.
 2. `video.html` tem as cenas (`CENAS`: duração, captura, zona a aproximar, destaques com legenda, título e texto) e desenha o
    fotograma de qualquer instante com `window.cena(t)`. As posições estão em píxeis da captura; o `--mapa ficheiro.json` dá as dos

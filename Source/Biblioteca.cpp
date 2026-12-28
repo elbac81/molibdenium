@@ -866,6 +866,16 @@ bool ePedal (const Modelo& m)
     return false;
 }
 
+bool eOutboard (const Modelo& m)
+{
+    if (m.tipo.equalsIgnoreCase ("studio") || m.tipo.equalsIgnoreCase ("outboard"))
+        return true;
+    for (const auto& p : m.pastas)
+        if (p.equalsIgnoreCase ("outboard") || p.equalsIgnoreCase ("studio") || p.equalsIgnoreCase (juce::String::fromUTF8 ("estúdio")) || p.equalsIgnoreCase ("estudio"))
+            return true;
+    return false;
+}
+
 juce::String chaveCategoria (Categoria c)
 {
     return c == Categoria::limpo ? "limpo" : c == Categoria::crunch ? "crunch" : c == Categoria::distorcido ? "distorcido" : "";
