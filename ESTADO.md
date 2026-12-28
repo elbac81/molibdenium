@@ -54,6 +54,17 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - Por ver no servidor: se o `mail()` entrega (avisos a ele e convites); se não, manda os convites do email dele («Abrir no meu email»).
 - **«Try the interface»**: tirado do site a pedido dele (primeiro o som, depois a página). Não voltar a propor.
 
+## v1.16 (28/12/2026): som e tooltips
+
+- Ele pediu para eu ver o que podia melhorar no som; medi a cadeia toda (ver o LEIA-ME) e ele disse «Sim» ao limitador e à latência.
+  Feito: o limitador de saída que baixa o volume em vez de cortar, o filtro curto dos modelos NAM (−0,46 ms) e, por queixa dele com
+  captura, os tooltips redesenhados, com a opção de os desligar (Options › Tooltips), que ele pediu a seguir. **Por ouvir num PC**: o limitador com um patch alto de mais (aqui só medido).
+- **Disse-lhe que a latência dos NAM dava para «quase eliminar» (0,8 ms); o que se tirou foi 0,46 ms** (filtro mais curto, mesma fase
+  linear). Tirar o resto pedia filtros de fase mínima, que desalinham o som direto do pedal NAM com a Mistura: não se fez.
+- As amostras de som do «Try the interface» saíram do site a pedido dele («Não quero lá isso»): não voltar a propor som no site.
+- Sugestões que ficaram sem resposta: contar o uso dos beta testers no plugin; lembrar o A-B e a velocidade de cada faixa; a lista dos
+  amps com uma linha por aparelho; o aviso do Windows ao instalar (certificado); os modelos do Tone3000 no instalador e no zip do Mac.
+
 ## v1.15, lançada a 27/12/2026: os 100 beta testers
 
 - Ele disse «Sim e avança com o que puderes melhorar» (27/12). Fiz, antes de correr a «Versão»: **mudar o tom das backing tracks** (−6 a +6,
