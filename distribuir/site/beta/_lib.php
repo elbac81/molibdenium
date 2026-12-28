@@ -341,7 +341,7 @@ function bt_cabecalho(string $titulo, string $descricao = ''): void
     echo '<title>' . bt_e($titulo) . '</title>';
     if ($descricao !== '') echo '<meta name="description" content="' . bt_e($descricao) . '">';
     echo '<link rel="icon" href="../favicon.ico"><link rel="stylesheet" href="../assets/estilo.css?v=8"><link rel="stylesheet" href="beta.css?v=3">';
-    echo '</head><body><header class="wrap topo"><a href="../" aria-label="Tonedraw, home"><img src="../logo.svg" width="494" height="116" alt="Tonedraw, guitar modeler"></a>';
+    echo '</head><body><header class="wrap topo"><a href="../" aria-label="Tonedraw, home"><img src="../logo.svg?v=2" width="605" height="100" alt="Tonedraw, guitar modeler"></a>';
     echo '<nav aria-label="Sections"><a href="../">Home</a><a href="./">Beta testers</a><a href="../#install">Download</a></nav></header><main>';
 }
 function bt_rodape(): void
