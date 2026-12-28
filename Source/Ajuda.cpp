@@ -218,6 +218,12 @@ namespace
             { "boost_on", { "Liga e desliga o boost.", "Turns the boost on and off." } },
             { "boost_graves", { "Os graves depois do boost: a 5 não mexe; até 12 dB a menos ou a mais, abaixo de 150 Hz.",
                                 "The bass after the boost: at 5 it does nothing; up to 12 dB less or more, below 150 Hz." } },
+            { "boost_voz", { "O carácter do boost. Limpo: só volume, plano. Médios: corta graves e empurra os 800 Hz, para apertar um amplificador. Agudos: um treble booster, pouco grave e muito ataque. Gordo: um pré de eco de fita, mais corpo e o topo macio.",
+                             "The character of the boost. Clean: just volume, flat. Mid: cuts lows and pushes 800 Hz, to tighten an amp. Treble: a treble booster, little low end and lots of attack. Fat: a tape echo preamp, more body and a soft top." } },
+            { "boost_tight", { "Tira graves antes do ganho, para o amplificador não embrulhar: a 0 não mexe; a fundo corta abaixo de 700 Hz.",
+                               "Takes lows out before the gain, so the amp does not get muddy: at 0 it does nothing; at full it cuts below 700 Hz." } },
+            { "boost_cor", { "A saturação de um pré-amplificador: tocas baixo e sai limpo, tocas forte e arredonda. Quanto mais rodas, mais cedo satura. Cada voz satura à sua maneira.",
+                             "The saturation of a preamp: play soft and it stays clean, dig in and it rounds off. The more you turn it, the sooner it saturates. Each voice saturates its own way." } },
             { "boost_treble", { "Os agudos depois do boost: a 5 não mexe; até 12 dB a menos ou a mais, acima de 1,2 kHz.", "The highs after the boost: at 5 it does nothing; up to 12 dB less or more, above 1.2 kHz." } },
             { "boost_level", { "Quanto sobe o volume (até 24 dB; acima de 12 dB satura um pouco).", "How much it raises the volume (up to 24 dB; above 12 dB it saturates a little)." } },
 
@@ -370,12 +376,6 @@ namespace
             { "delay_lowcut", { "Tira os graves das repetições (no mínimo, desligado).", "Removes bass from the repeats (at minimum, off)." } },
             { "delay_highcut", { "Tira os agudos das repetições: repetições mais escuras.", "Removes treble from the repeats: darker repeats." } },
             { "delay_duck", { "As repetições baixam enquanto tocas e voltam quando paras.", "The repeats duck while you play and come back when you stop." } },
-            { "delay_age", { "O carácter de fita: a 0, um delay limpo; a subir, as repetições oscilam um pouco de tom, saturam, ganham corpo nos graves e ficam mais escuras (mais ainda com o Tempo comprido, como numa fita a andar devagar).",
-                             "The tape character: at 0, a clean delay; turning it up, the repeats wobble slightly in pitch, saturate, gain some low-end body and get darker (more so at long Times, like tape running slowly)." } },
-
-            // Reverb
-            { "reverb_on", { "Liga e desliga o reverb.", "Turns the reverb on and off." } },
-            { "delay_diffusion", { "As repetições vão-se desfazendo numa cauda, entre o delay e o reverb. A 0, repetições limpas.",
             { "delay_mod", { "As repetições desafinam devagar para cima e para baixo, como numa fita ou num analógico com modulação. A 0, paradas. A fundo, um terço de meio-tom para cada lado.",
                              "The repeats drift slowly sharp and flat, like a tape or a modulated analog delay. At 0, steady. At full, a third of a semitone each way." } },
             { "delay_modrate", { "A que velocidade a modulação anda: perto de 1 Hz soa a chorus, perto de 4 Hz a vibrato.",
@@ -385,6 +385,12 @@ namespace
             { "delay_cabeca2_nivel", { "O volume da segunda cabeça em relação à principal.", "The volume of the second head next to the main one." } },
             { "delay_hold", { "Segura o que está no delay: repete sem morrer nem escurecer, e o que tocas a seguir passa por cima sem entrar.",
                               "Holds what is in the delay: it repeats without fading or getting darker, and what you play next goes on top without going in." } },
+            { "delay_age", { "O carácter de fita: a 0, um delay limpo; a subir, as repetições oscilam um pouco de tom, saturam, ganham corpo nos graves e ficam mais escuras (mais ainda com o Tempo comprido, como numa fita a andar devagar).",
+                             "The tape character: at 0, a clean delay; turning it up, the repeats wobble slightly in pitch, saturate, gain some low-end body and get darker (more so at long Times, like tape running slowly)." } },
+
+            // Reverb
+            { "reverb_on", { "Liga e desliga o reverb.", "Turns the reverb on and off." } },
+            { "delay_diffusion", { "As repetições vão-se desfazendo numa cauda, entre o delay e o reverb. A 0, repetições limpas.",
                                    "The repeats gradually melt into a wash, between a delay and a reverb. At 0, clean repeats." } },
             { "reverb_mode", { "Hall (grande e liso), Sala (curta, com as primeiras reflexões: dá espaço sem lavar o som), Ambiente (a cauda cresce devagar depois da nota e ondula, para pads) Mola (o reverb dos amplificadores de guitarra, com o pingar da mola), Plate (denso e liso, o clássico dos estúdios) Shimmer (o Hall com a cauda a subir uma oitava), Catedral (enorme e escura, de 3 a 12 segundos) ou Cortada (o reverb «gated» dos anos 80: um bloco denso que acaba de repente; o Tamanho é a duração).",
                                "Hall (big and smooth), Room (short, with early reflections: space without washing the sound), Ambient (the tail swells slowly after the note and shimmers, for pads) Spring (the guitar amp reverb, with the spring's drip), Plate (dense and smooth, the studio classic) or Shimmer (the Hall with the tail rising an octave). Cathedral is huge and dark, 3 to 12 seconds. Gated is the 80s gated reverb: a dense burst that stops dead; Size sets its length." } },

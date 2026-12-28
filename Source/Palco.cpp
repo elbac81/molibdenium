@@ -5775,7 +5775,8 @@ namespace
                                                                       { "oct_dry", "Direto" }, { "oct_nudge", "200 Hz Nudge" } } };
     else if (key == "FUZZ")         e = { "fuzz_on", { { "fuzz_drive", "Drive" }, { "fuzz_tone", "Tom" }, { "fuzz_level", "Nível" },
                                                                        { "fuzz_quality", "Qualidade" } } };
-    else if (key == "BOOST")        e = { "boost_on", { { "boost_level", "Nível" }, { "boost_graves", "Graves" }, { "boost_treble", "Agudos" } } };
+    else if (key == "BOOST")        e = { "boost_on", { { "boost_voz", "Voz" }, { "boost_level", "Nível" }, { "boost_graves", "Graves" }, { "boost_treble", "Agudos" },
+                                                                        { "boost_tight", "Tight" }, { "boost_cor", "Cor" } } };
     else if (key == "PEDAL NAM")    e = { "nam_on", { { "nam_drive", "Drive" }, { "nam_tone", "Tom" }, { "nam_level", "Nível" }, { "nam_mix", "Misturar" },
                                                                        { "nam_hicut", "Corte de agudos" }, { "nam_bright", "Brilho" },
                                                                        { "nam_mid", "Médios" }, { "nam_mid_freq", "Médios: frequência" } } };
