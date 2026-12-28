@@ -474,6 +474,8 @@ namespace
 
             // EQ gráfico
             { "geq_on", { "Liga e desliga o EQ gráfico.", "Turns the graphic EQ on and off." } },
+            { "geq_level", { "O volume à saída do EQ: compensa o que as bandas sobem ou descem, ou sobe-o para o EQ servir de boost num solo. A 0 dB não mexe.",
+                             "The volume at the EQ's output: make up for what the bands raise or cut, or turn it up to use the EQ as a solo boost. At 0 dB it does nothing." } },
             { "geq_dez", { "Dez bandas mais estreitas (100 Hz a 6,3 kHz, ±12 dB) em vez das sete: para acertos mais finos. Cada modo guarda os seus faders; o pedal desenhado mostra sempre as sete.", "Ten narrower bands (100 Hz to 6.3 kHz, ±12 dB) instead of the seven, for finer adjustments. Each mode keeps its own faders; the drawn pedal always shows the seven." } },
             { "geq_bands", { "5 bandas (graves, corpo, médios, ataque e brilho), 7 bandas de oitava (100 Hz a 6,4 kHz, ±15 dB) ou 10 bandas mais estreitas. Cada modo guarda os seus faders.",
                              "5 bands (bass, body, mids, attack and brightness), 7 octave bands (100 Hz to 6.4 kHz, ±15 dB) or 10 narrower bands. Each mode keeps its own faders." } },

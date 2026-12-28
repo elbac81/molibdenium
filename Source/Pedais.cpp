@@ -3162,6 +3162,8 @@ void GraphicEq::prepare (double sampleRate)
     bypass.prepare (sampleRate);
     for (auto& g : gainsNow)
         g.reset (sampleRate, 0.05);
+    nivel.reset (sampleRate, 0.05);
+    nivel.setCurrentAndTargetValue (1.0f);
     primeiro = true;
     reset();
 }
@@ -3178,11 +3180,19 @@ BiquadSuave::Coefs GraphicEq::coefs (int modo, int b, float db) const
         rate, frequency (modo, b), qFor (modo), juce::Decibels::decibelsToGain (juce::jlimit (-maxDb (modo), maxDb (modo), db))));
 }
 
-void GraphicEq::process (float* d, int n, bool on, int modo, const Gains& gainsDb)
+void GraphicEq::process (float* d, int n, bool on, int modo, const Gains& gainsDb, float nivelDb)
 {
+    const bool estava = bypass.isActive();
     bypass.setOn (on);
     if (! bypass.isActive())
         return;
+    // O Nível: a 0 dB é exatamente 1 (e sem rampa a correr o som nem passa pela conta). Ao ligar entra já no valor.
+    const float alvo = nivelDb == 0.0f ? 1.0f : juce::Decibels::decibelsToGain (juce::jlimit (-nivelMaxDb, nivelMaxDb, nivelDb));
+    if (estava)
+        nivel.setTargetValue (alvo);
+    else
+        nivel.setCurrentAndTargetValue (alvo);
+    const bool comNivel = nivel.isSmoothing() || alvo != 1.0f;
 
     const int bands = bandCount (modo);
     if (modo != lastModo || primeiro)
@@ -3213,6 +3223,8 @@ void GraphicEq::process (float* d, int n, bool on, int modo, const Gains& gainsD
             float y = x;
             for (int b = 0; b < bands; ++b)
                 y = filters[(size_t) b].process (y);
+            if (comNivel)
+                y *= nivel.getNextValue();
             d[i] = x + bypass.next() * (y - x);
         }
     }
