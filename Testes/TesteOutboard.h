@@ -462,3 +462,104 @@ static void testaNivelDoEq (double sr, int bloco)
         verifica (problemas.isEmpty(), "EQ gráfico (v1.20): o Nível é o último fader da gaveta, à vista com 7 e com 10 bandas, de 1000 x 660 a 2400 x 1400");
     }
 }
+
+// (v1.21, pedido do utilizador: «certifica-te que o YouTube e a backing track nunca são processados pelos pedais; a única coisa a
+// passar pelos amps e pedais é a guitarra») A backing track junta-se no fim de tudo, depois dos pedais, do amp, da coluna, do
+// outboard, do delay, do reverb e do Output. (O YouTube nem entra no programa: toca pelo navegador, direto para o Windows.)
+static void testaFaixaSemEfeitos (double sr, int bloco)
+{
+    std::printf ("\n--- v1.21: a backing track não passa pelos pedais, pelo amp nem pelo outboard ---\n");
+    auto pasta = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("TonedrawTesteFaixaSeca");
+    pasta.deleteRecursively();
+    const auto amp = criaModeloNam (pasta.getChildFile ("Amp.nam"), "Amp", "amp", {}, 0.7);
+    const auto pedal = criaModeloNam (pasta.getChildFile ("Pedal.nam"), "Pedal", "pedal", {}, 0.8);
+    const auto pre = criaModeloNam (pasta.getChildFile ("Pre.nam"), "Pre", "studio", {}, 0.6);
+    // A faixa: 4 s de duas notas, à taxa do programa.
+    auto som = std::make_shared<faixa::Som>();
+    som->taxa = sr;
+    som->nome = "Faixa de teste";
+    som->dados.setSize (2, (int) (4.0 * sr));
+    for (int i = 0; i < som->dados.getNumSamples(); ++i)
+    {
+        const double t = (double) i / sr;
+        som->dados.setSample (0, i, 0.20f * (float) std::sin (juce::MathConstants<double>::twoPi * 330.0 * t) + 0.08f * (float) std::sin (juce::MathConstants<double>::twoPi * 1245.0 * t));
+        som->dados.setSample (1, i, 0.18f * (float) std::sin (juce::MathConstants<double>::twoPi * 247.0 * t));
+    }
+    // Tudo o que mexe no som, ligado (menos o Synth e o Arpejador, que fazem som próprio a partir da guitarra).
+    static const char* const ligados[] { "comp_on", "oct_on", "od_on", "nam_on", "boost_on", "awah_on", "geq_on", "peq_on", "chorus_on", "phaser_on",
+                                         "univibe_on", "trem_on", "slicer_on", "delay_on", "reverb_on", "outb1_on", "outb2_on" };
+    const int blocos = (int) (2.0 * sr / bloco);
+    auto corre = [&] (bool efeitos, bool faixa, float guitarra)
+    {
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        liga (p, "gate_on", 0.0f);   // (o gate fechava a guitarra fraca: aqui quer-se tudo aberto)
+        if (efeitos)
+        {
+            for (const char* id : ligados)
+                liga (p, id, 1.0f);
+            liga (p, "delay_mix", 60.0f);
+            liga (p, "delay_fb", 70.0f);
+            liga (p, "reverb_mix", 60.0f);
+            liga (p, "geq7_800", 9.0f);
+            liga (p, "geq_level", 6.0f);
+            liga (p, "saida", -6.0f);   // o Output também não mexe na faixa
+        }
+        p.prepareToPlay (sr, bloco);
+        if (efeitos)
+        {
+            juce::String erro;
+            p.loadNamModel (1, amp, erro);
+            p.loadCapturaOd (pedal, erro);
+            p.loadOutboard (0, pre, erro);
+            p.loadOutboard (1, pre, erro);
+        }
+        if (faixa)
+        {
+            p.getLeitorFaixa().poe (som);
+            p.getLeitorFaixa().toca (true);
+        }
+        liga (p, "track_vol", 80.0f);
+        std::vector<float> saida;
+        saida.reserve ((size_t) (2 * blocos * bloco));
+        juce::MidiBuffer midi;
+        for (int b = 0; b < blocos; ++b)
+        {
+            juce::AudioBuffer<float> buf (2, bloco);
+            buf.clear();
+            for (int i = 0; i < bloco && guitarra > 0.0f; ++i)
+                buf.setSample (0, i, guitarra * (float) std::sin (juce::MathConstants<double>::twoPi * 196.0 * (double) (b * bloco + i) / sr));
+            p.processBlock (buf, midi);
+            for (int i = 0; i < bloco; ++i)
+            {
+                saida.push_back (buf.getSample (0, i));
+                saida.push_back (buf.getSample (1, i));
+            }
+        }
+        return saida;
+    };
+    auto pico = [] (const std::vector<float>& v) { float m = 0.0f; for (const float x : v) m = juce::jmax (m, std::abs (x)); return m; };
+    auto diferenca = [] (const std::vector<float>& a, const std::vector<float>& b)
+    {
+        float m = 0.0f;
+        for (size_t i = 0; i < juce::jmin (a.size(), b.size()); ++i)
+            m = juce::jmax (m, std::abs (a[i] - b[i]));
+        return m;
+    };
+    // 1. Com a guitarra calada: a faixa sai igual, amostra a amostra, com tudo ligado e com tudo desligado.
+    const auto limpa = corre (false, true, 0.0f), comTudo = corre (true, true, 0.0f);
+    const bool igual = limpa == comTudo;
+    // 2. Com a guitarra a tocar: o que a faixa junta ao som é só ela própria (o som com faixa menos o som sem faixa é a faixa limpa).
+    const auto guitarra = corre (true, false, 0.05f), guitarraEFaixa = corre (true, true, 0.05f);
+    float resto = 0.0f;
+    for (size_t i = 0; i < limpa.size(); ++i)
+        resto = juce::jmax (resto, std::abs (guitarraEFaixa[i] - guitarra[i] - limpa[i]));
+    // (para o teste valer: a faixa ouve-se, os efeitos mexem mesmo no som da guitarra, e nada chega ao corte da saída)
+    const auto guitarraSeca = corre (false, false, 0.05f);
+    const bool vale = pico (limpa) > 0.1f && diferenca (guitarra, guitarraSeca) > 0.005f && pico (guitarraEFaixa) < 0.85f;
+    std::printf ("      Faixa com a guitarra calada: igual com tudo ligado e desligado %d (pico %.3f); com a guitarra a tocar, o que sobra além da faixa %.2e (pico %.3f; os efeitos mexem %.3f na guitarra)\n",
+                 (int) igual, pico (limpa), resto, pico (guitarraEFaixa), diferenca (guitarra, guitarraSeca));
+    verifica (vale && igual, "backing track (v1.21): com a guitarra calada a faixa sai igual, amostra a amostra, com os pedais, o amp, o outboard, o delay e o reverb ligados ou desligados");
+    verifica (vale && resto < 1.0e-6f, "backing track (v1.21): com a guitarra a tocar, a faixa só se soma ao som (não entra nos pedais, no amp, na coluna, no outboard nem nos ecos)");
+    pasta.deleteRecursively();
+}

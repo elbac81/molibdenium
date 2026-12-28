@@ -19,6 +19,10 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "1.21", {
+                { "A entrada «Beta tester…» saiu das Options: o programa de beta testers está parado. O Tonedraw continua igual para toda a gente.",
+                  "The \"Beta tester…\" entry is gone from Options: the beta tester programme is on hold. Tonedraw stays the same for everyone." },
+            } },
             { "1.20", {
                 { "EQ gráfico: fader novo, Level, o último da gaveta. Compensa o que as bandas sobem ou descem, ou sobe-o para o EQ servir de boost num solo. A 0 dB não mexe.",
                   "Graphic EQ: a new fader, Level, the last one in the drawer. Make up for what the bands raise or cut, or turn it up to use the EQ as a solo boost. At 0 dB it does nothing." },
