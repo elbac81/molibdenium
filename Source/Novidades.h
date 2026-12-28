@@ -19,6 +19,12 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "1.18", {
+                { "Compressor: botão novo, Tom. Para a direita mais brilho e menos graves; para a esquerda o contrário, e tira o chiado que o Sustain alto levanta. A 5 não mexe.",
+                  "Compressor: a new knob, Tone. To the right more sparkle and less low end; to the left the opposite, and it tames the hiss a high Sustain brings up. At 5 it does nothing." },
+                { "Corrigido: o 200 Hz Nudge do Octaver não aparecia na gaveta do pedal.",
+                  "Fixed: the Octaver's 200 Hz Nudge did not show in the pedal's drawer." },
+            } },
             { "1.17", {
                 { "Ícone novo: o botão de amp de sempre, agora sobre um fundo grafite com o ponteiro âmbar.",
                   "New icon: the same amp knob, now on a graphite background with an amber pointer." },

@@ -187,7 +187,7 @@ namespace testeCompressor
             verifica (db < -2.0f && std::abs (depois) < 0.5f, "compressor: o Igualar volume acerta o Nível");
         }
 
-        // 5. Na gaveta: os sete botões (o Filtro e, desde a v1.12, a Razão), o Igualar volume e a redução.
+        // 5. Na gaveta: os oito botões (o Filtro, desde a v1.12 a Razão e desde a v1.18 o Tom), o Igualar volume e a redução.
         {
             BactoneProcessor p;
             auto editor = abreEditor (p);
@@ -196,7 +196,7 @@ namespace testeCompressor
             const auto nomes = stage::PedalDesenhado::paramsNaCara ("COMPRESSOR");
             palco->abrePropriedades ("COMPRESSOR");
             palco->refresh ({}, {}, {}, {});
-            verifica (nomes.contains ("comp_filtro") && nomes.contains ("comp_ratio") && nomes.size() == 7 && palco->getPropriedades() == "COMPRESSOR",
+            verifica (nomes.contains ("comp_filtro") && nomes.contains ("comp_ratio") && nomes.contains ("comp_tom") && nomes.size() == 8 && palco->getPropriedades() == "COMPRESSOR",
                       "compressor: o Filtro (graves) está na gaveta com os outros botões");
         }
     }

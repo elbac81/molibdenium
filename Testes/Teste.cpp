@@ -7331,6 +7331,71 @@ int main (int argc, char** argv)
             }
             return 10.0 * std::log10 (juce::jmax (1.0e-30, e));
         };
+        {
+            // (v1.18) O Tom do Compressor: a 10 sobe os agudos ~8 dB e desce os graves ~4; a 0 o contrário; com o pedal desligado não
+            // mexe. Um seno fraco (abaixo do limiar: o compressor não aperta e a conta é só a do Tom).
+            auto nivel = [&] (float compOn, float tom, double hz)
+            {
+                BactoneProcessor p;
+                p.setPlayConfigDetails (1, 2, sr, 256);
+                liga (p, "comp_on", compOn);
+                liga (p, "comp_tom", tom);
+                p.prepareToPlay (sr, 256);
+                juce::MidiBuffer midi;
+                double e = 0.0;
+                bool finito = true;
+                for (int b = 0; b < 300; ++b)
+                {
+                    juce::AudioBuffer<float> buf (2, 256);
+                    buf.clear();
+                    for (int i = 0; i < 256; ++i)
+                        buf.setSample (0, i, 0.01f * (float) std::sin (juce::MathConstants<double>::twoPi * hz * (double) (b * 256 + i) / sr));
+                    p.processBlock (buf, midi);
+                    if (b >= 150)
+                        for (int i = 0; i < 256; ++i)
+                        {
+                            e += (double) buf.getSample (0, i) * buf.getSample (0, i);
+                            finito = finito && std::isfinite (buf.getSample (0, i));
+                        }
+                }
+                return finito ? 10.0 * std::log10 (juce::jmax (1.0e-30, e)) : 999.0;
+            };
+            const double ag5 = nivel (1.0f, 5.0f, 6000.0), ag10 = nivel (1.0f, 10.0f, 6000.0), ag0 = nivel (1.0f, 0.0f, 6000.0);
+            const double gr5 = nivel (1.0f, 5.0f, 90.0), gr10 = nivel (1.0f, 10.0f, 90.0), gr0 = nivel (1.0f, 0.0f, 90.0);
+            const double meio5 = nivel (1.0f, 5.0f, 800.0), meio10 = nivel (1.0f, 10.0f, 800.0);
+            const double fora5 = nivel (0.0f, 5.0f, 6000.0), fora10 = nivel (0.0f, 10.0f, 6000.0);
+            std::printf ("      Tom do Compressor: a 10, 6 kHz %+.2f dB, 90 Hz %+.2f, 800 Hz %+.2f; a 0, 6 kHz %+.2f, 90 Hz %+.2f; desligado %+.3f\n",
+                         ag10 - ag5, gr10 - gr5, meio10 - meio5, ag0 - ag5, gr0 - gr5, fora10 - fora5);
+            verifica (std::abs (ag10 - ag5 - 8.0) < 0.8 && std::abs (gr10 - gr5 + 4.0) < 0.6 && std::abs (meio10 - meio5) < 1.2
+                          && std::abs (ag0 - ag5 + 8.0) < 0.8 && std::abs (gr0 - gr5 - 4.0) < 0.6,
+                      "compressor (v1.18): o Tom a 10 sobe os agudos 8 dB e desce os graves 4, a 0 faz o contrário, e quase não mexe nos médios");
+            verifica (fora10 == fora5, "compressor (v1.18): com o pedal desligado o Tom não mexe em nada");
+            // (v1.18) E os botões estão à vista na gaveta: o «200 Hz Nudge» do Octaver funcionava e não aparecia (1.16 e 1.17).
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, 256);
+            p.prepareToPlay (sr, 256);
+            auto editor = abreEditor (p);
+            editor->setSize (1400, 820);
+            auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+            stage->refresh ({}, {}, {}, {});
+            auto naGaveta = [&] (const char* pedal, const char* nome, const char* ouNome = "")
+            {
+                stage->abrePropriedades (pedal);
+                juce::StringArray nomes;
+                bool ha = false;
+                for (auto* k : stage->getPainelPropriedades().getKnobs())
+                {
+                    nomes.add (k->getName());
+                    ha = ha || (k->isVisible() && k->diametro() >= 44.0f && k->nomeCabe()
+                                    && (k->getName().containsIgnoreCase (nome) || (ouNome[0] != 0 && k->getName().containsIgnoreCase (ouNome))));
+                }
+                if (! ha)
+                    std::printf ("      gaveta %s: [%s]\n", pedal, nomes.joinIntoString (", ").toRawUTF8());
+                return ha;
+            };
+            verifica (naGaveta ("OCTAVER", "Nudge"), "octaver (v1.18): o 200 Hz Nudge está à vista na gaveta do pedal");
+            verifica (naGaveta ("COMPRESSOR", "Tom", "Tone"), "compressor (v1.18): o Tom está à vista na gaveta do pedal");
+        }
         const double ligado0 = volume (1.0f, 0.0f), ligadoMais = volume (1.0f, 12.0f), desligado0 = volume (0.0f, 0.0f), desligadoMais = volume (0.0f, 12.0f);
         std::printf ("      200 Hz Nudge no processador (nota de 196 Hz): com o Octaver ligado %+.1f dB a +12; desligado %+.2f dB\n", ligadoMais - ligado0, desligadoMais - desligado0);
         verifica (ligadoMais - ligado0 > 3.0 && std::abs (desligadoMais - desligado0) < 0.01,

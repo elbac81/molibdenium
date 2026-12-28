@@ -54,6 +54,15 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - Por ver no servidor: se o `mail()` entrega (avisos a ele e convites); se não, manda os convites do email dele («Abrir no meu email»).
 - **«Try the interface»**: tirado do site a pedido dele (primeiro o som, depois a página). Não voltar a propor.
 
+## v1.18 (28/12/2026): Tom do Compressor e o Nudge que não aparecia
+
+- «melhora outro pedal»: fiz o **Tom do Compressor** (medido com a DI dele; ver o LEIA-ME). Mandei-lhe um áudio de antes, Tom 10 e Tom 0.
+  **Por ouvir com guitarra.**
+- **Erro meu na 1.16 e na 1.17**: o «200 Hz Nudge» do Octaver funcionava e não aparecia na gaveta. Corrigido e com teste. Lição: um
+  botão novo num pedal das filas tem de entrar em `PedalDesenhado::paramsNaCara` e ver-se numa captura da gaveta antes de lançar.
+- Já por ordem do levantamento de 25/12 está tudo feito menos o limpa-ruído do NAM. Pedais que não levaram nada desde então: Boost,
+  Phaser, EQ gráfico, Auto-wah (tipo passa-alto por fazer).
+
 ## v1.16, lançada a 28/12/2026: som, tooltips, loop de seis, logótipo
 
 - Ele pediu para eu ver o que podia melhorar no som; medi a cadeia toda (ver o LEIA-ME) e ele disse «Sim» ao limitador e à latência.

@@ -864,6 +864,10 @@ private:
     adaa::SecondOrder boostAdaa;
     fx::LimitadorSaida limitadorSaida;     // (v1.16) baixa o volume quando a saída se mantém acima do teto, antes do corte suave
     float boostAtraso = 0.0f;              // a amostra anterior: o ADAA de 2.ª ordem atrasa uma, e a parte direita atrasa igual           // o anti-aliasing da saturação do topo (só no resíduo)
+    // (v1.18) O Tom do Compressor: agudos (prateleira a 2,5 kHz, ±8 dB) e graves (a 250 Hz, metade e ao contrário).
+    static constexpr double compTomAgudosHz = 2500.0, compTomGravesHz = 250.0;
+    static constexpr float compTomMaxDb = 8.0f;
+    fx::Prateleira compTomAgudos, compTomGraves;
     fx::Prateleira octNudge;      // (v1.16) o «200 Hz Nudge» do Octaver: um sino a 200 Hz, ±12 dB, à saída do pedal
     fx::Prateleira boostGraves;   // os Graves (v0.95): prateleira de graves a 150 Hz, ±12 dB
     fx::Prateleira boostAgudos;   // os Agudos (ver Pedais.h)
