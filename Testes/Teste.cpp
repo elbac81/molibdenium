@@ -1300,6 +1300,7 @@ namespace
 }
 #include "TesteOverdrive.h"
 #include "TesteBoost.h"
+#include "TesteLuxo.h"
 #include "TesteCustoNam.h"
 #include "TesteNamRapido.h"
 #include "TesteCaptura.h"
@@ -1814,6 +1815,14 @@ int main (int argc, char** argv)
     if (argc >= 2 && juce::String (argv[1]) == "--boost")
     {
         testaBoostMais (sr, bloco);
+        return falhas == 0 ? 0 : 1;
+    }
+
+    // BactoneTeste --luxo: só o delay e o booster de luxo (v1.22).
+    if (argc >= 2 && juce::String (argv[1]) == "--luxo")
+    {
+        testaDelayDeLuxo (sr, bloco);
+        testaBoostDeLuxo (sr, bloco);
         return falhas == 0 ? 0 : 1;
     }
 
@@ -8034,7 +8043,7 @@ int main (int argc, char** argv)
         const double analogCurto = brilho (fx::Delay::tipoAnalogico, 150.0f, 0.0f), analogLongo = brilho (fx::Delay::tipoAnalogico, 600.0f, 0.0f);
         std::printf ("      Delay, brilho da repetição: Digital com Fita a 100 %% %.3f (a Fita a 0 %% %.3f); Analógico aos 150 ms %.3f, aos 600 ms %.3f\n", digital, fitaLimpa, analogCurto, analogLongo);
         verifica (std::abs (digital / fitaLimpa - 1.0) < 0.05 && analogCurto < 0.5 * digital && analogLongo < 0.4 * analogCurto
-                      && std::abs (fx::Delay::corteAnalogico (0.3) - 3333.0) < 5.0,
+                      && std::abs (fx::Delay::corteAnalogico (0.3) - 2406.0) < 5.0,   // (v1.22: um terço do relógio do chip; era 3333)
                   "delay (v1.12): o Digital é limpo com qualquer Fita, e o Analógico escurece as repetições, mais com o Tempo comprido");
     }
 
@@ -10613,6 +10622,10 @@ int main (int argc, char** argv)
             { "reverb Sala + hold", { { "reverb_on", 1.0f }, { "reverb_type", 0.0f }, { "reverb_hold", 1.0f } } },
             { "delay com a Fita a 80 %", { { "delay_on", 1.0f }, { "delay_age", 80.0f } } },
             { "delay ping-pong + ducking", { { "delay_on", 1.0f }, { "delay_pingpong", 100.0f }, { "delay_duck", 50.0f } } },
+            // v1.22: o delay e o booster de luxo.
+            { "delay Analógico com modulação e 2.ª cabeça", { { "delay_on", 1.0f }, { "delay_tipo", 1.0f }, { "delay_mod", 50.0f }, { "delay_cabeca2", 1.0f } } },
+            { "delay Fita em Hold", { { "delay_on", 1.0f }, { "delay_hold", 1.0f } } },
+            { "boost Gordo com Tight e Cor", { { "boost_on", 1.0f }, { "boost_voz", 3.0f }, { "boost_tight", 6.0f }, { "boost_cor", 7.0f } } },
             // v0.34: os pedais novos.
             { "flanger",     { { "flanger_on", 1.0f } } },
             { "auto-wah",    { { "awah_on", 1.0f } } },
@@ -10673,7 +10686,8 @@ int main (int argc, char** argv)
                                      "reverb_predelay", "delay_lowcut", "delay_highcut",
                                      "delay_duck", "delay_fb", "flanger_rate", "flanger_fb", "flanger_delay", "flanger_sync", "phaser_sync", "univibe_sync",
                                      "awah_sens", "awah_freq", "awah_q", "awah_type", "awah_dir", "pitch_semi", "pitch_cents", "pitch_mix",
-                                     "slicer_div", "slicer_pattern", "slicer_smooth" };
+                                     "slicer_div", "slicer_pattern", "slicer_smooth",
+                                     "delay_mod", "delay_modrate", "delay_cabeca2", "delay_cabeca2_nivel", "delay_tipo", "boost_voz", "boost_tight", "boost_cor" };
             for (int b = 0; b < 1500; ++b)
             {
                 if (b % 7 == 0)
@@ -10689,7 +10703,7 @@ int main (int argc, char** argv)
                     liga (q, "hum", 2.0f);
                 if (b % 97 == 50)             // pedais a ligar e a desligar
                     for (const char* id : { "chorus_on", "delay_on", "reverb_on", "fuzz_on", "od_on", "comp_on", "trem_on", "synth_on", "oct_on", "gate_on", "cab", "phaser_on", "boost_on",
-                                            "univibe_on", "peq_on", "reverb_hold", "flanger_on", "awah_on", "pitch_on", "slicer_on" })
+                                            "univibe_on", "peq_on", "reverb_hold", "flanger_on", "awah_on", "pitch_on", "slicer_on", "delay_hold" })
                         if ((b / 97 + (int) juce::String (id).length()) % 2 == 0)
                             liga (q, id, q.params.getRawParameterValue (id)->load() > 0.5f ? 0.0f : 1.0f);
                 if (b % 131 == 60)            // a ordem dos pedais e o sítio do EQ mudam a meio (v0.29)
@@ -11784,6 +11798,8 @@ int main (int argc, char** argv)
             testaVolumes (sr, bloco);
             testaEstalos (sr, bloco, false);
             testaBoostMais (sr, bloco);
+            testaDelayDeLuxo (sr, bloco);
+            testaBoostDeLuxo (sr, bloco);
         }
 
         {

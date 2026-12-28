@@ -48,7 +48,9 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - **O que ele ouviu vem de fora do programa** (disse-lho; por confirmar no PC dele): a placa a devolver o som do PC pela entrada
   (canais «Loopback»/«Stereo Mix» escolhidos como entrada da guitarra) ou a guitarra a apanhar o som das colunas. Para ver: guitarra
   com o volume a zero e o YouTube a tocar; se o medidor IN mexer, é a placa.
-- A 1.21 tira a entrada «Beta tester…» das Options (`beta::disponivel = false`). **Lançada a 28/12/2026** (ele disse «Lançar a 1.21»), Windows e Mac.
+- A 1.21 tira a entrada «Beta tester…» das Options (`beta::disponivel = false`). **Lançada a 28/12/2026** (ele disse «Lançar a 1.21») **só para Windows**: o fluxo «Mac» falhou duas vezes por o GitHub não ter
+  máquina macOS livre, a 3.ª tentativa (execução 52392734051) ficou por ver e o «Mac: enviar» não correu: **o zip do Mac no site é o da 1.20**.
+  Ele interrompeu-me a meio para pedir outra coisa: não voltar a montar nem a enviar o Mac sem ele dizer (perguntei uma vez).
 
 ## Beta testers: a faixa saiu da página inicial (28/12/2026)
 
@@ -59,6 +61,30 @@ feito e lançado. Nada decidido por fazer, a não ser:
   sai das Options na versão a seguir à 1.20 (`beta::disponivel` no `Beta.h`; o código e os testes ficam).
 - No mesmo dia: os logótipos do Windows e do Mac nos botões de download (pedido dele) e a linha por baixo deixou de ficar colada
   («pluginMac»: o script da versão escrevia o texto todo de uma vez e comia a quebra de linha e a ligação).
+
+## v1.22 (28/12/2026; por lançar, à espera de ele dizer): delay e booster «de luxo»
+
+Pedido dele: «quero um delay de luxo», «e booster de luxo»; escolheu os três de cada (Modulação, 2.ª cabeça e Hold; Voz, Tight e Cor) e
+depois disse «Não só em features. Estuda a fundo o que o pessoal anda a fazer e traz para aqui». O que se estudou (circuitos e medidas
+publicadas de ecos de chip, de fita e de boosts; código livre visto só para confirmar ideias, nada copiado) e o que entrou:
+- **Delay Analógico refeito como um chip de baldes** (`Delay.h`, comentário grande): compander (2:1 a entrar, 1:2 a sair, 10 ms), relógio
+  que desce com o Tempo (6,8 kHz aos 300 ms; 4,8 kHz aos 1,2 s), o som guardado aos degraus, ruído do chip, filtros de 24 dB/oitava antes
+  e depois (3,2 kHz nos tempos curtos; um terço do relógio nos compridos). Medido: a repetição volta ao volume do que entrou (−0,2 dB a
+  −30 dBFS, −0,9 dB a −12 dBFS), 3.º harmónico a −39 dB a meio do botão Fita, 3 kHz a −5 dB aos 150 ms e −33 dB aos 600 ms, sujidade do
+  relógio a −30 dB no pior caso de 1 kHz, e o ruído some com as repetições. **Muda o som do Analógico** (os presets que o usam ficam mais
+  escuros nos tempos compridos). Fita, Digital e Reverso ficam como estavam.
+- **Modulação** (`delay_mod`, `delay_modrate`): vaivém da velocidade; 10 cents a 30 %, 33 a fundo, igual com qualquer Ritmo. **2.ª cabeça**
+  (`delay_cabeca2`: 3/4, 2/3, 1/2, 0,62; `delay_cabeca2_nivel`): só se ouve (não alimenta as repetições) e sai do lado contrário com
+  Largura. **Hold** (`delay_hold`): 90 voltas sem perder volume nos três tipos, o que se toca não entra, larga sem estalo.
+- **Boost**: **Voz** (`boost_voz`: Limpo plano; Médios = o de sempre, de origem; Agudos −9 dB em baixo e +6 dB a 3 kHz; Gordo +4 dB abaixo
+  de 200 Hz e −2 dB a 5 kHz), **Tight** (`boost_tight`: prateleira de 1.ª ordem antes do ganho, canto dos 40 aos 720 Hz, −21,6 dB em
+  baixo) e **Cor** (`boost_cor`: o joelho da saturação é um nível, +2 a −20 dBFS, por isso quem toca baixo sai limpo; o Limpo satura
+  igual dos dois lados, as outras vozes mais de um lado, harmónicos pares). Com tudo de origem o som é o de antes, amostra a amostra.
+  Os parâmetros antigos `boost_type`, `boost_focus`, `boost_drive`, `boost_mix` e `boost_supply` continuam sem fazer nada.
+- O volume da Cor acertou-se **só com a guitarra sintética** (a DI dele não está aqui): ±2 dB com o Level de 0 a 12 dB. **Por medir com a
+  DI dele num PC**, e por ouvir: o Analógico novo, a Cor e as vozes Agudos e Gordo.
+- Testes: `BactoneTeste --luxo` (`Testes/TesteLuxo.h`). Ficou de fora, por ele não ter pedido: realimentação por cabeça, tipo «digital
+  antigo» (12 bits), modulação pela dinâmica, «kill dry».
 
 ## Mac: no site em beta desde 28/12/2026 (ele disse «lança versão Mac»)
 

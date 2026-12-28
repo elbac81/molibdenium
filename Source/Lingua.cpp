@@ -241,6 +241,10 @@ namespace
         { "Tom", "Tone" }, { "Velocidade", "Rate" }, { "Profundidade", "Depth" }, { "Ressonância", "Resonance" }, { "Andares", "Stages" }, { "Centro", "Center" }, { "Forma", "Shape" }, { "Estéreo", "Stereo" }, { "Corte", "Cut" },
         { "Onda", "Wave" }, { "Sincronia", "Sync" }, { "Controlo", "Control" }, { "Velocidade (livre)", "Rate (free)" }, { "Tempo (livre)", "Time (free)" }, { "Tempo", "Time" }, { "Alcance", "Range" }, { "Q", "Q" },
         { "Repetições", "Feedback" }, { "Mistura", "Mix" }, { "Difusão", "Diffusion" }, { "Tipo", "Type" }, { "Tamanho", "Size" },
+        // (v1.22) O delay e o booster de luxo.
+        { "Ritmo", "Rate" }, { "2.ª cabeça", "2nd head" }, { "Nível da 2.ª", "2nd level" }, { "Hold (segurar)", "Hold" },
+        { "Desligada", "Off" }, { "Colcheia pontuada (3/4)", "Dotted eighth (3/4)" }, { "Tercina (2/3)", "Triplet (2/3)" },
+        { "Metade (1/2)", "Half (1/2)" }, { "Áurea (0,62)", "Golden (0.62)" }, { "Tight", "Tight" },
         { "Posição", "Position" }, { "Filtro", "Filter" }, { "Envelope", "Envelope" }, { "Ataque", "Attack" },
         { "Padrão", "Pattern" }, { "Divisão", "Division" }, { "Ataques", "Attacks" }, { "Tempo da DAW", "DAW tempo" },
         { "Tocar num passo: nota, acento, ratchet x2, ratchet x3, talvez, ligada, pausa. Botão direito: nota.", "Click a step: note, accent, ratchet x2, ratchet x3, maybe, tie, rest. Right click: note." },
@@ -819,6 +823,10 @@ namespace
         // v0.27
         { "Reverb Pré-atraso", "Reverb Pre-delay" }, { "Reverb Amortecimento", "Reverb Damping" },
         { "Reverb Shimmer", "Reverb Shimmer" }, { "Reverb Intervalo do shimmer", "Reverb Shimmer Interval" },
+        // (v1.22) O delay e o booster de luxo.
+        { "Delay Modulação", "Delay Modulation" }, { "Delay Ritmo da modulação", "Delay Modulation Rate" }, { "Delay 2.ª cabeça", "Delay 2nd Head" },
+        { "Delay Nível da 2.ª cabeça", "Delay 2nd Head Level" }, { "Delay Hold", "Delay Hold" },
+        { "Boost Voz", "Boost Voice" }, { "Boost Tight", "Boost Tight" }, { "Boost Cor", "Boost Color" },
         { "Reverb Hold", "Reverb Hold" }, { "Delay Corte de graves", "Delay Low Cut" },
         { "Delay Corte de agudos", "Delay High Cut" }, { "Delay Ducking", "Delay Ducking" }, { "Reverb 2.º modo", "Reverb 2nd mode" }, { "Reverb Equilíbrio", "Reverb Balance" }, { "Delay Difusão", "Delay Diffusion" }, { "Reverb Modo", "Reverb Mode" }, { "Reverb Largura", "Reverb Width" }, { "Reverb Tom", "Reverb Tone" }, { "Reverb Ducking", "Reverb Ducking" }, { "Reverb Tensão da mola", "Reverb Spring Tension" }, { "Reverb Shimmer: oitava", "Reverb Shimmer: Octave" }, { "Reverb Corte de graves", "Reverb Low Cut" }, { "Reverb Corte de agudos", "Reverb High Cut" },
         { "Delay Largura", "Delay Width" }, { "Delay Fita", "Delay Tape" },

@@ -130,6 +130,7 @@ const juce::StringArray BactoneProcessor::slicerPatternNames { "Alternado", "Gal
 // Os nomes dos tipos de boost em inglês nas duas línguas (pedido do utilizador, v0.30).
 const juce::StringArray BactoneProcessor::boostTypeNames { "Clean", "Standout Mid", "Standout Hi", "Chubby", "Cozy",
                                                            "Germanium Hi", "Tight", "Transparent", "Tape Pre" };   // os 4 últimos: v0.48
+const juce::StringArray BactoneProcessor::boostVozNames { "Limpo", juce::String::fromUTF8 ("Médios"), "Agudos", "Gordo" };
 const std::array<const char*, 5> BactoneProcessor::channelKnobIds { "gain", "bass", "mid", "treble", "master" };
 
 // As divisões, em tempos. A ordem é a que os parâmetros já tinham (os estados guardados trazem o número), com as da v1.10 no fim: assim todos
@@ -1014,6 +1015,19 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (knob ("outb2_level", juce::String::fromUTF8 ("Outboard 2 Nível").toRawUTF8(), 5.0f));
     // v1.20: o Nível do EQ gráfico (o fader de volume dos EQ de pedaleira: compensa o que as bandas mexem, ou faz do EQ um boost).
     layout.add (ranged ("geq_level", juce::String::fromUTF8 ("EQ gráfico Nível").toRawUTF8(), { -15.0f, 15.0f, 0.1f }, 0.0f, "dB"));
+    // v1.22 («quero um delay de luxo»): a Modulação (o tom das repetições a ondular, em qualquer tipo), a 2.ª cabeça (padrões
+    // rítmicos: toca cada repetição mais cedo, a uma fração do Tempo) e o Hold (segura o que está a soar e repete sem fim).
+    layout.add (ranged ("delay_mod", juce::String::fromUTF8 ("Delay Modulação").toRawUTF8(), { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
+    layout.add (ranged ("delay_modrate", juce::String::fromUTF8 ("Delay Ritmo da modulação").toRawUTF8(), hz (0.1f, 10.0f, 1.0f), fx::Delay::modHzOrigem, "Hz"));
+    layout.add (choice ("delay_cabeca2", juce::String::fromUTF8 ("Delay 2.ª cabeça").toRawUTF8(),
+                        StringArray { "Desligada", "Colcheia pontuada (3/4)", "Tercina (2/3)", "Metade (1/2)", juce::String::fromUTF8 ("Áurea (0,62)") }, 0));
+    layout.add (ranged ("delay_cabeca2_nivel", juce::String::fromUTF8 ("Delay Nível da 2.ª cabeça").toRawUTF8(), { 0.0f, 100.0f, 0.1f }, 70.0f, "%"));
+    layout.add (toggle ("delay_hold", "Delay Hold", false));
+    // v1.22 («e booster de luxo»): a Voz, o Tight e a Cor (ver PluginProcessor.h). Os antigos boost_type, boost_focus, boost_drive,
+    // boost_mix e boost_supply continuam na lista sem fazer nada (os estados guardados trazem-nos).
+    layout.add (choice ("boost_voz", "Boost Voz", boostVozNames, (int) vozMedios));
+    layout.add (knob ("boost_tight", "Boost Tight", 0.0f));
+    layout.add (knob ("boost_cor", "Boost Cor", 0.0f));
     return layout;
 }
 
@@ -1073,6 +1087,18 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     boostAdaa.reset (boostResiduoAntiderivada2);
     limitadorSaida.prepare (sampleRate);
     boostAtraso = 0.0f;
+    for (auto* v : { &boostTightMistura, &boostTightPolo, &boostCorK, &boostCorB, &boostCorPresenca, &boostCorGanho })
+        v->reset (sampleRate, 0.05);
+    boostTightMistura.setCurrentAndTargetValue (0.0f);
+    boostTightPolo.setCurrentAndTargetValue (0.0f);
+    boostCorK.setCurrentAndTargetValue (1.0f);
+    boostCorB.setCurrentAndTargetValue (0.0f);
+    boostCorPresenca.setCurrentAndTargetValue (0.0f);
+    boostCorGanho.setCurrentAndTargetValue (1.0f);
+    boostTightLp = boostCorEnv = boostCorDc = 0.0f;
+    boostCorAtaque = (float) (1.0 - std::exp (-1.0 / (0.010 * sampleRate)));
+    boostCorLarga = (float) (1.0 - std::exp (-1.0 / (0.150 * sampleRate)));
+    boostCorKDc = (float) (1.0 - std::exp (-juce::MathConstants<double>::twoPi * 8.0 / sampleRate));
     boostAgudos.prepare (sampleRate, 1200.0, 0.6f);
     boostGraves.prepare (sampleRate, 150.0, 0.6f, true);
     octNudge.prepareSino (sampleRate, 200.0, 1.0f);
@@ -1325,7 +1351,13 @@ double BactoneProcessor::boostResiduoAntiderivada2 (double x)
 
 void BactoneProcessor::updateBoost (bool on, bool force)
 {
-    if (! force && (int) on == lastBoostOn)
+    // (v1.22) A Voz: quatro circuitos de referência, feitos com os mesmos dois filtros (ao trocar, deslizam de uma para a outra).
+    //   Limpo: nada (um pré de ganho limpo, plano);  Médios: o de sempre;
+    //   Agudos: um treble booster (pouco grave a entrar e os agudos empurrados: -9 dB abaixo de 700 Hz, +6 dB a 3 kHz);
+    //   Gordo: um pré de eco de fita (+4 dB abaixo de 200 Hz e o topo um pouco mais macio, -2 dB a 5 kHz).
+    const int voz = juce::jlimit (0, (int) numVozesBoost - 1, (int) rawParam ("boost_voz")->load());
+    const int chave = on ? 1 + voz : -voz;
+    if (! force && chave == lastBoostOn)
         return;
 
     // O Boost de sempre (os Médios): dois filtros, uma prateleira de -6 dB abaixo de 150 Hz e uma
@@ -1336,10 +1368,13 @@ void BactoneProcessor::updateBoost (bool on, bool force)
     using Arr = juce::dsp::IIR::ArrayCoefficients<float>;
     const auto sr = currentSampleRate;
     float shelfHz = 150.0f, shelfDb = 0.0f, peakHz = 800.0f, peakQ = 0.8f, peakDb = 0.0f;
+    if (voz == vozAgudos)     { shelfHz = 700.0f; peakHz = 3000.0f; peakQ = 0.6f; }
+    else if (voz == vozGorda) { shelfHz = 200.0f; peakHz = 5000.0f; peakQ = 0.6f; }
     if (on)
     {
-        shelfDb = -6.0f;
-        peakDb = 5.0f;
+        if (voz == vozMedios)      { shelfDb = -6.0f; peakDb = 5.0f; }
+        else if (voz == vozAgudos) { shelfDb = -9.0f; peakDb = 6.0f; }
+        else if (voz == vozGorda)  { shelfDb = 4.0f;  peakDb = -2.0f; }
     }
     peakHz = juce::jmin (peakHz, (float) (0.45 * sr));
     const float alvos[5] = { shelfHz, shelfDb, peakHz, peakQ, peakDb };
@@ -1353,7 +1388,28 @@ void BactoneProcessor::updateBoost (bool on, bool force)
         boostLow.poe (fx::BiquadSuave::deJuce (Arr::makeLowShelf (sr, shelfHz, 0.707f, dbGain (shelfDb))));
         boostMid.poe (fx::BiquadSuave::deJuce (Arr::makePeakFilter (sr, peakHz, peakQ, dbGain (peakDb))));
     }
-    lastBoostOn = (int) on;
+    lastBoostOn = chave;
+}
+
+// (v1.22) O Tight: o grave que não entra no ganho. Um polo: o que está abaixo do canto sai a 1/12 (-21,6 dB), o resto passa.
+// A 0 não corre (o som de antes, amostra a amostra); entra e sai a deslizar.
+void BactoneProcessor::processBoostTight (float* d, int n, bool on)
+{
+    const float botao = on ? juce::jlimit (0.0f, 10.0f, rawParam ("boost_tight")->load()) : 0.0f;
+    boostTightMistura.setTargetValue (juce::jmin (1.0f, botao * 2.0f));
+    boostTightPolo.setTargetValue (1.0f - std::exp (-juce::MathConstants<float>::twoPi * boostTightHz (botao) / (float) currentSampleRate));
+    if (boostTightMistura.getTargetValue() <= 0.0f && ! boostTightMistura.isSmoothing())
+    {
+        boostTightPolo.setCurrentAndTargetValue (boostTightPolo.getTargetValue());
+        boostTightLp = 0.0f;
+        return;
+    }
+    static const float corta = 1.0f - juce::Decibels::decibelsToGain (boostTightFundoDb);
+    for (int i = 0; i < n; ++i)
+    {
+        boostTightLp += boostTightPolo.getNextValue() * (d[i] - boostTightLp);
+        d[i] -= boostTightMistura.getNextValue() * corta * boostTightLp;
+    }
 }
 
 // Os filtros do Boost: os coeficientes seguem os valores suavizados de 16 em 16 amostras e
@@ -3718,6 +3774,11 @@ fx::Delay::Ajustes BactoneProcessor::delayAjustes() const
     a.largura = pingPongAgora();
     a.entra = pDelayOn->load() > 0.5f;
     a.tipo = (int) rawParam ("delay_tipo")->load();
+    a.modulacao = rawParam ("delay_mod")->load() * 0.01f;
+    a.modHz = rawParam ("delay_modrate")->load();
+    a.cabeca2 = fx::Delay::razaoDoPadrao ((int) rawParam ("delay_cabeca2")->load());
+    a.cabeca2Nivel = rawParam ("delay_cabeca2_nivel")->load() * 0.01f;
+    a.hold = rawParam ("delay_hold")->load() > 0.5f;
     return a;
 }
 
@@ -4249,12 +4310,46 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 updateBoost (boostOn, false);
                 const float boostDb = boostOn ? pBoostLevel->load() : 0.0f;
                 boostGain.setGainDecibels (boostDb);
+                processBoostTight (mono.getChannelPointer (0), numSamples, boostOn);
                 processBoostFilters (mono.getChannelPointer (0), numSamples);
                 boostGain.process (ctx);
                 // Acima de 12 dB (o topo de antes) entra aos poucos uma saturação suave, toda aos 24 dB: o
                 // Boost a fundo arredonda os picos em vez de os mandar sem fim para o amp. Até aos 12 dB não
                 // entra nada (o som de antes, amostra a amostra).
                 boostSat.setTargetValue (juce::jlimit (0.0f, 1.0f, (boostDb - 12.0f) / 12.0f));
+                // (v1.22) A Cor usa a mesma saturação (direita até ao joelho, redonda depois), com o joelho posto pelo botão e
+                // desviado para um lado conforme a voz. A 0 é o que era, amostra a amostra.
+                const float cor = boostOn ? juce::jlimit (0.0f, 10.0f, rawParam ("boost_cor")->load()) : 0.0f;
+                const bool comCor = cor > 0.0f || boostCorPresenca.isSmoothing() || boostCorPresenca.getCurrentValue() > 0.0f;
+                if (comCor)
+                {
+                    const float presenca = juce::jmin (1.0f, cor);
+                    // O joelho da saturação é 0,5: o ganho de entrada põe-no no nível pedido. (Com o Level acima de 12 dB e a
+                    // Cor baixa, o joelho de sempre, 0,5, manda.)
+                    const float kCor = 0.5f / juce::Decibels::decibelsToGain (boostCorJoelhoDb (cor));
+                    const float sat = boostSat.getTargetValue();
+                    const float kAlvo = kCor < 1.0f ? kCor + (1.0f - kCor) * sat : kCor;
+                    boostCorK.setTargetValue (1.0f + presenca * (kAlvo - 1.0f));
+                    boostCorB.setTargetValue (presenca * boostCorDesvio ((int) rawParam ("boost_voz")->load()));
+                    boostCorPresenca.setTargetValue (presenca);
+                    boostCorGanho.setTargetValue (juce::Decibels::decibelsToGain (boostCorCompensaDb (cor)));
+                    auto* d = mono.getChannelPointer (0);
+                    for (int i = 0; i < numSamples; ++i)
+                    {
+                        const float x = d[i], k = boostCorK.getNextValue(), p = boostCorPresenca.getNextValue();
+                        // O desvio cresce um pouco com o som (o ponto de trabalho do circuito a fugir com as notas fortes).
+                        const float a = std::abs (x * k);
+                        boostCorEnv += (a > boostCorEnv ? boostCorAtaque : boostCorLarga) * (a - boostCorEnv);
+                        const float b = juce::jmin (0.45f, boostCorB.getNextValue() * (1.0f + 0.8f * juce::jmin (1.0f, boostCorEnv)));
+                        const float quanto = juce::jmax (boostSat.getNextValue(), p);
+                        float y = boostAtraso + quanto * boostAdaa.process ((double) (x * k + b), boostResiduo, boostResiduoAntiderivada, boostResiduoAntiderivada2) / k;
+                        boostAtraso = x;
+                        // (saturar mais de um lado deixa uma componente contínua: sai aqui, devagar)
+                        boostCorDc += boostCorKDc * (y - boostCorDc);
+                        d[i] = (y - p * boostCorDc) * boostCorGanho.getNextValue();
+                    }
+                }
+                else
                 {
                     // Anti-aliasing por antiderivada de 2.ª ordem na parte que satura (a 1.ª ordem deixava, a 24 dB,
                     // um seno de 4,5 kHz com aliasing a -38 dB). Atrasa uma amostra: a parte direita (d) atrasa
@@ -4266,6 +4361,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                         d[i] = boostAtraso + boostSat.getNextValue() * boostAdaa.process ((double) x, boostResiduo, boostResiduoAntiderivada, boostResiduoAntiderivada2);
                         boostAtraso = x;
                     }
+                    boostCorEnv = boostCorDc = 0.0f;
                 }
                 // Os Agudos (a 5 não mexem em nada). v0.51: ±12 dB a 1,2 kHz (eram ±10 dB a 3,2 kHz, que
                 // o amp e a coluna quase não deixavam ouvir).

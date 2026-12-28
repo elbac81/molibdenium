@@ -902,6 +902,30 @@ private:
     static double boostResiduo (double x);
     static double boostResiduoAntiderivada (double x);
     static double boostResiduoAntiderivada2 (double x);   // a 2.ª primitiva (ADAA de 2.ª ordem)
+    // (v1.22, o «booster de luxo») A Voz (quatro circuitos de referência), o Tight (corta os graves antes do ganho, como o andar de
+    // entrada de um overdrive de médios: uma prateleira de 1.ª ordem, -21,6 dB em baixo, com o canto dos 40 aos 720 Hz) e a Cor
+    // (a saturação de um pré-amplificador: o joelho é um nível, não uma posição do botão, por isso as notas fracas saem limpas e
+    // as fortes arredondam; cada voz satura mais de um lado do que do outro, o que dá harmónicos pares).
+public:
+    enum BoostVoz { vozLimpa = 0, vozMedios = 1, vozAgudos = 2, vozGorda = 3, numVozesBoost = 4 };
+    static const juce::StringArray boostVozNames;
+    static constexpr float boostTightFundoDb = -21.6f;   // 1/12: o que um andar de 4,7 kOhm + 51 kOhm deixa passar em baixo
+    static float boostTightHz (float botao) { return 40.0f * std::pow (18.0f, juce::jlimit (0.0f, 10.0f, botao) * 0.1f); }
+    // O joelho da Cor (dBFS, depois do Level): +2 com o botão a 0 (nunca lá chega) a -20 com ele a fundo.
+    static float boostCorJoelhoDb (float botao) { return 2.0f - 2.2f * juce::jlimit (0.0f, 10.0f, botao); }
+    // O volume que a Cor devolve (dB), medido com a guitarra dos testes (volume K, Level a 6 dB): até meio do botão a saturação
+    // não tira volume que se ouça; daí para cima tira até 2,4 dB, e é isso que volta.
+    static float boostCorCompensaDb (float botao) { const float t = juce::jlimit (0.0f, 1.0f, (botao - 5.0f) * 0.2f); return 2.4f * t * t; }
+    // Quanto cada voz satura mais de um lado (em partes do joelho; 0 = igual dos dois lados).
+    static float boostCorDesvio (int voz)
+    {
+        static constexpr float d[numVozesBoost] { 0.0f, 0.08f, 0.30f, 0.20f };
+        return d[(size_t) juce::jlimit (0, numVozesBoost - 1, voz)];
+    }
+private:
+    juce::SmoothedValue<float> boostTightMistura, boostTightPolo, boostCorK, boostCorB, boostCorPresenca, boostCorGanho;
+    float boostTightLp = 0.0f, boostCorEnv = 0.0f, boostCorDc = 0.0f, boostCorAtaque = 0.0f, boostCorLarga = 0.0f, boostCorKDc = 0.0f;
+    void processBoostTight (float* d, int n, bool on);
 
     // Amp
     juce::dsp::Gain<float> inputGain, outputGain;

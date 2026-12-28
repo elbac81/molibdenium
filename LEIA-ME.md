@@ -9,6 +9,19 @@ mandou tirar primeiro o som («Não quero lá isso») e depois a página toda (�
 `distribuir/site/try/`, o botão e a ligação da página inicial, a entrada do sitemap e o gerador `distribuir/try/gerar.py`. Está tudo no
 histórico do git. Ficam no programa de testes as opções que ele usava (`--mapa`, `--faixas`, `--beta`). **Não voltar a propor.**
 
+## Novidades da v1.22 (28/12/2026)
+
+- **Delay de luxo** (pedido do utilizador; estudou-se o que os ecos de chip e de fita fazem e trouxe-se para cá):
+  - **Analógico refeito como um chip de baldes com compander**: relógio que desce com o Tempo, o som guardado aos degraus, filtros de
+    24 dB/oitava antes e depois (3,2 kHz; um terço do relógio nos tempos compridos), ruído do chip que some com as repetições. Cada
+    repetição sai mais escura do que a anterior; a repetição volta ao volume do que entrou. O som deste tipo muda.
+  - **Modulação** e **Ritmo**: as repetições ondulam (10 cents a 30 %, um terço de meio-tom a fundo). A 0 não mexe.
+  - **2.ª cabeça** e **Nível da 2.ª**: uma repetição a 3/4, 2/3, 1/2 ou 0,62 do Tempo; só se ouve, não alimenta as repetições.
+  - **Hold**: segura o que está no delay sem perder volume nem escurecer; o que se toca passa por cima sem entrar.
+- **Booster de luxo**: **Voz** (Limpo, Médios — o de sempre —, Agudos, Gordo), **Tight** (tira graves antes do ganho, canto dos 40 aos
+  720 Hz) e **Cor** (saturação de pré-amplificador com o joelho num nível: quem toca baixo sai limpo). De origem, o som é o de antes.
+- Testes novos: `BactoneTeste --luxo`.
+
 ## Novidades da v1.21 (28/12/2026)
 
 - **A entrada «Beta tester…» saiu das Options** (pedido do utilizador: o programa de beta testers está parado; as páginas do site
