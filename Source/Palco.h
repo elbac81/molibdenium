@@ -2117,6 +2117,10 @@ namespace stage
         static constexpr int idDaLingua = 9000;   // no styleMenu: idDaLingua + a língua
         static constexpr int idDosNomes = 9010;   // no styleMenu: «Pedais e parâmetros em português»
         static constexpr int idDaPoupanca = 9500; // no styleMenu: a poupança de CPU
+        static constexpr int idDasDicas = 9620;   // no styleMenu: as dicas ao parar o rato (v1.16)
+        // (v1.16) As dicas ao parar o rato num botão: ligadas de origem; desligam-se nas Opções (fica no Palco.json).
+        void setDicas (bool on);
+        bool getDicas() const { return layout.dicas; }
         static constexpr int idDoBotao = 9700;    // no styleMenu: +0 o botão de aparelho, +1 o anel com o número
         // O estilo dos potenciómetros do amp (doAmp) ou dos pedais: "classico", "arco", "led"...
         void setEstiloPot (bool doAmp, const juce::String& id);

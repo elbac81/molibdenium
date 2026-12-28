@@ -14,6 +14,7 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
     proc.presets.retiraFabrica();   // (v0.96: os presets de fábrica saíram)
 
     stageView = std::make_unique<stage::StageView> (proc, [this] (const juce::String& id, juce::Component* c) { showMidiMenu (id, c); });
+    tooltipWindow.ligadas = [this] { return stageView == nullptr || stageView->getDicas(); };
     stageView->onRecord = [this] { toggleRecording(); };
     // No programa (não no plugin), o botão "Placa de som" abre as definições de áudio do JUCE: as
     // mesmas do "Options" da barra de título, que é pequeno e fica escondido no canto.

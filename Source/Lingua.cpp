@@ -81,7 +81,7 @@ namespace
         { "Toca num canal para o escolher (não muda o que está a tocar).", "Tap a channel to pick it (it does not change what is playing)." },
 
         
-        { "MAIS", "MORE" },
+        { "MAIS", "MORE" }, { "AJUDA", "HELP" }, { "Dicas ao parar o rato", "Tooltips" },
         { "MUDAR O NOME", "RENAME" },
         { "NO LOOP", "IN THE LOOP" },
         { "NOME (FICAM OS MODELOS, AS IR, OS PEDAIS E A ORDEM)", "NAME (KEEPS THE MODELS, THE IRS, THE PEDALS AND THE ORDER)" },
@@ -186,8 +186,8 @@ namespace
         { "Com o código ligado, o Tonedraw diz ao tonedraw.com em que dias foi usado e durante quantos minutos (aberto e com guitarra), a versão dele e a do Windows. Mais nada.",
           "With the code linked, Tonedraw tells tonedraw.com on which days it was used and for how many minutes (open and with guitar), its version and your Windows version. Nothing else." },
         { "O que funciona, o que não funciona, o que falta? Escreve aqui:", "What works, what doesn't, what is missing? Write it here:" },
-        { "Os primeiros 100 beta testers ficam com o Tonedraw de graça para sempre. Inscreve-te em tonedraw.com/beta e cola aqui o teu código.",
-          "The first 100 beta testers keep Tonedraw free, forever. Sign up at tonedraw.com/beta and paste your code here." },
+        { "Os primeiros 100 beta testers ficam com o Tonedraw de graça para sempre. Pede um convite em tonedraw.com/beta e cola aqui o teu código.",
+          "The first 100 beta testers keep Tonedraw free, forever. Ask for an invite at tonedraw.com/beta and paste your code here." },
         { "Sem código não envia nada.", "Without a code it sends nothing." }, { "A procurar…", "Checking…" }, { "Atualizar para a {v}", "Update to {v}" },
         { "Já tens a última versão", "You have the latest version" }, { "Sem resposta do site", "No answer from the site" },
         { "Procura uma versão nova em tonedraw.com e atualiza o programa", "Looks for a new version on tonedraw.com and updates the program" },
@@ -581,6 +581,8 @@ namespace
         { "Abrir {pedal}", "Open {pedal}" },
         { "Já está na cadeia.", "Already on your board." },
         { "Funciona melhor em frente do amp.", "Works best in front of the amp." },
+        { "O loop está cheio: para o pôr lá, tira primeiro um pedal do loop.", "The loop is full: to put it there, take a pedal out of the loop first." },
+        { "A fila da frente está cheia: para o pôr lá, tira primeiro um pedal.", "The front row is full: to put it there, take a pedal out first." },
         { "Em frente fica em mono. No loop abre em estéreo.", "In front it stays mono. In the loop it opens up in stereo." },
         { "Em frente fica em mono. Para o ter em estéreo, tira um pedal do loop.", "In front it stays mono. For stereo, free a slot in the loop." },
         { "Dinâmica", "Dynamics" },

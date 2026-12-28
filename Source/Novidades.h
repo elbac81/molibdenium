@@ -19,6 +19,16 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "1.16", {
+                { "As dicas (o texto que aparece ao parar o rato num botão) leem-se melhor: fundo opaco, letra maior e sem negrito, por baixo do rato.",
+                  "Tooltips are easier to read: solid background, larger regular text, shown below the pointer." },
+                { "E podem desligar-se: Options, Tooltips (ligadas de origem).",
+                  "And you can turn them off: Options, Tooltips (on by default)." },
+                { "Saída: um som alto de mais deixa de sair distorcido. O volume baixa sozinho quando passa do limite; os picos curtos ficam como eram.",
+                  "Output: a sound that is too loud no longer comes out distorted. The level drops by itself past the limit; short peaks stay as they were." },
+                { "Modelos NAM com menos atraso: meio milissegundo a menos a 48 kHz e um milissegundo a 44,1 kHz, com o mesmo som.",
+                  "NAM models with less delay: half a millisecond less at 48 kHz and one millisecond at 44.1 kHz, with the same sound." },
+            } },
             { "1.15", {
                 { "Beta testers: em Options › Beta tester cola-se o código da inscrição em tonedraw.com/beta. Os primeiros 100 ficam com o Tonedraw de graça para sempre.",
                   "Beta testers: in Options › Beta tester, paste the code from your sign-up at tonedraw.com/beta. The first 100 keep Tonedraw free, forever." },

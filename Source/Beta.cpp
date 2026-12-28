@@ -388,7 +388,7 @@ void Janela::paint (juce::Graphics& g)
     const auto explica = sim
         ? T ("Com o código ligado, o Tonedraw diz ao tonedraw.com em que dias foi usado e durante quantos minutos (aberto e com guitarra), a versão dele e a do Windows. Mais nada.")
           + "\n\n" + T ("O que funciona, o que não funciona, o que falta? Escreve aqui:")
-        : T ("Os primeiros 100 beta testers ficam com o Tonedraw de graça para sempre. Inscreve-te em tonedraw.com/beta e cola aqui o teu código.")
+        : T ("Os primeiros 100 beta testers ficam com o Tonedraw de graça para sempre. Pede um convite em tonedraw.com/beta e cola aqui o teu código.")
           + "\n\n" + T ("Com o código ligado, o Tonedraw diz ao tonedraw.com em que dias foi usado e durante quantos minutos (aberto e com guitarra), a versão dele e a do Windows. Mais nada.")
           + " " + T ("Sem código não envia nada.");
     g.setColour (muted);
