@@ -193,6 +193,8 @@ namespace
             { "oct_up_level", { "O volume da oitava acima quando se segura a tecla.", "The level of the octave above while its key is held." } },
             { "oct_up_mix", { "O volume da oitava acima; a 0 % não soa.", "The level of the octave above; at 0 % it is off." } },
             { "oct_dry", { "O volume do som direto da guitarra.", "The level of the dry guitar." } },
+            { "oct_nudge", { "Sobe ou desce os 200 Hz à saída do pedal, como um equalizador de uma banda: para cima a oitava fica mais gorda, para baixo mais limpa. A 0 dB não mexe.",
+                             "Raises or lowers 200 Hz at the pedal's output, like a one-band equalizer: up makes the octave fatter, down makes it cleaner. At 0 dB it does nothing." } },
 
             // Fuzz
             { "fuzz_on", { "Liga e desliga o fuzz.", "Turns the fuzz on and off." } },

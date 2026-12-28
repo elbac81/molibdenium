@@ -134,11 +134,13 @@ namespace fx
     {
     public:
         void prepare (double sampleRate, double hz, float q, bool grave = false);   // grave: de graves (v0.95: os Graves do Boost)
+        // (v1.16) Um sino em vez de uma prateleira (o «200 Hz Nudge» do Octaver): o mesmo cuidado, neutro a 0 dB e com rampa.
+        void prepareSino (double sampleRate, double hz, float q);
         void reset();
         void process (float* d, int n, float alvoDb);
 
     private:
-        bool graves = false;
+        bool graves = false, sino = false;
         double rate = 48000.0, freq = 1000.0;
         float qNow = 0.7f;
         BiquadSuave filtro;

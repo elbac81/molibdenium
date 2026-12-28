@@ -17,7 +17,7 @@ public:
 
     void resized() override;
     stage::StageView* getStageView() { return stageView.get(); }
-    juce::String dicaDe (juce::Component& c) { return tooltipWindow.getTipFor (c); }   // a dica que se mostrava agora (para os testes)
+    bool dicasLigadas() const { return tooltipWindow.ligadas == nullptr || tooltipWindow.ligadas(); }   // (para os testes)
 
 private:
     void timerCallback() override;

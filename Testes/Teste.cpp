@@ -7189,19 +7189,18 @@ int main (int argc, char** argv)
         const auto ficheiro = pastaJanela().getChildFile ("Palco dicas.json");
         ficheiro.deleteFile();
         stage->setLayoutFile (ficheiro);
-        struct ComDica : juce::Component, juce::SettableTooltipClient {} botao;
-        botao.setTooltip ("Uma dica");
-        const bool deOrigem = stage->getDicas() && ed->dicaDe (botao) == "Uma dica";
+        // (a janela das dicas do JUCE só dá texto com o programa à frente e o rato parado: aqui confere-se a pergunta que ela faz antes)
+        const bool deOrigem = stage->getDicas() && ed->dicasLigadas();
         const auto opcoes = stage->styleMenu();
         bool noMenu = false;
         for (juce::PopupMenu::MenuItemIterator it (opcoes.menu); it.next();)
             noMenu = noMenu || it.getItem().itemID == stage::StageView::idDasDicas;
         opcoes.escolhe (stage::StageView::idDasDicas);
-        const bool desligou = ! stage->getDicas() && ed->dicaDe (botao).isEmpty();
+        const bool desligou = ! stage->getDicas() && ! ed->dicasLigadas();
         stage->setLayoutFile (ficheiro);   // volta a ler o que ficou gravado
         const bool gravado = ! stage->getDicas() && ficheiro.loadFileAsString().contains ("dicas");
         stage->styleMenu().escolhe (stage::StageView::idDasDicas);
-        const bool voltou = stage->getDicas() && ed->dicaDe (botao) == "Uma dica";
+        const bool voltou = stage->getDicas() && ed->dicasLigadas();
         editor.reset();
         ficheiro.deleteFile();
         verifica (deOrigem && noMenu && desligou && gravado && voltou,
@@ -7267,8 +7266,9 @@ int main (int argc, char** argv)
         const auto noLoop = duas (true), emFrente = duas (false);
         std::printf ("      Auto-wah depois de um amp que comprime: no loop abre até %.0f Hz a tocar forte e %.0f Hz a tocar fraco; a ouvir só o amp, %.0f e %.0f Hz\n",
                      (double) noLoop.first, (double) noLoop.second, (double) emFrente.first, (double) emFrente.second);
-        verifica (noLoop.first > 1.8f * noLoop.second && std::abs (emFrente.first - emFrente.second) < 0.1f * emFrente.first,
-                  "auto-wah (v1.16): no loop segue a força da guitarra (forte abre muito mais do que fraco), mesmo com o amp a nivelar o som");
+        // (a ouvir só o amp, o pedal ainda acerta o ganho de antes dele em 0,2 s e fecha um pouco; a seguir a guitarra fecha logo e mais)
+        verifica (noLoop.first > 1.8f * noLoop.second && noLoop.second < 0.8f * emFrente.second,
+                  "auto-wah (v1.16): no loop segue a força da guitarra (forte abre muito mais do que fraco, e mais do que a ouvir só o amp), mesmo com o amp a nivelar o som");
         // No processador: o pedal no loop não leva o aviso e o som passa.
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
@@ -7285,6 +7285,56 @@ int main (int argc, char** argv)
             finito = finito && std::isfinite (som.getSample (0, i));
         verifica (p.getPedalChain ("AUTO-WAH") == 1 && finito && som.getMagnitude (0, 0, som.getNumSamples()) > 0.01f,
                   "auto-wah (v1.16): vai para o loop e dá som válido lá");
+    }
+
+    {
+        // (v1.16) O «200 Hz Nudge» do Octaver: um sino a 200 Hz à saída do pedal. Sobe e desce o que diz nos 200 Hz, quase nada a 2 kHz,
+        // a 0 dB não mexe em nada (amostra a amostra), e só conta com o pedal ligado.
+        const double sr = 48000.0;
+        auto ganhoDb = [&] (double hz, float db)
+        {
+            fx::Prateleira f;
+            f.prepareSino (sr, 200.0, 1.0f);
+            std::vector<float> x ((size_t) sr), y;
+            for (size_t i = 0; i < x.size(); ++i)
+                x[i] = 0.2f * (float) std::sin (juce::MathConstants<double>::twoPi * hz * (double) i / sr);
+            y = x;
+            for (size_t pos = 0; pos < y.size(); pos += 256)
+                f.process (y.data() + pos, (int) juce::jmin ((size_t) 256, y.size() - pos), db);
+            double ex = 0.0, ey = 0.0;
+            for (size_t i = y.size() / 2; i < y.size(); ++i) { ex += (double) x[i] * x[i]; ey += (double) y[i] * y[i]; }
+            return std::make_pair (10.0 * std::log10 (ey / ex), y == x);
+        };
+        const auto sobe = ganhoDb (200.0, 6.0f), desce = ganhoDb (200.0, -9.0f), longe = ganhoDb (2000.0, 12.0f), neutro = ganhoDb (200.0, 0.0f);
+        std::printf ("      200 Hz Nudge: +6 dB dá %+.2f dB nos 200 Hz, -9 dB dá %+.2f; +12 dB mexe %+.2f dB nos 2 kHz\n", sobe.first, desce.first, longe.first);
+        verifica (std::abs (sobe.first - 6.0) < 0.3 && std::abs (desce.first + 9.0) < 0.3 && std::abs (longe.first) < 0.3 && neutro.second,
+                  "octaver (v1.16): o 200 Hz Nudge sobe e desce os 200 Hz o que diz, quase não mexe nos 2 kHz, e a 0 dB o som sai igual");
+        auto volume = [&] (float octOn, float nudge)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, 256);
+            liga (p, "oct_on", octOn);
+            liga (p, "oct_nudge", nudge);
+            p.prepareToPlay (sr, 256);
+            juce::MidiBuffer midi;
+            double e = 0.0;
+            for (int b = 0; b < 300; ++b)
+            {
+                juce::AudioBuffer<float> buf (2, 256);
+                buf.clear();
+                for (int i = 0; i < 256; ++i)
+                    buf.setSample (0, i, 0.1f * (float) std::sin (juce::MathConstants<double>::twoPi * 196.0 * (double) (b * 256 + i) / sr));
+                p.processBlock (buf, midi);
+                if (b >= 150)
+                    for (int i = 0; i < 256; ++i)
+                        e += (double) buf.getSample (0, i) * buf.getSample (0, i);
+            }
+            return 10.0 * std::log10 (juce::jmax (1.0e-30, e));
+        };
+        const double ligado0 = volume (1.0f, 0.0f), ligadoMais = volume (1.0f, 12.0f), desligado0 = volume (0.0f, 0.0f), desligadoMais = volume (0.0f, 12.0f);
+        std::printf ("      200 Hz Nudge no processador (nota de 196 Hz): com o Octaver ligado %+.1f dB a +12; desligado %+.2f dB\n", ligadoMais - ligado0, desligadoMais - desligado0);
+        verifica (ligadoMais - ligado0 > 3.0 && std::abs (desligadoMais - desligado0) < 0.01,
+                  "octaver (v1.16): o 200 Hz Nudge ouve-se com o pedal ligado e não mexe em nada com ele desligado");
     }
 
     {

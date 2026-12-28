@@ -32,7 +32,20 @@ histórico do git. Ficam no programa de testes as opções que ele usava (`--map
   Agora, no loop, o filtro mexe-se pela guitarra ouvida à entrada da fila (`fx::AutoWah::Ajustes::pelaGuitarra`, a do `ouveGuitarra` do
   bloco) e filtra o som que chega do amp; em frente fica como era. Saiu o aviso (fica no Octaver), a ajuda do pedal diz que serve nos dois
   sítios, e o ecrã de juntar um pedal diz quando o sítio que se queria está cheio («The loop is full: …»; antes só ficava apagado).
-  Medido com um «amp» que nivela tudo: no loop abre muito mais a tocar forte do que fraco; a ouvir só o amp abria sempre igual.
+  Medido com um «amp» que nivela tudo: no loop abre até 1667 Hz a tocar forte e 490 Hz a tocar fraco; a ouvir só o amp, fraco ainda
+  abria até 778 Hz (o pedal acerta o ganho de antes dele, mas devagar).
+- **Seis lugares no loop** (o utilizador pediu o Auto-wah e depois o pedal NAM «no loop»: podiam ir, mas a fila do loop vinha cheia de
+  origem, com cinco, e nem mostrava o «+»): `BactoneProcessor::lugaresDaFila` dá seis nas duas filas.
+- **Octaver: «200 Hz Nudge»** (pedido do utilizador: «um parâmetro que controle os 200 Hz como se fosse um EQ de 1 banda»; escreveu
+  «2100hz nudge», tomei por 200): `oct_nudge`, ±12 dB, um sino a 200 Hz (Q 1) à saída do pedal (`fx::Prateleira::prepareSino`), só com
+  o pedal ligado; a 0 dB o som sai igual, amostra a amostra. Medido: +6 dB dá +6,00 dB nos 200 Hz e +12 dB mexe 0,16 dB nos 2 kHz.
+- **Arpeggiator: o acorde à vista** (pedido do utilizador: «deve dizer o acorde que está a ler, tanto no painel como no pedal em si»): o
+  mosaico mostra o nome do acorde por baixo do nome do pedal (como o modelo no pedal NAM) e a linha do painel diz «chord Am7» ou
+  «waiting for a chord», enquanto o pedal está ligado.
+- **Logótipo novo** (queixa do utilizador, com captura: «no pc tem muito mau aspecto assim como em todo o lado»; escolheu o «design c» de
+  quatro): o nome na Bricolage Grotesque (a letra dos títulos do site, peso 760), «tone» claro e «draw» em âmbar, sem o botão no «o»
+  nem «GUITAR MODELER». `distribuir/site/logo.svg` e `Source/Logotipo.h` (as mesmas linhas). O ícone está por escolher (mandei-lhe doze
+  alternativas em três levas; a última: o «t» sobre âmbar com um traço que é um captador, um braço, uma ficha ou uma corda).
 - **Dicas (tooltips)** (queixa do utilizador, com captura: «estes tooltips estão difíceis de ler»): eram as de origem do JUCE (negrito,
   centradas, fundo meio transparente, por cima dos botões). `look::GuitarLookAndFeel::drawTooltip`/`getTooltipBounds`: fundo opaco com
   contorno, letra normal de 15 px alinhada à esquerda, 340 px de largura, margens, e por baixo do rato (por cima se não couber).

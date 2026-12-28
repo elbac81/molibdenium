@@ -63,7 +63,11 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - **A 1.16 NÃO está lançada**: ele parou-me a meio (28/12, 00:26 UTC) quando eu ia montá-la, e a seguir pediu os convites, o Auto-wah,
   tirar o «Try the interface» e queixou-se do logótipo. O trabalho da 1.16 está no ramo, num pull request por juntar; o site (convites,
   sem o Try) publicou-se à parte, ainda com «New in 1.15». **Perguntar uma vez se lanço; não lançar sem ele dizer.**
-- **Logótipo**: queixou-se («no pc tem muito mau aspecto assim como em todo o lado», com captura do site). Por tratar: mostrar-lhe alternativas.
+- **Logótipo**: escolheu o «design c» (letra dos títulos do site, «draw» em âmbar); feito no site e no programa. **Ícone por escolher**:
+  disse «mistura o 3 com o 2», «algo que puxe a guitarra sem ser muito escandaloso», rejeitou a 2.ª leva («Não. Tenta 4 diferentes») e
+  ainda não respondeu à 3.ª (captador, braço com trastes, ficha de jack, corda a vibrar). Os SVG estão no scratchpad (`logo/novo-N.svg`).
+- Pedidos dele já feitos no ramo da 1.16: seis lugares no loop (queria o Auto-wah e o pedal NAM lá), Octaver «200 Hz Nudge», o acorde
+  do Arpeggiator no pedal e no painel. Perguntou «como importo um pedal?»: expliquei o pedal NAM («Choose a .nam file…»).
 - **Disse-lhe que a latência dos NAM dava para «quase eliminar» (0,8 ms); o que se tirou foi 0,46 ms** (filtro mais curto, mesma fase
   linear). Tirar o resto pedia filtros de fase mínima, que desalinham o som direto do pedal NAM com a Mistura: não se fez.
 - As amostras de som do «Try the interface» saíram do site a pedido dele («Não quero lá isso»): não voltar a propor som no site.

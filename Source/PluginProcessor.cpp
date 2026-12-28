@@ -990,6 +990,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
                                                       AudioParameterBoolAttributes().withAutomatable (false)));
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "track_vel", 1 }, nome ("track_vel", "Track Speed"), StringArray { "100%", "75%", "50%" }, 0,
                                                         AudioParameterChoiceAttributes().withAutomatable (false)));
+    // v1.16: o «200 Hz Nudge» do Octaver (um sino a 200 Hz, o corpo da oitava abaixo: para cima engorda, para baixo limpa).
+    layout.add (ranged ("oct_nudge", "Octaver 200 Hz Nudge", { -12.0f, 12.0f, 0.1f }, 0.0f, "dB"));
     return layout;
 }
 
@@ -1051,6 +1053,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     boostAtraso = 0.0f;
     boostAgudos.prepare (sampleRate, 1200.0, 0.6f);
     boostGraves.prepare (sampleRate, 150.0, 0.6f, true);
+    octNudge.prepareSino (sampleRate, 200.0, 1.0f);
 
     // Amp
     for (auto* g : { &inputGain, &outputGain })
@@ -3993,6 +3996,10 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 vozes.direto = pOctDry->load() * 0.01f;
                 vozes.modo = (fx::Octaver::Mode) juce::jlimit (0, 1, (int) rawParam ("oct_mode")->load());
                 octaver.process (mono.getChannelPointer (0), numSamples, vozes);
+                // (v1.16, pedido do utilizador: «um parâmetro que controle os 200 Hz como se fosse um EQ de 1 banda») O 200 Hz Nudge: um
+                // sino a 200 Hz à saída do pedal, só com o pedal ligado (com a oitava abaixo ou a de cima); a 0 dB não mexe em nada.
+                octNudge.process (mono.getChannelPointer (0), numSamples,
+                                  vozes.abaixo || vozes.acima ? juce::jlimit (-12.0f, 12.0f, rawParam ("oct_nudge")->load()) : 0.0f);
             }
                 break;
             case pFuzz:
