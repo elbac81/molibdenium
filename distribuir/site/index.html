@@ -50,10 +50,6 @@
       <a class="botao botao--linha" href="download/Tonedraw-Mac.zip?v=1.20" download>Download for Mac (beta)</a>
       <small>Version 1.20 · beta · Windows 10 or 11, 64-bit · app and VST3 plugin<br>Mac: macOS 11 or later, Apple silicon or Intel · app, Audio Unit and VST3 · <a href="#mac">how to install</a></small>
     </div>
-    <a class="faixa-beta" href="beta/">
-      <span class="faixa-beta__n"><strong id="beta-livres">100</strong> of 100 places left</span>
-      <span class="faixa-beta__t"><b>The first 100 beta testers keep Tonedraw free, forever.</b> Use it and tell us what you think. Ask for an invite</span>
-    </a>
   </section>
 
   <div class="wrap ecra">
@@ -219,7 +215,7 @@
       <div class="perguntas">
         <div><h3>Does it come with amps?</h3><p>Yes: the installer brings 81 free NAM captures and IRs from Tone3000, already installed, and you can add your own. Each of the three channels, Clean, Crunch and Lead, has its own model and IR. The amp&#39;s list has a link to thousands of free ones at <a href="https://www.tone3000.com" rel="noopener">tone3000.com</a>. A channel with no model plays your guitar direct.</p></div>
         <div><h3>What do I need?</h3><p>A PC with Windows 10 or 11 (64-bit), an audio interface with a guitar input, and headphones or monitors. With an ASIO driver there&#39;s less delay between pick and sound.</p></div>
-        <div><h3>Is it really free?</h3><p>Yes, while it is in beta, and the <a href="beta/">first 100 beta testers</a> keep every future version free. Free software under the AGPLv3, with the source code next to the download. No account needed, no ads, no tracking. The YouTube tab opens YouTube&#39;s own site, under its own terms, and only when you open it.</p></div>
+        <div><h3>Is it really free?</h3><p>Yes, while it is in beta. Free software under the AGPLv3, with the source code next to the download. No account needed, no ads, no tracking. The YouTube tab opens YouTube&#39;s own site, under its own terms, and only when you open it.</p></div>
         <div><h3>Is the app in English?</h3><p>Yes. Choose English or Portuguese in the Options menu; the parameter names in your DAW follow it too.</p></div>
         <div><h3>And on a Mac?</h3><p>Yes, in beta: Apple silicon or Intel, macOS 11 or later, as an app, an Audio Unit and a VST3. It is not signed by Apple yet, so it <a href="#mac">installs with a script</a>, and the YouTube tab is not there yet.</p></div>
         <div><h3>Where are my files?</h3><p>In <code>Documents\Tonedraw</code>. To uninstall, go to Windows <strong>Settings › Apps</strong> and remove Tonedraw; your presets and recordings stay.</p></div>
@@ -244,12 +240,6 @@
   <span><a href="download/Tonedraw-codigo-fonte.zip?v=1.20">Source code</a></span>
 </footer>
 
-<script>
-// Os lugares de beta tester que faltam (se o pedido falhar, fica o que está escrito).
-fetch('beta/api.php?a=lugares', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
-  if (typeof d.livres === 'number') document.getElementById('beta-livres').textContent = d.livres;
-}).catch(function () {});
-</script>
 <script>
 // A versão e os links do download leem-se do download/versao.txt, que a «Versão» do GitHub envia com os zips:
 // a página nunca fica atrás do zip.
