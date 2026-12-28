@@ -1832,6 +1832,7 @@ int main (int argc, char** argv)
         testaOutboard (sr, bloco);
         testaOutboardNoEcra (sr, bloco);
             testaNivelDoEq (sr, bloco);
+            testaFaixaSemEfeitos (sr, bloco);
         return falhas == 0 ? 0 : 1;
     }
 
@@ -11777,6 +11778,7 @@ int main (int argc, char** argv)
             testaOutboard (sr, bloco);
             testaOutboardNoEcra (sr, bloco);
             testaNivelDoEq (sr, bloco);
+            testaFaixaSemEfeitos (sr, bloco);
             testaPainelOd (sr, bloco);
             testaConcerto (sr, bloco, 4.0, 1);
             testaVolumes (sr, bloco);

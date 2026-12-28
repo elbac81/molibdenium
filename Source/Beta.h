@@ -11,6 +11,10 @@
 // o código, a versão do programa, a do Windows, os minutos aberto e os minutos com guitarra, e o feedback escrito.
 namespace beta
 {
+    // (v1.21, pedido do utilizador: «tira isto para já, não há nada disto») O programa de beta testers está parado: a entrada das
+    // Options não aparece e o programa não fala com o site. O código e os testes ficam, para quando voltar (as páginas do site
+    // também saíram: estão no histórico do Git).
+    inline constexpr bool disponivel = false;
     constexpr const char* endereco = "https://tonedraw.com/beta/api.php";
     constexpr const char* pagina = "https://tonedraw.com/beta/";
     constexpr int total = 100;

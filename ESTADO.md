@@ -29,6 +29,18 @@ feito e lançado. Nada decidido por fazer, a não ser:
   O «RAT Emissary» parece feito com um simulador de amp. **Não mexer sem ele dizer; não vender antes de resolver.**
 - A lista dos amps com uma linha por aparelho (mesma pasta + mesmo aparelho nos metadados: 634 → 74 linhas) ficou adiada por ele.
 
+## A backing track e o YouTube nunca passam pelos pedais (28/12/2026; v1.21 por lançar)
+
+- Ele disse que já ouviu o YouTube e a backing track «com efeitos, salvo erro sem estar a tocar». No programa não há caminho para isso:
+  a faixa junta-se no fim do `processBlock`, depois de tudo (pedais, amp, coluna, outboard, ecos, Output, limitador, gravador), e o
+  YouTube nem entra no programa (toca pelo navegador embutido, direto para o Windows). Teste novo `testaFaixaSemEfeitos`
+  (`Testes/TesteOutboard.h`): com a guitarra calada a faixa sai igual amostra a amostra com tudo ligado ou desligado; com a guitarra a
+  tocar, o que a faixa junta é só ela (resto 1,5e-8).
+- **O que ele ouviu vem de fora do programa** (disse-lho; por confirmar no PC dele): a placa a devolver o som do PC pela entrada
+  (canais «Loopback»/«Stereo Mix» escolhidos como entrada da guitarra) ou a guitarra a apanhar o som das colunas. Para ver: guitarra
+  com o volume a zero e o YouTube a tocar; se o medidor IN mexer, é a placa.
+- A 1.21 tira a entrada «Beta tester…» das Options (`beta::disponivel = false`). **Por lançar** (Windows e Mac): só com o «Lançar» dele.
+
 ## Beta testers: a faixa saiu da página inicial (28/12/2026)
 
 - Pedido dele, com captura da faixa «100 of 100 places left… keep Tonedraw free, forever»: «tira isto para já, não há nada disto, é a
