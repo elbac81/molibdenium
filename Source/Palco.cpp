@@ -5826,7 +5826,10 @@ namespace
     else if (key == "DELAY")        e = { "delay_on", { { "delay_sync", "Sincronia" }, { "delay_tipo", "Tipo" }, { "delay_time", "Tempo (livre)" }, { "delay_fb", "Repetições" },
                                                                         { "delay_mix", "Mistura" }, { "delay_age", "Fita" },
                                                                         { "delay_lowcut", "Corte de graves" }, { "delay_highcut", "Corte de agudos" },
-                                                                        { "delay_pingpong", "Largura" }, { "delay_diffusion", "Difusão" }, { "delay_duck", "Ducking" } } };
+                                                                        { "delay_pingpong", "Largura" }, { "delay_diffusion", "Difusão" }, { "delay_duck", "Ducking" },
+                                                                        { "delay_mod", "Modulação" }, { "delay_modrate", "Ritmo" },
+                                                                        { "delay_cabeca2", "2.ª cabeça" }, { "delay_cabeca2_nivel", "Nível da 2.ª" },
+                                                                        { "delay_hold", "Hold (segurar)" } } };
     else if (key == "REVERB")       e = { "reverb_on", { { "reverb_mode", "Modo" }, { "reverb_hold", "Hold (congelar a cauda)" },
                                                                          { "reverb_size", "Tamanho" }, { "reverb_mix", "Mistura" },
                                                                          { "reverb_predelay", "Pré-atraso extra" }, { "reverb_tom", "Tom" },

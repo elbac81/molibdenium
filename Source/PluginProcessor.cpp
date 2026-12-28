@@ -1015,6 +1015,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // v1.20: o Nível do EQ gráfico (o fader de volume dos EQ de pedaleira: compensa o que as bandas mexem, ou faz do EQ um boost).
     layout.add (ranged ("geq_level", juce::String::fromUTF8 ("EQ gráfico Nível").toRawUTF8(), { -15.0f, 15.0f, 0.1f }, 0.0f, "dB"));
     return layout;
+    // v1.22 («quero um delay de luxo»): a Modulação (o tom das repetições a ondular, em qualquer tipo), a 2.ª cabeça (padrões
+    // rítmicos: toca cada repetição mais cedo, a uma fração do Tempo) e o Hold (segura o que está a soar e repete sem fim).
+    layout.add (ranged ("delay_mod", juce::String::fromUTF8 ("Delay Modulação").toRawUTF8(), { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
+    layout.add (ranged ("delay_modrate", juce::String::fromUTF8 ("Delay Ritmo da modulação").toRawUTF8(), hz (0.1f, 10.0f, 1.0f), fx::Delay::modHzOrigem, "Hz"));
+    layout.add (choice ("delay_cabeca2", juce::String::fromUTF8 ("Delay 2.ª cabeça").toRawUTF8(),
+                        StringArray { "Desligada", "Colcheia pontuada (3/4)", "Tercina (2/3)", "Metade (1/2)", juce::String::fromUTF8 ("Áurea (0,62)") }, 0));
+    layout.add (ranged ("delay_cabeca2_nivel", juce::String::fromUTF8 ("Delay Nível da 2.ª cabeça").toRawUTF8(), { 0.0f, 100.0f, 0.1f }, 70.0f, "%"));
+    layout.add (toggle ("delay_hold", "Delay Hold", false));
 }
 
 juce::String BactoneProcessor::parameterName (const juce::String& paramId)
@@ -3766,6 +3774,11 @@ void BactoneProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     {
         auto* in = buffer.getWritePointer (0);
         for (int i = 0; i < numSamples; ++i)
+    a.modulacao = rawParam ("delay_mod")->load() * 0.01f;
+    a.modHz = rawParam ("delay_modrate")->load();
+    a.cabeca2 = fx::Delay::razaoDoPadrao ((int) rawParam ("delay_cabeca2")->load());
+    a.cabeca2Nivel = rawParam ("delay_cabeca2_nivel")->load() * 0.01f;
+    a.hold = rawParam ("delay_hold")->load() > 0.5f;
             if (! std::isfinite (in[i]))
                 in[i] = 0.0f;
     }

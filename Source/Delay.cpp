@@ -70,6 +70,7 @@ void Delay::prepare (double sampleRate)
     kAtaque = constanteDeTempo (0.003, rate);
     kLargar = constanteDeTempo (0.25, rate);
     kDuck = constanteDeTempo (0.01, rate);
+    kCompander = constanteDeTempo (0.010, rate);   // o retificador do NE570: 10 kOhm x 1 uF
     wWow = juce::MathConstants<double>::twoPi * wowHz / rate;
     kRuido = 1.0f - umPolo (0.8, rate);
     kRuidoLento = 1.0f - umPolo (0.25, rate);
@@ -88,11 +89,16 @@ void Delay::assenta()
     fitaAgora = aj.fita;
     misturaAgora = aj.mistura;
     fbAgora = fbAlvo;
-    entraAgora = aj.entra ? 1.0f : 0.0f;
+    entraAgora = aj.entra && ! aj.hold ? 1.0f : 0.0f;
     difAgora = aj.difusao;
     panA = panAAlvo;
     panB = panBAlvo;
     realceAgora = realceAlvo;
+    modAgora = aj.modulacao;
+    holdAgora = aj.hold && aj.entra ? 1.0f : 0.0f;
+    cab2Razao = aj.cabeca2;
+    cab2Distancia = (juce::uint64) ((double) cab2Razao * (double) umaFita);
+    cab2Nivel = cab2Razao > 0.0f ? aj.cabeca2Nivel : 0.0f;
 }
 
 void Delay::reset()
@@ -109,9 +115,13 @@ void Delay::reset()
         const juce::uint32 volta = (juce::uint32) std::ceil (1.0 / v);
         for (juce::uint32 k = 0; k <= juce::jmin (mascara, volta + 64u); ++k)
             p.pos[(size_t) ((escreve - 1u - k) & mascara)] = (juce::uint64) 0 - (juce::uint64) k * passo;
-        p.idx = escreve - volta - 3u;   // atrás do sítio certo: a leitura acha-o
-        p.lpD = p.lp1 = p.lp2 = p.hpX = p.hpY = p.bp1 = p.bp2 = 0.0f;
-        p.hpLigado = false;
+        p.idx = p.idx2 = escreve - volta - 3u;   // atrás do sítio certo: a leitura acha-o
+        p.passo = passo;
+        p.tom = p.tom2 = {};
+        p.bp1 = p.bp2 = 0.0f;
+        p.envComp = p.envExp = p.balde = p.antesDoBalde = 0.0f;
+        for (auto& v : p.pre)
+            v = 0.0f;
         p.sat.reset (adaa::logCosh);
     }
     for (auto& d : difusores)
@@ -122,6 +132,8 @@ void Delay::reset()
     ruidoWow = ruidoDeriva = ruidoLados = 0.0f;
     envolvente = 0.0f;
     silencio = 0;
+    faseMod = 0.0;
+    faseRelogio = 0.0;
 }
 
 void Delay::ajusta (const Ajustes& a)
@@ -134,10 +146,17 @@ void Delay::ajusta (const Ajustes& a)
     aj.ducking = juce::jlimit (0.0f, 1.0f, a.ducking);
     aj.difusao = juce::jlimit (0.0f, 1.0f, a.difusao);
     aj.largura = juce::jlimit (0.0f, 1.0f, a.largura);
+    aj.modulacao = juce::jlimit (0.0f, 1.0f, a.modulacao);
+    aj.cabeca2 = juce::jlimit (0.0f, 0.95f, a.cabeca2);
+    aj.cabeca2Nivel = juce::jlimit (0.0f, 1.0f, a.cabeca2Nivel);
+    wMod = juce::MathConstants<double>::twoPi * (double) juce::jlimit (0.05f, 12.0f, a.modHz) / rate;
 
     // O Tempo é a velocidade do motor: a fita anda 1 (a distância entre as cabeças) nesse tempo. O
     // motor tem inércia: pouca com a máquina perfeita, mais com a Fita.
     velAlvo = 1.0f / juce::jlimit (8.0f, (float) (rate * maxSegundos), a.tempoMs * 0.001f * (float) rate);
+    // (v1.22) Com o Hold as cabeças ficam a um número inteiro de amostras uma da outra: o que se lê é exatamente o que se gravou
+    // (sem interpolar), e o laço roda sem perder nada.
+    velHold = 1.0 / std::round (1.0 / (double) velAlvo);
     kMotor = constanteDeTempo (0.08 + 0.22 * aj.fita, rate);
     // O Tempo a que a fita vai agora (o motor ainda pode estar a caminho do pedido).
     const double tempoAgora = 1.0 / (rate * (double) (velMotor > 0.0f ? velMotor : velAlvo));
@@ -163,7 +182,22 @@ void Delay::ajusta (const Ajustes& a)
     // depende da Fita e da velocidade a que a fita vai.
     comAgudos = a.corteAgudos < agudoDesligado;
     poloD = poloAgudos (a.corteAgudos, rate);
-    poloF = poloAgudos ((float) (a.tipo == tipoAnalogico ? corteAnalogico (tempoAgora) : cortePerda (aj.fita, tempoAgora, rate)), rate);
+    poloF = poloAgudos ((float) cortePerda (aj.fita, tempoAgora, rate), rate);
+    // (v1.22) O Analógico: o relógio do chip e os filtros à volta dele (Butterworth de 4.ª ordem antes e depois).
+    {
+        const double relogio = relogioAnalogico (tempoAgora);
+        passoRelogio = relogio / rate;
+        const double g = std::tan (juce::MathConstants<double>::pi * juce::jmin (corteAnalogico (tempoAgora, aj.fita), 0.45 * rate) / rate);
+        static constexpr double qs[2] { 0.54120, 1.30656 };
+        bbG = (float) g;
+        for (int i = 0; i < 2; ++i)
+        {
+            const double k = 1.0 / qs[i];
+            bbA1[i] = (float) (1.0 / (1.0 + g * (g + k)));
+            bbA2[i] = (float) (g / (1.0 + g * (g + k)));
+        }
+        ruidoChip = juce::Decibels::decibelsToGain (ruidoAnalogicoDb (aj.fita)) * 1.732f;   // (um branco de -1 a 1 tem 0,577 de valor eficaz)
+    }
 
     // O realce dos graves da cabeça de leitura: um passa-banda (Q 0,9) somado ao som que sai.
     {
@@ -190,6 +224,8 @@ void Delay::ajusta (const Ajustes& a)
     panAAlvo = 1.41421356f * std::cos (teta);
     panBAlvo = 1.41421356f * std::sin (teta);
     fbAlvo = aj.entra ? aj.repeticoes : juce::jmin (aj.repeticoes, repeticoesDesligado);
+    if (aj.hold && aj.entra)
+        fbAlvo = 1.0f;
 
     if (aj.entra && dormir)
     {
@@ -200,26 +236,35 @@ void Delay::ajusta (const Ajustes& a)
     }
 }
 
-float Delay::le (Pista& p, double vel)
+void Delay::avanca (Pista& p, double vel)
 {
     // A fita andou 'vel' desde a amostra anterior: a coordenada da cabeça de gravação avança (em
-    // vírgula fixa, com o resto do arredondamento guardado) e a de leitura está uma distância atrás.
+    // vírgula fixa, com o resto do arredondamento guardado).
     p.resto += vel * (double) umaFita;
-    const auto passo = (juce::uint64) p.resto;
-    p.resto -= (double) passo;
-    p.posAgora += passo;
-    const juce::uint64 alvo = p.posAgora - umaFita;
-    const auto atras = [&] (juce::uint32 k) { return (juce::int64) (alvo - p.pos[(size_t) (k & mascara)]) >= 0; };
+    p.passo = (juce::uint64) p.resto;
+    p.resto -= (double) p.passo;
+    p.posAgora += p.passo;
+}
 
-    if (escreve - p.idx > mascara - 48u)   // (nunca devia) a cabeça de gravação a dar a volta: salta
-        p.idx = escreve - (mascara - 48u);
+// O que passa agora por uma cabeça de leitura que está 'distancia' atrás da de gravação (a 1.ª: umaFita; a 2.ª, uma fração).
+// 'pIdx' é a última amostra gravada que já passou por essa cabeça.
+float Delay::le (Pista& p, juce::uint64 distancia, juce::uint32& pIdx)
+{
+    const auto passo = p.passo;
+    const juce::uint64 alvo = p.posAgora - distancia;
+    const auto atras = [&] (juce::uint32 k) { return (juce::int64) (alvo - p.pos[(size_t) (k & mascara)]) >= 0; };
+    struct Guarda { juce::uint32& fora; juce::uint32 idx; ~Guarda() { fora = idx; } } guarda { pIdx, pIdx };
+    auto& pidx = guarda.idx;
+
+    if (escreve - pidx > mascara - 48u)   // (nunca devia) a cabeça de gravação a dar a volta: salta
+        pidx = escreve - (mascara - 48u);
     // Procura a última amostra gravada que já passou pela cabeça de leitura: quase sempre é a
     // seguinte; com a fita a acelerar muito, a passos que dobram e depois por bisseção (a conta
     // exata, sem teto). Não passa da cabeça de gravação (precisa de duas amostras à frente).
     const juce::uint32 limite = escreve - 4u;
-    if ((juce::int32) (limite - p.idx) > 0 && atras (p.idx + 1u))
+    if ((juce::int32) (limite - pidx) > 0 && atras (pidx + 1u))
     {
-        juce::uint32 lo = p.idx + 1u, hi = lo, salto = 1u;
+        juce::uint32 lo = pidx + 1u, hi = lo, salto = 1u;
         for (;;)
         {
             hi = lo + salto;
@@ -241,15 +286,15 @@ float Delay::le (Pista& p, double vel)
             else
                 hi = meio;
         }
-        p.idx = lo;
+        pidx = lo;
     }
-    const juce::uint64 v0 = p.pos[(size_t) (p.idx & mascara)], v1 = p.pos[(size_t) ((p.idx + 1u) & mascara)];
+    const juce::uint64 v0 = p.pos[(size_t) (pidx & mascara)], v1 = p.pos[(size_t) ((pidx + 1u) & mascara)];
     const double seg = juce::jmax (1.0, (double) (juce::int64) (v1 - v0));
     const double frac = juce::jlimit (0.0, 0.999999, (double) (juce::int64) (alvo - v0) / seg);
 
     // Lagrange de 3.ª ordem, entre a amostra 'idx' e a seguinte.
-    const float ym = p.som[(size_t) ((p.idx - 1u) & mascara)], y0 = p.som[(size_t) (p.idx & mascara)];
-    const float y1 = p.som[(size_t) ((p.idx + 1u) & mascara)], y2 = p.som[(size_t) ((p.idx + 2u) & mascara)];
+    const float ym = p.som[(size_t) ((pidx - 1u) & mascara)], y0 = p.som[(size_t) (pidx & mascara)];
+    const float y1 = p.som[(size_t) ((pidx + 1u) & mascara)], y2 = p.som[(size_t) ((pidx + 2u) & mascara)];
     const float f = (float) frac;
     const float c1 = y1 - ym * (1.0f / 3.0f) - y0 * 0.5f - y2 * (1.0f / 6.0f);
     const float c2 = (y1 + ym) * 0.5f - y0;
@@ -265,12 +310,12 @@ float Delay::le (Pista& p, double vel)
     {
         const float k = (float) juce::jmin (razao, rapidoMax), porK = 1.0f / k;
         const int de = (int) std::ceil (frac - (double) k);
-        const int ate = juce::jmin ((int) std::floor (frac + (double) k), (int) (escreve - 1u - p.idx));
+        const int ate = juce::jmin ((int) std::floor (frac + (double) k), (int) (escreve - 1u - pidx));
         float soma = 0.0f, pesos = 0.0f;
         for (int n = de; n <= ate; ++n)
         {
             const float w = 1.0f - std::abs ((float) n - f) * porK;
-            soma += w * p.som[(size_t) ((p.idx + (juce::uint32) n) & mascara)];
+            soma += w * p.som[(size_t) ((pidx + (juce::uint32) n) & mascara)];
             pesos += w;
         }
         if (pesos > 1.0e-6f)
@@ -279,7 +324,7 @@ float Delay::le (Pista& p, double vel)
     return y;
 }
 
-float Delay::passaAlto (Pista& p, float x)
+float Delay::passaAlto (Tom& p, float x)
 {
     if (hpCorte <= 0.0f)
     {
@@ -297,18 +342,22 @@ float Delay::passaAlto (Pista& p, float x)
     return y;
 }
 
-float Delay::filtra (Pista& p, float lido)
+float Delay::filtra (Tom& p, float lido)
 {
     // A perda das cabeças (com a Fita a 0 não entra), o corte de agudos e o de graves.
     p.lp1 += poloF * (lido - p.lp1);
     p.lp2 += poloF * (p.lp1 - p.lp2);
-    float y = lido + juce::jmax (analogAgora, juce::jmin (1.0f, fitaAgora * 20.0f)) * (p.lp2 - lido);
+    float y = lido + juce::jmin (1.0f, fitaAgora * 20.0f) * (p.lp2 - lido);
+    if (analogAgora > 0.0f)   // (v1.22) o Analógico: o filtro de depois do chip, 24 dB/oitava
+        y += analogAgora * (passaBaixo2 (p.bb + 2, 1, passaBaixo2 (p.bb, 0, lido)) - y);
     if (comAgudos)
     {
         p.lpD += poloD * (y - p.lpD);
         y = p.lpD;
     }
-    return passaAlto (p, y);
+    y = passaAlto (p, y);
+    // (v1.22) Com o Hold o laço não perde nada: os filtros continuam a correr (ficam com o estado certo) mas o que segue é o que se leu.
+    return holdAgora > 0.0f ? y + holdAgora * (lido - y) : y;
 }
 
 float Delay::realce (Pista& p, float x)
@@ -324,14 +373,47 @@ float Delay::realce (Pista& p, float x)
 void Delay::grava (Pista& p, float x)
 {
     // A saturação da fita (com a Fita a 0 não entra) e o limitador que prende as repetições.
-    const float kF = juce::jmin (1.0f, fitaAgora * 20.0f);
+    const float kF = juce::jmin (1.0f, fitaAgora * 20.0f) * (1.0f - holdAgora);   // (com o Hold, nem a saturação)
+    const float chip = analogAgora * (1.0f - holdAgora);                           // (nem o chip do Analógico)
+    // (v1.22) O Analógico: o compressor do compander (2:1) antes do chip; a envolvente é a média do que sai dele.
+    const float seco = x;
+    if (chip > 0.0f)
+    {
+        const float g = refCompander / juce::jmax (p.envComp, 0.01f * refCompander);   // (até +40 dB nas caudas)
+        x *= 1.0f + chip * (g - 1.0f);
+        p.envComp += kCompander * (std::abs (seco * g) - p.envComp);
+    }
     if (kF > 0.0f)
     {
-        const float drive = 1.0f + 2.2f * fitaAgora;
+        const float drive = 1.0f + 2.2f * fitaAgora - chip * (0.5f + fitaAgora);   // (o chip: de 0,5 a 1,7)
         x += kF * (p.sat.process ((double) (x * drive), tanhD, adaa::logCosh) / drive - x);
     }
+    if (chip > 0.0f)
+    {
+        // O expansor (1:2) segue o que sai do chip: o que ele saturou; os filtros e os degraus não contam (ficavam a dobrar).
+        p.envExp += kCompander * (std::abs (x) - p.envExp);
+        // O filtro de antes do chip, os degraus ao ritmo do relógio (com a passagem de um degrau ao outro repartida pela amostra
+        // em que cai, para o relógio não fazer mais sujidade do que a do chip), o ruído do chip e o expansor (1:2).
+        float y = passaBaixo2 (p.pre + 2, 1, passaBaixo2 (p.pre, 0, x));
+        if (passoRelogio < 1.0)
+        {
+            float degrau = p.balde;
+            if (tique)
+            {
+                const float novo = y + (p.antesDoBalde - y) * tiqueQuanto;
+                degrau = p.balde + (novo - p.balde) * tiqueQuanto;
+                p.balde = novo;
+            }
+            p.antesDoBalde = y;
+            y += juce::jmin (1.0f, fitaAgora * 3.0f) * (degrau - y);
+        }
+        y += ruidoChip * branco (semente);
+        y *= p.envExp * (1.0f / refCompander);
+        x += chip * (y - x);
+    }
     const size_t onde = (size_t) (escreve & mascara);
-    p.som[onde] = limiteSuave (x, 1.0f, 2.0f);
+    // (no Analógico o teto é mais baixo: o expansor dobra, em dB, o que passar do máximo)
+    p.som[onde] = limiteSuave (x, 1.0f, 2.0f - 0.5f * chip);
     p.pos[onde] = p.posAgora;
 }
 
@@ -352,7 +434,12 @@ void Delay::processa (float* esq, float* dir, int numAmostras)
     if (dormir)
         return;
     const bool estereo = dir != nullptr;
-    const float entraAlvo = aj.entra ? 1.0f : 0.0f;
+    const bool segura = aj.hold && aj.entra;
+    const float entraAlvo = aj.entra && ! segura ? 1.0f : 0.0f;
+    const float holdAlvo = segura ? 1.0f : 0.0f;
+    // (v1.22) A 2.ª cabeça: ao mudar de padrão o volume dela desce, ela salta e volta a subir (sem estalo).
+    const bool cab2Certa = cab2Razao == aj.cabeca2;
+    const float cab2Alvo = cab2Certa && cab2Razao > 0.0f ? aj.cabeca2Nivel : 0.0f;
 
     for (int i = 0; i < numAmostras; ++i)
     {
@@ -367,6 +454,29 @@ void Delay::processa (float* esq, float* dir, int numAmostras)
         panB += kSuave * (panBAlvo - panB);
         realceAgora += kSuave * (realceAlvo - realceAgora);
         velMotor += kMotor * (velAlvo - velMotor);
+        modAgora += kSuave * (aj.modulacao - modAgora);
+        if (holdAgora != holdAlvo)
+        {
+            holdAgora += kSuave * (holdAlvo - holdAgora);
+            if (std::abs (holdAgora - holdAlvo) < 1.0e-4f)
+                holdAgora = holdAlvo;
+        }
+        if (cab2Nivel != cab2Alvo)
+        {
+            cab2Nivel += kSuave * (cab2Alvo - cab2Nivel);
+            if (std::abs (cab2Nivel - cab2Alvo) < 1.0e-5f)
+                cab2Nivel = cab2Alvo;
+        }
+        if (! cab2Certa && cab2Nivel <= 0.0f)
+        {
+            cab2Razao = aj.cabeca2;
+            cab2Distancia = (juce::uint64) ((double) cab2Razao * (double) umaFita);
+            for (auto& p : pistas)
+            {
+                p.idx2 = p.idx;   // (a 1.ª cabeça está sempre mais atrás: a leitura acha o sítio a partir dali)
+                p.tom2 = {};
+            }
+        }
 
         // A velocidade da fita agora: a do motor e as oscilações (só com Fita).
         float oscila = 0.0f, lados = 0.0f;
@@ -394,16 +504,63 @@ void Delay::processa (float* esq, float* dir, int numAmostras)
                 lados = quanto * aj.largura * ladosFundo * ruidoLados * normRuidoLento;
         }
 
-        const double vel0 = (double) velMotor * (1.0 + (double) (oscila + lados));
-        const double vel1 = (double) velMotor * (1.0 + (double) (oscila - lados));
-        float le0 = le (pistas[0], vel0);
-        float le1 = estereo ? le (pistas[1], vel1) : 0.0f;
-        le0 = difusores[0].process (le0, difAgora);   // a 0 não mexe
-        if (estereo)
-            le1 = difusores[1].process (le1, difAgora);
-        const float r0 = filtra (pistas[0], le0);
-        const float r1 = estereo ? filtra (pistas[1], le1) : 0.0f;
+        // (v1.22) A Modulação: um vaivém da velocidade, em qualquer tipo; em estéreo as duas pistas vão desencontradas um quarto de
+        // volta vezes a Largura (as repetições abrem para os lados).
+        float mod0 = 0.0f, mod1 = 0.0f;
+        if (modAgora > 1.0e-4f)
+        {
+            faseMod += wMod;
+            if (faseMod > juce::MathConstants<double>::twoPi)
+                faseMod -= juce::MathConstants<double>::twoPi;
+            mod0 = modFundo * modAgora * (float) std::sin (faseMod);
+            mod1 = estereo ? modFundo * modAgora * (float) std::sin (faseMod + 0.5 * juce::MathConstants<double>::pi * (double) aj.largura) : mod0;
+        }
 
+        double vel0, vel1;
+        if (holdAgora >= 1.0f)
+            vel0 = vel1 = velHold;   // (com o Hold nada oscila: o laço é exato)
+        else
+        {
+            const double base = (double) velMotor + (double) holdAgora * (velHold - (double) velMotor);
+            const double solto = 1.0 - (double) holdAgora;
+            vel0 = base * (1.0 + solto * (double) (oscila + lados + mod0));
+            vel1 = base * (1.0 + solto * (double) (oscila - lados + mod1));
+        }
+        avanca (pistas[0], vel0);
+        float le0 = le (pistas[0], umaFita, pistas[0].idx), le1 = 0.0f;
+        if (estereo)
+        {
+            avanca (pistas[1], vel1);
+            le1 = le (pistas[1], umaFita, pistas[1].idx);
+        }
+        const float difusao = difAgora * (1.0f - holdAgora);   // a 0 não mexe
+        le0 = difusores[0].process (le0, difusao);
+        if (estereo)
+            le1 = difusores[1].process (le1, difusao);
+        const float r0 = filtra (pistas[0].tom, le0);
+        const float r1 = estereo ? filtra (pistas[1].tom, le1) : 0.0f;
+        // A 2.ª cabeça lê a mesma fita mais perto da de gravação: toca cada repetição mais cedo, e não volta à fita (o ritmo fica limpo).
+        // Em estéreo sai pelo lado contrário ao da 1.ª, para o padrão saltar de um lado para o outro.
+        float s0 = 0.0f, s1 = 0.0f;
+        if (cab2Razao > 0.0f && (cab2Nivel > 0.0f || cab2Alvo > 0.0f))
+        {
+            s0 = cab2Nivel * filtra (pistas[0].tom2, le (pistas[0], cab2Distancia, pistas[0].idx2));
+            if (estereo)
+                s1 = cab2Nivel * filtra (pistas[1].tom2, le (pistas[1], cab2Distancia, pistas[1].idx2));
+        }
+
+        // (v1.22) O relógio do chip do Analógico: se cai um tique nesta amostra, e há quanto tempo (em partes da amostra).
+        tique = false;
+        if (analogAgora > 0.0f && passoRelogio < 1.0)
+        {
+            faseRelogio += passoRelogio;
+            if (faseRelogio >= 1.0)
+            {
+                faseRelogio -= 1.0;
+                tique = true;
+                tiqueQuanto = (float) (faseRelogio / passoRelogio);
+            }
+        }
         const float entra = seco * entraAgora;
         if (estereo)
         {
@@ -416,9 +573,13 @@ void Delay::processa (float* esq, float* dir, int numAmostras)
 
         // O que sai leva o realce dos graves da cabeça de leitura (o que volta à fita não).
         const float mx = misturaAgora * ganhoDucking (seco);
-        esq[i] += realce (pistas[0], r0) * mx;
         if (estereo)
-            dir[i] += realce (pistas[1], r1) * mx;
+        {
+            esq[i] += realce (pistas[0], r0 + s1) * mx;
+            dir[i] += realce (pistas[1], r1 + s0) * mx;
+        }
+        else
+            esq[i] += realce (pistas[0], r0 + s0) * mx;
 
         if (entraAlvo <= 0.0f && entraAgora < 1.0e-4f && std::abs (r0) + std::abs (r1) < 1.0e-6f)
             ++silencio;

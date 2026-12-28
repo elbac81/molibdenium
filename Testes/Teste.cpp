@@ -8034,7 +8034,7 @@ int main (int argc, char** argv)
         const double analogCurto = brilho (fx::Delay::tipoAnalogico, 150.0f, 0.0f), analogLongo = brilho (fx::Delay::tipoAnalogico, 600.0f, 0.0f);
         std::printf ("      Delay, brilho da repetição: Digital com Fita a 100 %% %.3f (a Fita a 0 %% %.3f); Analógico aos 150 ms %.3f, aos 600 ms %.3f\n", digital, fitaLimpa, analogCurto, analogLongo);
         verifica (std::abs (digital / fitaLimpa - 1.0) < 0.05 && analogCurto < 0.5 * digital && analogLongo < 0.4 * analogCurto
-                      && std::abs (fx::Delay::corteAnalogico (0.3) - 3333.0) < 5.0,
+                      && std::abs (fx::Delay::corteAnalogico (0.3) - 2406.0) < 5.0,   // (v1.22: um terço do relógio do chip; era 3333)
                   "delay (v1.12): o Digital é limpo com qualquer Fita, e o Analógico escurece as repetições, mais com o Tempo comprido");
     }
 

@@ -83,7 +83,33 @@ namespace fx
         // Tempo, porque o relógio anda mais devagar — 3,3 kHz aos 300 ms, 1,7 kHz aos 600 ms; o botão Fita fica a ser a saturação); o Digital
         // (limpo, qualquer que seja o botão Fita). O Reverso é outra máquina (DelayReverso).
         enum Tipo { tipoFita = 0, tipoAnalogico = 1, tipoDigital = 2, tipoReverso = 3 };
-        static double corteAnalogico (double tempoS) { return juce::jlimit (1500.0, 8000.0, 1000.0 / juce::jmax (0.01, tempoS)); }
+        // (v1.22, «estuda a fundo o que o pessoal anda a fazer») O Analógico passa a ser um chip de baldes (BBD) com o que o rodeia num
+        // pedal (Raffel e Smith, DAFx 2010; Holters e Parker, DAFx 2018; notas dos MN3005 e do compander NE570):
+        //   - o relógio: um MN3005 tem 4096 baldes, e o atraso é baldes / (2 x relógio). Até aos 300 ms (o máximo de um pedal de um
+        //     chip) o relógio vai de dezenas de kHz aos 6,8 kHz; para lá disso desce muito mais devagar, como nos pedais que vão
+        //     juntando chips para chegar a mais de um segundo (4,8 kHz aos 1,2 s; 3,6 kHz aos 4 s);
+        //   - os filtros são íngremes (24 dB/oitava antes do chip e outros 24 depois, em vez dos 12 de até à v1.21), por isso
+        //     cada repetição sai mais escura do que a anterior. O corte é 3,2 kHz enquanto o relógio chega; com tempos mais
+        //     compridos desce com ele, a um terço do relógio (a regra de quem desenha estes pedais é 0,3; com a Fita a fundo vai a
+        //     0,45, como nos pedais que a esticam, e ouve-se o relógio): 2,4 kHz aos 300 ms, 2 kHz aos 600 ms, 1,7 kHz aos 1,2 s;
+        //   - o chip guarda o som aos degraus, ao ritmo do relógio: nos tempos compridos ouve-se a sujidade que isso faz (entra com
+        //     o botão Fita: toda a partir de um terço; a 0 o chip é perfeito);
+        //   - o compander: antes do chip o som é comprimido para metade (em dB) e depois expandido para o dobro. O ruído do chip
+        //     (mais com o botão Fita) fica por baixo das repetições e some com elas, e o que o chip satura sai dobrado (em dB) à
+        //     saída: é isso que arredonda os ataques. O chip satura menos do que a fita (1 a 2 % a meio do botão, com a nota a -12 dBFS).
+        // Tudo isto se faz ao gravar (a fita guarda o som já expandido), menos o filtro de depois do chip, que se faz ao ler.
+        static double relogioAnalogico (double tempoS)
+        {
+            const double t = juce::jmax (0.001, tempoS);
+            return t <= 0.3 ? 2048.0 / t : (2048.0 / 0.3) * std::pow (0.3 / t, 0.25);
+        }
+        static double corteAnalogico (double tempoS, float fita = fitaOrigem)
+        {
+            return juce::jmin (3200.0, (0.30 + 0.15 * (double) juce::jlimit (0.0f, 1.0f, fita)) * relogioAnalogico (tempoS));
+        }
+        // O ruído do chip, em relação ao máximo que ele aguenta (dB): 90 com a Fita a 0, 60 com ela a fundo (um MN3005 tem 75).
+        static float ruidoAnalogicoDb (float fita) { return -90.0f + 30.0f * juce::jlimit (0.0f, 1.0f, fita); }
+        static constexpr float refCompander = 0.637f;   // a média de um seno de amplitude 1: aí o compander não mexe
         static constexpr float repeticoesDesligado = 0.8f;   // o teto das Repetições com o pedal desligado
         // O Tempo a que a perda de agudos e o realce dos graves são os de referência (a velocidade
         // «normal» da fita); mais comprido = fita mais devagar = mais escuro.
@@ -107,7 +133,24 @@ namespace fx
             float largura = larguraOrigem;        // 0 a 1 (só em estéreo)
             bool entra = true;                    // o pedal ligado: a guitarra entra na fita
             int tipo = tipoFita;
+            // (v1.22, o «delay de luxo»)
+            float modulacao = 0.0f;               // 0 a 1: quanto as repetições ondulam de tom (em qualquer tipo); a 0 não corre
+            float modHz = modHzOrigem;            // o ritmo da ondulação (Hz)
+            float cabeca2 = 0.0f;                 // a 2.ª cabeça: a que fração do Tempo lê (0 = não há)
+            float cabeca2Nivel = 0.0f;            // 0 a 1 (em relação à 1.ª)
+            bool hold = false;                    // segura o que está a soar: repete sem fim e a guitarra deixa de entrar
         };
+        // (v1.22) A Modulação: um vaivém da velocidade (como o relógio de um analógico ou o motor de uma fita), por isso o que se
+        // ouve é o tom das repetições a ondular; o som direto não mexe. A 100 % a velocidade vai e vem ±modFundo.
+        static constexpr float modHzOrigem = 1.0f, modFundo = 0.010f;
+        // (v1.22) Os padrões da 2.ª cabeça: a que fração do Tempo ela lê. Com o Tempo numa semínima, 3/4 é a colcheia pontuada
+        // (o ritmo de dois delays, pontuada + semínima), 2/3 a tercina, 1/2 a colcheia; 0,618 é a proporção áurea (nunca cai em cima).
+        static constexpr int numPadroes = 5;
+        static float razaoDoPadrao (int padrao)
+        {
+            static constexpr float r[numPadroes] { 0.0f, 0.75f, 2.0f / 3.0f, 0.5f, 0.618034f };
+            return r[(size_t) juce::jlimit (0, numPadroes - 1, padrao)];
+        }
 
         void prepare (double sampleRate);
         void reset();
@@ -131,17 +174,27 @@ namespace fx
     private:
         // Uma pista da fita: o som gravado e a coordenada da fita em cada amostra (quanta fita tinha
         // passado pela cabeça de gravação); e a cabeça de leitura.
+        // Os filtros do que uma cabeça lê (cada cabeça tem os seus).
+        struct Tom
+        {
+            float lpD = 0.0f, lp1 = 0.0f, lp2 = 0.0f, hpX = 0.0f, hpY = 0.0f;
+            bool hpLigado = false;
+            float bb[4] { 0.0f, 0.0f, 0.0f, 0.0f };   // o filtro de depois do chip (Analógico): dois andares de 2.ª ordem
+        };
         struct Pista
         {
             std::vector<float> som;
             std::vector<juce::uint64> pos;
             juce::uint64 posAgora = 0;   // a coordenada da fita na cabeça de gravação
+            juce::uint64 passo = 0;      // quanto a fita andou nesta amostra
             double resto = 0.0;          // o que sobra do arredondamento, para a soma não derivar
             juce::uint32 idx = 0;        // a última amostra gravada que já passou pela cabeça de leitura
-            float lpD = 0.0f, lp1 = 0.0f, lp2 = 0.0f, hpX = 0.0f, hpY = 0.0f;
+            juce::uint32 idx2 = 0;       // o mesmo para a 2.ª cabeça (v1.22)
+            Tom tom, tom2;
             float bp1 = 0.0f, bp2 = 0.0f;   // o realce dos graves (um passa-banda de variáveis de estado)
-            bool hpLigado = false;
             adaa::FirstOrder sat;
+            // O Analógico (v1.22): as envolventes do compander, o filtro de antes do chip e o degrau que o chip guarda.
+            float envComp = 0.0f, envExp = 0.0f, pre[4] { 0.0f, 0.0f, 0.0f, 0.0f }, balde = 0.0f, antesDoBalde = 0.0f;
         };
         // A distância entre as cabeças (1) em vírgula fixa: 2^44 por unidade (as contas dão a volta
         // sem erro; cabem mais de 500 mil unidades de fita entre duas amostras comparadas).
@@ -149,11 +202,12 @@ namespace fx
         // Ler mais depressa do que se gravou: a partir de 5 % entra o núcleo esticado, até 16 vezes.
         static constexpr double rapidoDe = 1.05, rapidoTudo = 1.5, rapidoMax = 16.0;
 
-        float le (Pista&, double vel);
-        float filtra (Pista&, float lido);
+        void avanca (Pista&, double vel);
+        float le (Pista&, juce::uint64 distancia, juce::uint32& idx);
+        float filtra (Tom&, float lido);
         float realce (Pista&, float x);
         void grava (Pista&, float x);
-        float passaAlto (Pista&, float x);
+        float passaAlto (Tom&, float x);
         float ganhoDucking (float seco);
         void assenta();   // tudo no valor pedido, sem deslizar (ao preparar e ao acordar)
 
@@ -184,6 +238,26 @@ namespace fx
         // Dormir quando a cauda acaba.
         bool dormir = true;
         juce::int64 silencio = 0;
+        // (v1.22) A Modulação, a 2.ª cabeça e o Hold.
+        double faseMod = 0.0, wMod = 0.0;
+        float modAgora = 0.0f;
+        float cab2Razao = 0.0f, cab2Nivel = 0.0f;   // a fração a que a 2.ª cabeça está e o volume a que vai (desliza)
+        juce::uint64 cab2Distancia = 0;
+        float holdAgora = 0.0f;                     // 0 a 1 (desliza): a 1 o laço não perde nada
+        // O Analógico: os dois andares de 2.ª ordem de cada filtro (o de antes do chip e o de depois são iguais), o relógio e o ruído.
+        float bbG = 0.0f, bbA1[2] { 0.0f, 0.0f }, bbA2[2] { 0.0f, 0.0f };
+        double faseRelogio = 0.0, passoRelogio = 1.0;
+        bool tique = false;
+        float tiqueQuanto = 0.0f, kCompander = 0.0f, ruidoChip = 0.0f;
+        float passaBaixo2 (float* estado, int andar, float x)
+        {
+            const float v1 = bbA1[andar] * estado[0] + bbA2[andar] * (x - estado[1]);
+            const float v2 = estado[1] + bbG * v1;
+            estado[0] = 2.0f * v1 - estado[0];
+            estado[1] = 2.0f * v2 - estado[1];
+            return v2;
+        }
+        double velHold = 0.0;                       // a velocidade com o Hold: um número inteiro de amostras entre as cabeças
     };
 
     // (v1.12) O delay ao contrário: o que se tocou volta de trás para a frente, aos bocados do tamanho do Tempo. Duas cabeças leem para
