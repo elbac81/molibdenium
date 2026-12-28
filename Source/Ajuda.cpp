@@ -64,10 +64,10 @@ namespace
                            "Circuit picks between Original (the real pedal) and Smooth, more restrained." } },
             { "AUTO-WAH", { "Auto-wah: um wah que se mexe sozinho com a força da palhetada, sem pedal. "
                             "Um filtro abre (ou fecha, com o Sentido em Desce) quando tocas mais forte e volta quando a nota baixa. "
-                            "Fica à frente do amp.",
+                            "Em frente do amp ou no loop: no loop continua a seguir a força da guitarra, e filtra o som já com o amp.",
                             "Auto-wah: a wah that moves by itself with how hard you pick, no pedal needed. "
                             "A filter opens (or closes, with Direction set to Down) when you play harder and comes back as the note fades. "
-                            "It sits before the amp." } },
+                            "In front of the amp or in the loop: in the loop it still follows how hard you pick, and filters the sound after the amp." } },
             { "PITCH", { "Pitch: junta à guitarra a mesma nota transposta, de duas oitavas abaixo a duas acima. "
                          "Serve para notas soltas e para acordes. Com poucos cents de Afinação fina e a nota igual, dobra a guitarra (detune).",
                          "Pitch: adds the same note shifted, from two octaves down to two octaves up. "

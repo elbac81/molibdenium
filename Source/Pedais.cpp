@@ -3779,6 +3779,8 @@ void AutoWah::prepare (double sampleRate)
     nivelNow.reset (sampleRate, 0.05);
     qNow.reset (sampleRate, 0.05);
     baseNow.reset (sampleRate, 0.03);
+    guitarra.assign ((size_t) guitarraMax, 0.0f);
+    guitarraHa = 0;
     forca = forcaReferencia;
     aprendido = 0;
     ganhoAntes = 1.0f;
@@ -3814,6 +3816,10 @@ static float envolventeMedia (const float* d, int n, float& env, double rate)
 void AutoWah::ouveGuitarra (const float* d, int n)
 {
     ouviu = true;
+    // (v1.16) Fica guardada para o process() deste bloco (no loop, o filtro segue-a). Um bloco maior do que cabe não se guarda.
+    guitarraHa = n <= (int) guitarra.size() ? n : 0;
+    if (guitarraHa > 0)
+        std::copy (d, d + n, guitarra.begin());
     mediaGuitarra = envolventeMedia (d, n, envGuitarra, rate);
     if (mediaGuitarra < juce::jmax (0.004f, 0.12f * forca))
         return;   // silêncio
@@ -3833,11 +3839,15 @@ void AutoWah::process (float* d, int n, bool on, const Ajustes& a)
     if (! bypass.isActive())
     {
         ouviu = false;
+        guitarraHa = 0;
         return;
     }
     if (! ouviu)
         ouveGuitarra (d, n);
     ouviu = false;
+    // (v1.16) No loop: a envolvente vem da guitarra à entrada da fila, não do som que chega do amp.
+    const float* chave = a.pelaGuitarra && guitarraHa == n ? guitarra.data() : nullptr;
+    guitarraHa = 0;
     if (! estava)
     {
         envAqui = envGuitarra * ganhoAntes;
@@ -3849,7 +3859,7 @@ void AutoWah::process (float* d, int n, bool on, const Ajustes& a)
         aAcertar = juce::jmax (0, aAcertar - n);
         ganhoAntes *= std::pow (juce::jlimit (0.03f, 60.0f, aqui / mediaGuitarra) / ganhoAntes, 1.0f - std::exp (-(float) n / (tempo * (float) rate)));
     }
-    const float escala = forcaReferencia / (forca * ganhoAntes);
+    const float escala = forcaReferencia / (forca * (chave != nullptr ? 1.0f : ganhoAntes));
     const float q = juce::jlimit (0.5f, 12.0f, a.q);
     const float baseHz = juce::jlimit (50.0f, 4000.0f, a.baseHz), alcance = juce::jlimit (0.0f, 5.0f, a.alcance);
     const float limite = (float) rate * 0.45f;
@@ -3882,7 +3892,7 @@ void AutoWah::process (float* d, int n, bool on, const Ajustes& a)
     for (int i = 0; i < n; ++i)
     {
         const float x = d[i];
-        const float ax = std::abs (x);
+        const float ax = std::abs (chave != nullptr ? chave[i] : x);
         env += (ax > env ? sobe : desceCoef) * (ax - env);
         const float lm = lfoMix.getNextValue();
         if (lm > 0.0f)

@@ -394,6 +394,9 @@ namespace testePatches
                 p.savePatch (n, "V" + juce::String (n));
             }
             p.loadPatch (0);
+            // (v1.16) Com o Output 12 dB abaixo: o patch mais alto fica 20 dB acima do primeiro e batia no teto do limitador de saída, que
+            // agora baixa o volume (antes cortava os picos e o volume medido quase não mudava). O Output não vai nos patches.
+            liga (p, "saida", -12.0f);
             // O que se ouve mesmo, no programa: cada patch chamado, com a guitarra de medida.
             auto ouve = [&]
             {

@@ -1047,6 +1047,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     boostSat.reset (sampleRate, 0.05);
     boostSat.setCurrentAndTargetValue (0.0f);
     boostAdaa.reset (boostResiduoAntiderivada2);
+    limitadorSaida.prepare (sampleRate);
     boostAtraso = 0.0f;
     boostAgudos.prepare (sampleRate, 1200.0, 0.6f);
     boostGraves.prepare (sampleRate, 150.0, 0.6f, true);
@@ -4169,6 +4170,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 aw.nivel = v ("awah_level");
                 aw.controlo = v ("awah_controlo") >= 0.5f ? fx::AutoWah::lfo : fx::AutoWah::palheta;
                 aw.lfoHz = autoWahHz (hostBpmNow);
+                aw.pelaGuitarra = noLoop;   // (v1.16) no loop segue a guitarra, não o som que vem do amp
                 autoWah.process (mono.getChannelPointer (0), numSamples, v ("awah_on") > 0.5f, aw);
                 break;
             }
@@ -4724,6 +4726,9 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
             }
         }
     };
+    // (v1.16) Primeiro o volume baixa se o som se mantiver acima do teto (uma nota segura sai limpa); o corte fica para os picos curtos.
+    if (limitadorSaida.process (buffer.getWritePointer (0), numOut >= 2 ? buffer.getWritePointer (1) : nullptr, numSamples))
+        limited = true;
     limit();
 
     // Gravador: a guitarra crua e o som que sai (sem o metrónomo).
