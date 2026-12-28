@@ -24,6 +24,8 @@ namespace novidades
                   "Compressor: a new knob, Tone. To the right more sparkle and less low end; to the left the opposite, and it tames the hiss a high Sustain brings up. At 5 it does nothing." },
                 { "Corrigido: o 200 Hz Nudge do Octaver não aparecia na gaveta do pedal.",
                   "Fixed: the Octaver's 200 Hz Nudge did not show in the pedal's drawer." },
+                { "O instalador pede ao Windows para refrescar os ícones: o atalho deixa de mostrar o ícone antigo.",
+                  "The installer asks Windows to refresh its icons: the shortcut stops showing the old icon." },
             } },
             { "1.17", {
                 { "Ícone novo: o botão de amp de sempre, agora sobre um fundo grafite com o ponteiro âmbar.",

@@ -21,6 +21,10 @@ histórico do git. Ficam no programa de testes as opções que ele usava (`--map
   secção «See how it works in 90 seconds» (`#tour`), 93 s, sem som, 16 passos com destaques e legendas sobre capturas verdadeiras
   (`assets/tour.webm`, `tour.mp4`, `tour-capa.webp`; só carrega ao tocar no play). Feito com uma página que desenha cada fotograma
   (aproximações, destaques, legendas) e o ffmpeg; o separador do YouTube aparece com o ecrã a fingir das capturas.
+- **O ícone antigo depois de instalar a 1.17** (queixa do utilizador: «instalei de novo mas o ícone ainda é o velho»): o `Tonedraw.exe`
+  da 1.17 tem o ícone novo (conferido: tirei os ícones de dentro do exe do zip do site); o Windows é que guarda os ícones em memória.
+  O instalador passa a avisá-lo no fim (`ChangesAssociations=yes` no `tonedraw.iss`). **Por confirmar no PC dele.** Não cobre a
+  atualização feita por dentro do programa nem um ícone afixado na barra de tarefas (esse só desafixando e voltando a afixar).
 - **Corrigido: o «200 Hz Nudge» não aparecia** na gaveta do Octaver (1.16 e 1.17): entrou na lista dos ajustes do pedal e não na dos
   botões da gaveta (`PedalDesenhado::paramsNaCara`). Os testes só mediam o som. Agora há um teste que abre a gaveta e procura o botão
   (este e o Tom).
