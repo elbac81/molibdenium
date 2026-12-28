@@ -15970,7 +15970,7 @@ int main (int argc, char** argv)
                     if (stage->getColunaPill()->isVisible() || stage->getLooperPill()->isVisible())
                         falhas.add (onde + "a Coluna ou o Looper ainda nas filas");
                     const auto fila = stage->filaNoEcra (1);
-                    if (auto* ultimo = stage->getPill (fila[fila.size() - 1]); fila.size() == 5 && (ultimo == nullptr || ultimo->getRight() < b.getRight() - 12 || ultimo->getRight() > b.getRight() + 8))
+                    if (auto* ultimo = stage->getPill (fila[fila.size() - 1]); fila.size() == 5 && ! stage->getAddButton (1)->isVisible() && (ultimo == nullptr || ultimo->getRight() < b.getRight() - 12 || ultimo->getRight() > b.getRight() + 8))
                         falhas.add (onde + "a fila de cinco pedais não enche a largura");
                     const auto rl = stage->getRodapeLooper().getBounds();
                     if (! stage->getRodapeLooper().isVisible() || rl.getWidth() < 170 || rl.intersects (stage->getConcertButton().getBounds())
@@ -16672,7 +16672,7 @@ int main (int argc, char** argv)
             for (const auto& id : stage->filaNoEcra (fila))
                 desligados = desligados && valor (BactoneProcessor::pedalOnParam (id)) < 0.5f;
         const bool origem = frente == "COMPRESSOR,OCTAVER,FUZZ,OVERDRIVE,PEDAL NAM,BOOST" && loop == "EQ,CHORUS,TREMOLO,DELAY,REVERB" && desligados
-                            && ! stage->getAddButton (0)->isVisible() && ! stage->getAddButton (1)->isVisible();
+                            && ! stage->getAddButton (0)->isVisible() && stage->getAddButton (1)->isVisible();   // (v1.16: no loop cabem seis, fica um lugar)
         // Tirar o Chorus (ligado), arrastando-o para fora da fila (v0.72; o «Tirar da cadeia» saiu): desliga-se
         // e sai; aparece o «+» do loop, com os que esperam fora. Perto da fila não tira.
         liga (p, "chorus_on", 1.0f);
@@ -16716,16 +16716,19 @@ int main (int argc, char** argv)
         }
         verifica (synthSoFrente && jaLa, "juntar um pedal: só o deixa ir para onde pode e onde há lugar; um que já está na cadeia abre-se");
         stage->refresh ({}, {}, {}, {});
-        const bool pos = stage->filaNoEcra (1).joinIntoString (",") == "EQ,PHASER,TREMOLO,DELAY,REVERB" && ! stage->getAddButton (1)->isVisible()
+        const bool pos = stage->filaNoEcra (1).joinIntoString (",") == "EQ,PHASER,TREMOLO,DELAY,REVERB" && stage->getAddButton (1)->isVisible()
                          && stage->getPropriedades() == "PHASER";
-        // Cheia: não entra mais nenhum.
-        const bool cheia = ! stage->poePedal ("CHORUS") && ! stage->filaNoEcra (1).contains ("CHORUS");
+        // (v1.16) O sexto ainda entra; com seis, cheia: não entra mais nenhum e o «+» some.
+        const bool sexto = stage->poePedal ("CHORUS") && stage->filaNoEcra (1).contains ("CHORUS");
+        stage->refresh ({}, {}, {}, {});
+        const bool cheia = sexto && ! stage->poePedal ("SLICER") && ! stage->filaNoEcra (1).contains ("SLICER") && ! stage->getAddButton (1)->isVisible()
+                           && stage->filaNoEcra (1).size() == 6;
         // Fica no estado e nos presets: outro processador com este estado mostra o mesmo.
         juce::MemoryBlock estado;
         p.getStateInformation (estado);
         BactoneProcessor q;
         q.setStateInformation (estado.getData(), (int) estado.getSize());
-        const bool guardou = q.getNaFila (1).joinIntoString (",") == "EQ,PHASER,TREMOLO,DELAY,REVERB" && q.getNaFila (0) == p.getNaFila (0);
+        const bool guardou = q.getNaFila (1) == p.getNaFila (1) && q.getNaFila (1).size() == 6 && q.getNaFila (1).contains ("PHASER") && q.getNaFila (0) == p.getNaFila (0);
         // Um preset de antes com 6 pedais ligados em frente: aparecem todos (nenhum som se esconde).
         auto antigo = q.params.copyState();
         for (const char* prop : { "naFila", "ordemV", "ordemFrente", "ordemLoop" })
@@ -16740,11 +16743,11 @@ int main (int argc, char** argv)
         r.setStateInformation (blocoAntigo.getData(), (int) blocoAntigo.getSize());
         const auto seis = r.getNaFila (0).joinIntoString (",");
         // Um com 2 ligados no loop (Slicer e Flanger): ficam eles e enchem-se até 5 com os de origem.
-        const bool loopAntigo = r.getNaFila (1).size() == 5;
+        const bool loopAntigo = r.getNaFila (1).size() >= 5;
         std::printf ("      Filas: origem [%s] [%s]; tirou %d, «+» [%s], pôs %d, cheia %d, guardou %d; preset antigo [%s]\n",
                      frente.toRawUTF8(), loop.toRawUTF8(), (int) tirou, lista.toRawUTF8(), (int) pos, (int) cheia, (int) guardou, seis.toRawUTF8());
-        verifica (origem, "filas: as de origem cheias (Compressor, Octaver, Fuzz, Overdrive, pedal NAM, Boost; EQ, Chorus, Tremolo, Delay, Reverb), desligados, sem «+»");
-        verifica (tirou && pos && cheia, "filas: arrastar um pedal para longe das filas desliga-o e tira-o (perto não); o «+» lista os de fora dessa fila e põe-nos no seu lugar; com 5 não entra mais nenhum");
+        verifica (origem, "filas: as de origem (Compressor, Octaver, Fuzz, Overdrive, pedal NAM, Boost; EQ, Chorus, Tremolo, Delay, Reverb), desligados; em frente cheia, no loop com um lugar e o «+»");
+        verifica (tirou && pos && cheia, "filas: arrastar um pedal para longe das filas desliga-o e tira-o (perto não); o «+» lista os de fora dessa fila e põe-nos no seu lugar; com seis não entra mais nenhum");
         verifica (guardou, "filas: os pedais de cada fila ficam no estado e nos presets");
         verifica (seis == "COMPRESSOR,FUZZ,OVERDRIVE,BOOST,PHASER,AUTO-WAH" && loopAntigo,
                   "filas: um preset de antes com 6 pedais ligados numa fila mostra-os todos (os ligados têm a prioridade)");
@@ -16954,7 +16957,9 @@ int main (int argc, char** argv)
         arrasta (*stage, c ("BOOST"), c ("COMPRESSOR") - juce::Point<int> (60, 0));
         stage->refresh ({}, {}, {}, {});
         const bool mudou = stage->filaNoEcra (0)[0] == "BOOST" && p.getPedalOrder (0)[0] == "BOOST";
-        // Para o loop, cheio: não vai.
+        // Para o loop, cheio (v1.16: seis; enche-se primeiro com o Phaser): não vai.
+        stage->poePedal ("PHASER");
+        stage->refresh ({}, {}, {}, {});
         arrasta (*stage, c ("FUZZ"), c ("TREMOLO"));
         stage->refresh ({}, {}, {}, {});
         const bool recusou = stage->filaNoEcra (0).contains ("FUZZ") && p.getPedalChain ("FUZZ") == 0;
