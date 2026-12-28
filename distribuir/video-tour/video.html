@@ -23,10 +23,10 @@
 </style></head><body><div id="palco">
 <div id="tela"><div id="camara"></div></div>
 <div id="faixa"><div id="num"></div><div id="tit"></div><div id="txt"></div><img id="marca" src="../site/logo.svg"><div id="barra"></div></div>
-<div class="cartao" id="intro"><img src="../site/logo.svg" style="width:900px"><h1>Your whole rig, on one screen</h1><p>A 90-second tour of how it works</p></div>
+<div class="cartao" id="intro"><img src="../site/logo.svg" style="width:900px"><h1>Your whole rig, on one screen</h1><p>A short tour of how it works</p></div>
 <div class="cartao" id="fim"><img src="../site/icone.svg" style="width:170px"><h1>Free for Windows</h1><p>App and VST3 plugin · comes with 81 free amp captures</p><div class="b">tonedraw.com</div></div>
 </div><script>
-const IMGS = ['rig','menuamp','ligados','juntar','afinador','youtube','faixas','looper','live'];
+const IMGS = ['rig','menuamp','ligados','semum','juntar','afinador','youtube','faixas','looper','live'];
 const cam = document.getElementById('camara'); const el = {};
 for (const n of IMGS) { const i = document.createElement('img'); i.src = n + '.png'; i.style.opacity = 0; cam.appendChild(i); el[n] = i; }
 const play = document.createElement('div'); play.className = 'play'; play.innerHTML = '<div></div>Any YouTube video'; play.style.opacity = 0; cam.appendChild(play);
@@ -39,10 +39,11 @@ const CENAS = [
  { dur: 4.5, img: 'menuamp', foco: [0, 380, 900, 470], dest: [[28, 562, 372, 38, 0.9, 'import your .nam files']], tit: 'Bring your own amps', txt: 'Import NAM models from your disk. The installer already brings 81 free ones.' },
  { dur: 5.0, img: 'rig', foco: [60, 70, 1110, 190], dest: [[96, 104, 128, 118, 0.8, '3 channels'], [672, 104, 472, 124, 1.9, 'gate, drive, tone, master']], tit: 'Three channels: Clean, Crunch, Lead', txt: 'Each channel has its own model and cabinet. One tap, or one footswitch, changes it.' },
  { dur: 4.5, img: 'rig', foco: [900, 70, 660, 190], dest: [[1168, 87, 358, 153, 0.8, 'impulse response']], tit: 'The cabinet is an IR', txt: 'Load your own impulse responses and step through them with the arrows.' },
- { dur: 7.0, img: 'rig', foco: [70, 225, 1480, 300], dest: [[96, 243, 1436, 135, 0.8, 'in front of the amp'], [96, 375, 1436, 135, 2.2, 'in the effects loop']], tit: 'Two rows of pedals', txt: 'Up to six in front of the amp and six in its loop, in the order the sound goes through.' },
- { dur: 5.0, img: 'rig', foco: [70, 225, 1000, 300], dest: [[339, 247, 236, 127, 0.7, 'tap = on / off']], troca: { em: 2.2, img: 'ligados' }, tit: 'Tap a pedal to switch it', txt: 'Drag it to change the order or to move it to the other row. Drag it away to remove it.' },
- { dur: 6.0, img: 'rig', foco: [60, 360, 1480, 370], dest: [[815, 379, 236, 127, 0.7, 'hold a pedal…'], [76, 523, 1448, 189, 1.9, '…its knobs open here']], tit: 'Hold a pedal to open its knobs', txt: 'Every control sits in the drawer under the rows, live, without switching the pedal.' },
- { dur: 7.0, img: 'rig', foco: [60, 225, 1480, 630], troca: { em: 2.4, img: 'juntar' }, dest: [[1291, 247, 236, 127, 0.7, 'the + adds a pedal', 2.0], [92, 304, 696, 480, 3.2, '17 pedals'], [1000, 318, 524, 500, 4.4, 'what it does, ready to try']], tit: 'Build your board with the +', txt: 'Every pedal with a few words on what it does and its main knobs ready to turn.' },
+ { dur: 6.5, img: 'rig', foco: [60, 225, 1060, 300], dest: [[96, 243, 988, 135, 0.8, 'in front of the amp'], [96, 375, 988, 135, 2.2, 'in the effects loop']], tit: 'Two rows of pedals', txt: 'Four in front of the amp and four in its loop, in the order the sound goes through.' },
+ { dur: 5.0, img: 'rig', foco: [70, 225, 1000, 300], dest: [[346, 247, 243, 127, 0.7, 'tap = on / off']], troca: { em: 2.2, img: 'ligados' }, tit: 'Tap a pedal to switch it', txt: 'Drag it to change the order or to move it to the other row. Drag it away to remove it.' },
+ { dur: 6.0, img: 'rig', foco: [60, 360, 1480, 370], dest: [[591, 379, 243, 127, 0.7, 'hold a pedal…'], [76, 523, 1448, 189, 1.9, '…its knobs open here']], tit: 'Hold a pedal to open its knobs', txt: 'Every control sits in the drawer under the rows, live, without switching the pedal.' },
+ { dur: 6.0, img: 'rig', foco: [880, 225, 680, 300], dest: [[1090, 251, 434, 120, 0.8, 'unit 1'], [1090, 383, 434, 120, 1.6, 'unit 2'], [1390, 262, 128, 100, 2.8, 'Drive and Mix']], tit: 'Studio outboard after the cabinet', txt: 'Two rack units play NAM captures of preamps, tape machines or console channels.' },
+ { dur: 7.0, img: 'semum', foco: [60, 225, 1480, 630], troca: { em: 2.4, img: 'juntar' }, dest: [[836, 247, 243, 127, 0.7, 'a free slot shows the +', 2.0], [92, 304, 696, 480, 3.2, '17 pedals'], [1000, 318, 524, 500, 4.4, 'what it does, ready to try']], tit: 'Build your board with the +', txt: 'Drag a pedal away to free a slot. The + brings any pedal in, with its main knobs ready to turn.' },
  { dur: 5.5, img: 'rig', foco: [60, 690, 1480, 160], dest: [[84, 730, 1300, 96, 0.8, '8 patches, one tap away'], [1388, 730, 130, 96, 2.2, 'save']], tit: 'Eight patches', txt: 'A patch keeps the whole rig. Step through them with a footswitch or the arrow keys.' },
  { dur: 5.5, img: 'rig', foco: [560, 0, 1040, 170], dest: [[650, 12, 476, 58, 0.8, 'tuner, always on'], [1140, 12, 152, 58, 1.8, 'tap tempo'], [1304, 12, 224, 58, 2.8, 'output']], tit: 'Tuner, tap tempo and output', txt: 'Tap the tuner for the big one, which mutes the output. Every timed effect follows the tap.' },
  { dur: 3.6, img: 'afinador', foco: TODO, dest: [], tit: 'The full tuner', txt: 'Needle or strobe, several tunings, muted while you tune.' },

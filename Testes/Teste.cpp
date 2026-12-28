@@ -2817,6 +2817,12 @@ int main (int argc, char** argv)
                     else
                         e->getStageView()->abrePropriedades (juce::String::fromUTF8 (argv[a + 1]));
                 }
+                // --tira PEDAL (v1.19): tira um pedal da sua fila (as filas de quatro vêm cheias: assim vê-se o «+»). Antes do --juntar.
+                if (juce::String (argv[a]) == "--tira" && a + 1 < argc)
+                {
+                    e->getStageView()->removePedal (juce::String::fromUTF8 (argv[a + 1]));
+                    e->getStageView()->refresh ({}, {}, {}, {});
+                }
                 // --juntar FILA PEDAL: o ecrã de juntar um pedal (v1.11).
                 if (juce::String (argv[a]) == "--juntar" && a + 2 < argc)
                 {

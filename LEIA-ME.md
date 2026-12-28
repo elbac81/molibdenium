@@ -9,7 +9,7 @@ mandou tirar primeiro o som («Não quero lá isso») e depois a página toda (�
 `distribuir/site/try/`, o botão e a ligação da página inicial, a entrada do sitemap e o gerador `distribuir/try/gerar.py`. Está tudo no
 histórico do git. Ficam no programa de testes as opções que ele usava (`--mapa`, `--faixas`, `--beta`). **Não voltar a propor.**
 
-## Novidades da v1.19 (28/12/2026, por lançar)
+## Novidades da v1.19 (28/12/2026)
 
 - **Outboard** (pedido do utilizador: «quero meter feature outboard gear, a seguir à coluna… NAMs de outboard gear»; escolheu a
   proposta B de várias maquetes: «apenas 4 pedais disponíveis para o front of amp e loop, e com o espaço que ganharmos metemos o
@@ -33,7 +33,8 @@ histórico do git. Ficam no programa de testes as opções que ele usava (`--map
 - **Capturas**: `BactoneTeste --captura … --outboard` carrega duas capturas de exemplo (nomes inventados).
 - **Por fazer / por ver**: as alterações que o utilizador fez no artifact do desenho não ficaram gravadas (o artifact estava igual ao
   que lá pus): o ecrã segue a maquete B que ele escolheu. Nunca ouvido com uma captura verdadeira (os testes usam modelos lineares).
-  Por ver num PC. O site, o vídeo e as capturas do site ainda mostram as filas de seis.
+  Por ver num PC. O site (capturas, textos, «New in 1.19») e o vídeo foram refeitos com as filas de quatro e o outboard; o vídeo
+  ganhou a cena do outboard (98 s). `BactoneTeste --captura … --tira PEDAL` tira um pedal da fila (as de quatro vêm cheias, sem «+»).
 
 ## Novidades da v1.18 (28/12/2026)
 
