@@ -29,6 +29,12 @@ feito e lançado. Nada decidido por fazer, a não ser:
   O «RAT Emissary» parece feito com um simulador de amp. **Não mexer sem ele dizer; não vender antes de resolver.**
 - A lista dos amps com uma linha por aparelho (mesma pasta + mesmo aparelho nos metadados: 634 → 74 linhas) ficou adiada por ele.
 
+## Beta testers: a faixa saiu da página inicial (28/12/2026)
+
+- Pedido dele, com captura da faixa «100 of 100 places left… keep Tonedraw free, forever»: «tira isto para já, não há nada disto, é a
+  quem eu der o link ou quem quiser sacar». Saiu a faixa e o pedido dos lugares. **Não voltar a anunciar o programa de beta testers
+  sem ele dizer.** Ficaram como estavam (disse-lho): as páginas `/beta/` (pedir convite, gestão) e o «Beta tester…» das Options do programa.
+
 ## Mac: no site em beta desde 28/12/2026 (ele disse «lança versão Mac»)
 
 - O site tem «Download for Mac (beta)» (no topo e na secção Install, `#mac`, com os três passos do Terminal) → `download/Tonedraw-Mac.zip`,
