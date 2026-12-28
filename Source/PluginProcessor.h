@@ -202,6 +202,17 @@ public:
     void clearCapturaOd();
     juce::File getCapturaOdFile() const;
     bool getCapturaOdLite() const { return capturaA2.load() && capturaLite.load(); }   // a captura toca o Lite de um A2
+    // (v1.19, pedido do utilizador: «outboard gear, a seguir à coluna… NAMs de outboard gear») O outboard: duas unidades em série,
+    // cada uma com uma captura NAM de material de estúdio (um pré, uma fita, um canal de mesa), logo a seguir à coluna e antes do
+    // Master. O motor é o do pedal NAM (o som direto espera pelo atraso do modelo; ligar, desligar e trocar não estalam). O Drive é
+    // quanto se empurra o aparelho (5 = como foi captado) e sai compensado, para mudar a cor e não o volume; o preset guarda os
+    // caminhos ("outboard1", "outboard2").
+    static constexpr int numOutboards = 2;
+    bool loadOutboard (int unidade, const juce::File& file, juce::String& error);
+    void clearOutboard (int unidade);
+    juce::File getOutboardFile (int unidade) const;
+    static juce::String outboardProperty (int unidade) { return "outboard" + juce::String (unidade + 1); }
+    static juce::String outboardParam (int unidade, const char* nome) { return "outb" + juce::String (unidade + 1) + "_" + nome; }
     juce::String getNamModelName (int amp) const;
     // O modelo que o canal tinha antes do de agora (vazio se nunca trocou): para comparar dois (A/B).
     juce::File getPreviousNamModelFile (int amp) const;
@@ -804,6 +815,17 @@ private:
         bool reforma (Troca* t);
     };
     CapturaPedal capturaOd;
+    struct Outboard
+    {
+        CapturaPedal captura;
+        fx::Overdrive motor;
+        juce::File ficheiro;                                   // com o capturaLock
+        std::atomic<bool> a2 { false }, lite { false };
+        std::atomic<float>* on = nullptr, *drive = nullptr, *mix = nullptr, *level = nullptr;
+    };
+    std::array<Outboard, numOutboards> outboards;
+    void processaOutboards (float* d, int numSamples);
+    int latenciaOutboards() const;
     juce::CriticalSection capturaLock;
     juce::File capturaOdFile;              // com o capturaLock
     std::atomic<double> capturaNivel { std::numeric_limits<double>::quiet_NaN() };   // input_level_dbu do modelo

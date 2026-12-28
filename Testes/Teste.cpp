@@ -1303,6 +1303,7 @@ namespace
 #include "TesteCustoNam.h"
 #include "TesteNamRapido.h"
 #include "TesteCaptura.h"
+#include "TesteOutboard.h"
 #include "TesteConcerto.h"
 #include "TesteVolumes.h"
 #include "TesteEstalos.h"
@@ -1825,6 +1826,7 @@ int main (int argc, char** argv)
     {
         testaOverdrive (sr, bloco);
         testaCapturaOd (sr, bloco);
+        testaOutboard (sr, bloco);
         return falhas == 0 ? 0 : 1;
     }
 

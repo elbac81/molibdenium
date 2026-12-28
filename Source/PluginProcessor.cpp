@@ -196,6 +196,14 @@ BactoneProcessor::BactoneProcessor()
     pAperto = raw ("nam_tight");
     pCab    = raw ("cab");
     pLoopAntes = raw ("loop_antes_cab");
+    for (int u = 0; u < numOutboards; ++u)
+    {
+        auto& o = outboards[(size_t) u];
+        o.on = params.getRawParameterValue (outboardParam (u, "on"));
+        o.drive = params.getRawParameterValue (outboardParam (u, "drive"));
+        o.mix = params.getRawParameterValue (outboardParam (u, "mix"));
+        o.level = params.getRawParameterValue (outboardParam (u, "level"));
+    }
 
     pDelayOn   = raw ("delay_on");
     pDelayTime = raw ("delay_time");
@@ -995,6 +1003,15 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // v1.18: o Tom do Compressor (os de topo têm-no): inclina o som à saída do pedal. Medido com uma DI: com o Sustain alto o
     // compressor sobe os graves (+2,5 dB) e o chiado (+4 a 5 dB dos 5 aos 10 kHz). 5 = neutro (o som de sempre, amostra a amostra).
     layout.add (knob ("comp_tom", "Compressor Tom", 5.0f));
+    // v1.19: o outboard (duas unidades a seguir à coluna, cada uma com uma captura NAM).
+    layout.add (toggle ("outb1_on", "Outboard 1", false));
+    layout.add (knob ("outb1_drive", "Outboard 1 Drive", 5.0f));
+    layout.add (ranged ("outb1_mix", "Outboard 1 Mistura", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));
+    layout.add (knob ("outb1_level", juce::String::fromUTF8 ("Outboard 1 Nível").toRawUTF8(), 5.0f));
+    layout.add (toggle ("outb2_on", "Outboard 2", false));
+    layout.add (knob ("outb2_drive", "Outboard 2 Drive", 5.0f));
+    layout.add (ranged ("outb2_mix", "Outboard 2 Mistura", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));
+    layout.add (knob ("outb2_level", juce::String::fromUTF8 ("Outboard 2 Nível").toRawUTF8(), 5.0f));
     return layout;
 }
 
@@ -1182,7 +1199,11 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     {
         const juce::ScopedLock lock (capturaLock);
         capturaOd.prepare (sampleRate, samplesPerBlock);
+        for (auto& o : outboards)
+            o.captura.prepare (sampleRate, samplesPerBlock);
     }
+    for (auto& o : outboards)
+        o.motor.prepare (sampleRate, samplesPerBlock);
     odParalelo.assign ((size_t) juce::jmax (1, samplesPerBlock), 0.0f);
     pedalLatency = latenciaPedais();
     updateLatency();
@@ -1898,6 +1919,16 @@ void BactoneProcessor::restoreExtrasFromState()
         else if (getCapturaOdFile() != captura && ! loadCapturaOd (captura, erro))
             clearCapturaOd();
     }
+    // (v1.19) As capturas do outboard, da mesma maneira.
+    for (int u = 0; u < numOutboards; ++u)
+    {
+        const juce::File captura (params.state.getProperty (outboardProperty (u)).toString());
+        juce::String erro;
+        if (! captura.existsAsFile())
+            clearOutboard (u);
+        else if (getOutboardFile (u) != captura && ! loadOutboard (u, captura, erro))
+            clearOutboard (u);
+    }
     // O amp nativo e a coluna nativa acabaram (v0.60): um estado ou preset antigo que os trazia abre
     // sem eles (o canal fica com o seu modelo NAM e a sua IR).
     for (int amp = 0; amp < numAmps; ++amp)
@@ -2205,6 +2236,80 @@ juce::File BactoneProcessor::getCapturaOdFile() const
     return capturaOdFile;
 }
 
+// (v1.19) O outboard: como a captura do pedal NAM (à taxa do programa, sem sobreamostragem; num A2, o Full ou o Lite dos canais).
+bool BactoneProcessor::loadOutboard (int unidade, const juce::File& file, juce::String& error)
+{
+    if (unidade < 0 || unidade >= numOutboards)
+        return false;
+    const bool lite = namA2Lite.load();
+    auto model = prontos.tira (pedidoDosProntos (false).nam (file, false));
+    if (model == nullptr)
+        model = NamModel::load (file, currentSampleRate, currentBlockSize, error, 1, lite, 1, false);
+    if (model == nullptr)
+        return false;
+    biblioteca::Modelo info;
+    juce::String erroInfo;
+    const bool a2 = biblioteca::leNam (file, info, erroInfo) && info.a2;
+    auto& o = outboards[(size_t) unidade];
+    const juce::ScopedLock lock (capturaLock);
+    o.a2 = a2;
+    o.lite = lite;
+    o.captura.entrega (std::move (model));
+    o.ficheiro = file;
+    params.state.setProperty (outboardProperty (unidade), file.getFullPathName(), nullptr);
+    pedalLatency = latenciaPedais();
+    updateLatency();
+    return true;
+}
+
+void BactoneProcessor::clearOutboard (int unidade)
+{
+    if (unidade < 0 || unidade >= numOutboards)
+        return;
+    auto& o = outboards[(size_t) unidade];
+    const juce::ScopedLock lock (capturaLock);
+    params.state.removeProperty (outboardProperty (unidade), nullptr);
+    if (o.ficheiro == juce::File())
+        return;
+    o.captura.entrega (nullptr);
+    o.ficheiro = juce::File();
+    o.a2 = false;
+    pedalLatency = latenciaPedais();
+    updateLatency();
+}
+
+juce::File BactoneProcessor::getOutboardFile (int unidade) const
+{
+    if (unidade < 0 || unidade >= numOutboards)
+        return {};
+    const juce::ScopedLock lock (capturaLock);
+    return outboards[(size_t) unidade].ficheiro;
+}
+
+int BactoneProcessor::latenciaOutboards() const
+{
+    // (o atraso do modelo que lá está, ligado ou não, para o ligar não dar um salto: como no pedal NAM)
+    int total = 0;
+    for (const auto& o : outboards)
+        total += juce::jlimit (0, fx::Overdrive::capturaAtrasoMax - 1, o.captura.latenciaPedida());
+    return total;
+}
+
+void BactoneProcessor::processaOutboards (float* d, int numSamples)
+{
+    for (auto& o : outboards)
+    {
+        fx::Overdrive::Extras e;
+        e.captura = &o.captura;
+        const float mix = o.mix->load();
+        e.mistura = (std::abs (mix - 100.0f) < 0.05f ? 100.0f : mix) * 0.01f;
+        // O Drive empurra o aparelho (2,4 dB por ponto) e o Nível desce o mesmo: muda a cor, não o volume.
+        const float drive = juce::jlimit (0.0f, 10.0f, o.drive->load());
+        const float nivel = juce::jlimit (0.0f, 10.0f, o.level->load()) - (drive - 5.0f);
+        o.motor.process (d, numSamples, o.on->load() > 0.5f, drive, 5.0f, nivel, fx::Overdrive::captura, 5.0f, 0, e);
+    }
+}
+
 float BactoneProcessor::capturaCalibracaoDb() const
 {
     // Como nos amps: com a calibração ligada e o nível do modelo conhecido, o modelo recebe o que o
@@ -2385,6 +2490,9 @@ bool BactoneProcessor::verificaCarga (float carga)
     // O pedal NAM também conta, se está a tocar (v1.02).
     const bool capturaToca = rawParam ("nam_on")->load() > 0.5f && getCapturaOdFile() != juce::File();
     temA2Full = temA2Full || (capturaToca && capturaA2.load() && ! namA2Lite.load());
+    for (int u = 0; u < numOutboards; ++u)   // (v1.19) e o outboard
+        temA2Full = temA2Full || (outboards[(size_t) u].on->load() > 0.5f && getOutboardFile (u) != juce::File()
+                                  && outboards[(size_t) u].a2.load() && ! namA2Lite.load());
     if (namA2Modo.load() == 0 && temA2Full)
         namA2Lite = true;
     else if (namQualidade.load() == 0 && maisFases > 1)
@@ -2426,6 +2534,12 @@ void BactoneProcessor::recarregaModelos()
         juce::String erro;
         loadCapturaOd (captura, erro);
     }
+    for (int u = 0; u < numOutboards; ++u)
+        if (const auto captura = getOutboardFile (u); captura != juce::File() && outboards[(size_t) u].a2.load() && outboards[(size_t) u].lite.load() != namA2Lite.load())
+        {
+            juce::String erro;
+            loadOutboard (u, captura, erro);
+        }
 }
 
 // --- Calibração da entrada dos modelos NAM ---
@@ -3371,7 +3485,7 @@ int BactoneProcessor::latenciaPedais()
     // (o pedal NAM: o atraso do modelo que lá está, ligado ou não, para o ligar não dar um salto)
     return (fuzzDisponivel ? fuzz.getQualityLatency (qualidadeEfetiva (pFuzzQuality)) : 0)
            + juce::jlimit (0, fx::Overdrive::capturaAtrasoMax - 1, capturaOd.latenciaPedida()) + overdrive.getQualityLatency (qualidadeOd())
-           + (doisEmSerie ? overdrive2.getQualityLatency (qualidadeOd()) : 0);
+           + (doisEmSerie ? overdrive2.getQualityLatency (qualidadeOd()) : 0) + latenciaOutboards();
 }
 
 float BactoneProcessor::ruidoOd() const
@@ -4610,6 +4724,10 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     if (lado != nullptr)
         ladoResta = juce::jmax (0, ladoResta - numSamples);
 
+    // (v1.19) O outboard: a seguir à coluna e antes do Master (o que se empurra o aparelho não muda com o Master). Aqui o som é
+    // mono; com o loop antes da coluna há um lado estéreo, que passa ao lado do outboard (como passa ao lado do amp).
+    processaOutboards (mono.getChannelPointer (0), numSamples);
+
     outputGain.setGainDecibels (pMaster->load());
     if (loopAntesSoa)
     {
@@ -5493,6 +5611,8 @@ bool BactoneProcessor::loadPatch (int lugar)
         for (int a = 0; a < numAmps; ++a)
             garante (tree.getProperty (namProperty (a)).toString(), getNamModelFile (a), true);
         garante (tree.getProperty ("odCaptura").toString(), getCapturaOdFile(), false);
+        for (int u = 0; u < numOutboards; ++u)
+            garante (tree.getProperty (outboardProperty (u)).toString(), getOutboardFile (u), false);
     }
     params.replaceState (tree);
     restoreExtrasFromState();

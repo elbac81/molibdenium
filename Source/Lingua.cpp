@@ -770,7 +770,9 @@ namespace
     const Par parametros[] = {
         { "Gate", "Gate" }, { "Gate Limiar", "Gate Threshold" }, { "Gate Fecho", "Gate Release" },
         { "Gate Redução de chiado", "Gate Hiss Reduction" }, { "Filtro de zumbido", "Hum Filter" },
-        { "Gate Range", "Gate Range" }, { "Gate Razão", "Gate Ratio" }, { "Compressor Razão", "Compressor Ratio" }, { "Compressor Tom", "Compressor Tone" }, { "Gate Retenção", "Gate Hold" }, { "Gate Auto", "Gate Auto" },
+        { "Gate Range", "Gate Range" }, { "Gate Razão", "Gate Ratio" }, { "Compressor Razão", "Compressor Ratio" }, { "Compressor Tom", "Compressor Tone" }, { "Outboard 1", "Outboard 1" }, { "Outboard 1 Drive", "Outboard 1 Drive" }, { "Outboard 2", "Outboard 2" }, { "Outboard 2 Drive", "Outboard 2 Drive" },
+        { "Outboard 1 Mistura", "Outboard 1 Mix" }, { "Outboard 1 Nível", "Outboard 1 Level" },
+        { "Outboard 2 Mistura", "Outboard 2 Mix" }, { "Outboard 2 Nível", "Outboard 2 Level" }, { "Gate Retenção", "Gate Hold" }, { "Gate Auto", "Gate Auto" },
         { "Modelo NAM seguinte", "Next NAM Model" }, { "Modelo NAM anterior", "Previous NAM Model" },
         { "Boost", "Boost" }, { "Boost Nível", "Boost Level" }, { "Boost Tipo", "Boost Type" }, { "Boost Foco", "Boost Focus" }, { "Boost Graves", "Boost Bass" }, { "Boost Agudos", "Boost Treble" }, { "Boost Saturação", "Boost Saturation" }, { "Boost Mistura", "Boost Mix" }, { "Boost Alimentação", "Boost Supply" },
         { "Compressor", "Compressor" }, { "Compressor Sustain", "Compressor Sustain" }, { "Compressor Nível", "Compressor Level" },
