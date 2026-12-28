@@ -61,6 +61,8 @@ h1, h2, h3 { font-family: var(--titulo); font-weight: 650; letter-spacing: -0.02
 .abertura h1 span { color: var(--muted); }
 .abertura .resumo { margin: 26px 0 0; max-width: 34em; font-size: 20px; line-height: 1.55; color: var(--muted); }
 .abertura .resumo strong { color: var(--fg); font-weight: 600; }
+.descarregar { margin: 34px 0 0; font: 600 22px/1.2 var(--titulo); letter-spacing: -0.01em; color: var(--fg); }
+.descarregar + .acoes { margin-top: 16px; }
 .acoes { margin-top: 34px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; }
 .botao {
   display: inline-block; padding: 15px 26px; border-radius: 999px;
