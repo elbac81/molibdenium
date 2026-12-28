@@ -2,20 +2,12 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
-## «Try the interface» no site (27/12/2026)
+## «Try the interface»: tirado do site (28/12/2026)
 
-Pedido do utilizador: «ter no site uma interface que no telemóvel e no computador desse para experimentar, mesmo que não desse som».
-
-- `distribuir/site/try/`: o ecrã verdadeiro em imagens tiradas do programa, com zonas onde se toca (`try.js`, sem bibliotecas). Como no
-  programa, um toque num pedal liga-o ou desliga-o e segurar abre os botões dele; mudam-se os canais, abre-se o BACKING TRACKS e o ecrã
-  de juntar um pedal (os 17, com o texto de cada um). Os botões rotativos não rodam e não há som.
-- As imagens fazem-se com `python3 distribuir/try/gerar.py build/linux/BactoneTeste` (82 imagens, 1,3 MB: a base, cada pedal em quatro
-  estados, a gaveta de cada pedal ligado e desligado, o amp de cada canal, e os ecrãs inteiros). O `--mapa ficheiro.json` das capturas
-  diz onde está cada coisa (pedais, canais, separadores, o «+», a gaveta e o seu ON, os pedais do ecrã de juntar): o `dados.json`.
-  **Correr outra vez a cada versão que mude o aspeto do Palco.**
-- No telemóvel ao alto o ecrã fica com 880 px e arrasta-se para os lados; deitado cabe.
-- **Sem som** (decisão do utilizador, 27/12/2026: «tira as amostras do site. Não quero lá isso»). Houve um leitor com a frase de guitarra
-  gravada em cada combinação de canal e de pedais (192 mp3); saiu, com o script que os fazia. Está no histórico do git.
+Esteve em tonedraw.com/try/ um dia (o ecrã do programa em imagens, com zonas onde se tocava, e durante umas horas com som). O utilizador
+mandou tirar primeiro o som («Não quero lá isso») e depois a página toda («remove do site o try the interface»). Saíram a pasta
+`distribuir/site/try/`, o botão e a ligação da página inicial, a entrada do sitemap e o gerador `distribuir/try/gerar.py`. Está tudo no
+histórico do git. Ficam no programa de testes as opções que ele usava (`--mapa`, `--faixas`, `--beta`). **Não voltar a propor.**
 
 ## Novidades da v1.15 (27/12/2026): os 100 beta testers
 
@@ -30,30 +22,29 @@ Pedido do utilizador: «ter no site uma interface que no telemóvel e no computa
 Pedido do utilizador (27/12/2026): «os primeiros 100 beta testers passam a ter para sempre de graça… inscrevem-se por Google… eu preciso
 saber se efetivamente usam o programa e dão feedback»; «com o countdown, se registar um, baixa logo um».
 
-- **Site** (`distribuir/site/beta/`, PHP simples com os dados em ficheiros; prefixo `bt_`; publica-se com o resto do site):
-  - `index.php`: os lugares que faltam (contador grande, que se acerta de 30 em 30 s), como funciona, «Sign up with Google» (com as
-    condições aceites) e, para quem já se inscreveu, o número, o **código** (`TD-XXXX-XXXX-XXXX`), o uso que o programa contou, o
-    feedback e «Delete my sign-up» (apaga tudo e devolve o lugar). Condições e privacidade em baixo. Quem só visita não leva cookies.
-  - `google.php`: a ida ao Google e a volta (só `openid email profile`). `api.php`: `?a=lugares` (o contador, também na página
-    inicial), e o que o programa manda por POST: `liga`, `uso`, `feedback`. `admin.php`: a página do dono (quem se inscreveu, dias e
-    minutos de uso, versão, feedback, «fica de graça», notas, tirar, CSV, abrir/fechar inscrições, emails). `setup.php?k=<chave>`: a
-    primeira configuração (cliente do Google; a conta que entra a seguir fica dona).
-  - Dados em `beta/dados/` **só no servidor** (cria-se sozinha, fechada por `.htaccess`, cada ficheiro com `<?php exit; ?>` à frente):
-    `config.php` (cliente do Google, donos, emails), `testers.php`, `limites.php`, `sessoes/`, `copias/` (14 dias). O envio do site
-    não lhes toca (só apaga o que saiu do git).
-  - **Nada de segredos no git** (o repositório é público): o cliente do Google escreve-se na página; a chave da configuração só o dono
-    a tem, e no código está o sha256 dela (`BT_SETUP_HASH`). Chave perdida: gerar outra, trocar o resumo e publicar.
-  - Limites: 100 lugares conferidos dentro da tranca; códigos errados 20 por hora por endereço; feedback 10 por dia por pessoa.
-  - Testes: `bash distribuir/testa-beta.sh` (um Google de faz de conta em `distribuir/beta-teste/`, dados numa pasta temporária;
-    46 verificações). **Nunca testado com o Google verdadeiro.**
-  - **Revisão de segurança** (27/12/2026, por um agente à parte, antes de abrir as inscrições; o código é público). Corrigido: a chave da
-    configuração deixa de abrir `setup.php` depois de haver dono (só o dono, com a sessão dele); um cookie inventado já não cria ficheiros
-    de sessão (só se abre sessão a quem tem uma que existe); `beta/dados/*` no `.gitignore` e fora da lista de apagar do
-    `publicar-site.sh`; os limites contam o IPv6 pela rede (/64) e a tabela tem teto; uma lista de testers ilegível já não se grava por
-    cima (a página responde 503) e uma gravação falhada não passa por boa; o CSV sai sem carácter de escape (fórmulas pelo nome); a
-    inscrição recusa formulários de outros sites (`Sec-Fetch-Site`/`Origin`); entrar com outra conta esquece o tester de antes; apagar a
-    inscrição tira-a também das cópias dos 14 dias. Visto e bem: OAuth (state, aud, iss, exp), cookies, CSRF, XSS, a conta dos 100 lugares.
-    **Fica como é**: o uso é o que o programa disser (quem tem o código pode inventar minutos): os «dias de uso» são indicativos.
+- **Site, por convite** (`distribuir/site/beta/`, PHP simples com os dados em ficheiros; prefixo `bt_`; publica-se com o resto do site).
+  Até 28/12/2026 a inscrição era com o Google; nesse dia o utilizador pediu «passar a enviar convites: o pessoal mete o e-mail e eu recebo
+  o pedido para o convite». O Google saiu de todo (já não é preciso cliente OAuth).
+  - `index.php`: os lugares que faltam, como funciona e o **pedido de convite** (email; nome e duas linhas, se quiser; condições aceites;
+    armadilha, hora assinada de pelo menos 3 s e 5 pedidos por hora por rede). O pedido fica em `dados/pedidos.php` e o dono recebe um
+    aviso por email. Pedir não gasta lugar. Para quem já é tester: o número, o **código** (`TD-XXXX-XXXX-XXXX`), o uso que o programa
+    contou, o feedback e «Delete my sign-up». Entra-se pelo link do convite ou com o email e o código de beta.
+  - `admin.php`, **a gestão** (entra-se com a password do dono): os pedidos (Convidar, Recusar), os convites por aceitar (Novo link,
+    Retirar), convidar um email diretamente, e os testers como antes (uso, feedback, «fica de graça», notas, tirar, CSV, definições).
+    «Convidar» faz um link pessoal (`convite.php?c=<32 hex>`; guarda-se só o sha256), tenta mandá-lo por email do servidor e mostra-o uma
+    vez, com «Abrir no meu email» (mailto, com o texto) e «Copiar». **O contador desce quando o convite é enviado** (testers + convites
+    por aceitar não passam de 100).
+  - `convite.php`: quem abre o link aceita as condições e fica tester (número, código). Depois de aceite, o mesmo link é a entrada dela.
+  - `setup.php?k=<chave>`: a primeira configuração: a **password do dono** (bcrypt em `dados/config.php`) e o **email que recebe os
+    pedidos**. Depois de guardada, a chave deixa de servir; muda-se tudo na gestão. `api.php`: `?a=lugares` (o contador, também na página
+    inicial) e o que o programa manda por POST (`liga`, `uso`, `feedback`), como antes.
+  - Dados em `beta/dados/` **só no servidor** (`config.php`, `pedidos.php`, `testers.php`, `limites.php`, `sessoes/`, `copias/` de 14 dias),
+    fora do git e do envio do site. **Nada de segredos nem de emails no git** (o repositório é público): a password e o email escrevem-se
+    na página; a chave da configuração só o dono a tem (no código está o sha256, `BT_SETUP_HASH`).
+  - Apagar a inscrição ou tirar um tester apaga também o pedido, o convite e as cópias. Os pedidos sem convite saem ao fim de seis meses.
+  - Testes: `bash distribuir/testa-beta.sh` (dados numa pasta temporária, emails em ficheiros; 64 verificações). **Nunca testado no
+    servidor**: o `mail()` do alojamento (os avisos e os convites podem ir para o spam; por isso há o «Abrir no meu email»).
+  - A revisão de segurança de 27/12 (sessões, limites, dados fora do git, CSV, formulários de fora, ficheiros ilegíveis) continua a valer.
 - **Programa** (`Source/Beta.h/.cpp`; só o programa, não o plugin): Options › **Beta tester…** abre a janela onde se cola o código.
   Com ele ligado (`Documentos\Tonedraw\beta.json`), o relógio do Palco conta os minutos aberto e os minutos com guitarra (entrada
   acima de −50 dB em metade do minuto) e manda-os de meia em meia hora, e ao arrancar o que ficou por enviar. O que sai é só o que está

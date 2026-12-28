@@ -45,12 +45,14 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - Ele disse «Sim» ao link (27/12): o fluxo «Mac: enviar» (`mac-enviar.yml`, à mão, com o número de uma execução do «Mac») põe o zip em
   `tonedraw.com/download/Tonedraw-Mac-teste.zip`. **O site não tem ligação para ele**: é para ele mandar a quem tenha Mac.
 
-## «Try the interface» no site (27/12/2026)
+## Beta testers por convite e o fim do «Try the interface» (28/12/2026)
 
-- Feito e publicado em tonedraw.com/try/ (ver o LEIA-ME). Regenerar as imagens a cada versão que mude o aspeto.
-- **Som: tirado a pedido dele** (27/12/2026: «tira as amostras do site. Não quero lá isso»). Estiveram publicadas umas horas (192 mp3
-  feitos com a DI dele). Saíram os ficheiros, o leitor da página e o `distribuir/try/sons.py`. **Não voltar a propor som no site.** Os mp3
-  continuam no histórico do git (repositório público): só saem de lá reescrevendo o histórico do `main`, o que não se fez (perguntado a ele).
+- **Convites** (pedido dele por voz: «passar a enviar convites; o pessoal mete o e-mail e eu recebo o pedido»): feito e testado aqui (ver o
+  LEIA-ME). O Google saiu. **Falta ele**: abrir a configuração com a chave que tem do chat, escolher a password do dono e escrever o email
+  que recebe os pedidos (disse qual é por voz; não fica no git). Até lá a página diz «Invites open soon».
+- Se perder a password: apagar `beta/dados/config.php` no gestor de ficheiros do alojamento e repetir a configuração com a chave.
+- Por ver no servidor: se o `mail()` entrega (avisos a ele e convites); se não, manda os convites do email dele («Abrir no meu email»).
+- **«Try the interface»**: tirado do site a pedido dele (primeiro o som, depois a página). Não voltar a propor.
 
 ## v1.15, lançada a 27/12/2026: os 100 beta testers
 
@@ -62,8 +64,7 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - Sugerido e por decidir: contar também o uso no plugin (hoje só o programa conta; quem só usa o VST3 aparece com zero).
 
 - Feito e testado aqui: o site (`distribuir/site/beta/`) e a parte do programa (Options › Beta tester). Ver o LEIA-ME.
-- **Falta ele**: criar o cliente OAuth na Google Cloud e abrir a página da configuração com a chave que lhe dei no chat (não está em
-  lado nenhum do repositório). Enquanto não o fizer, a página diz «Sign-ups open soon» e o contador mostra 100.
+- (28/12: a inscrição passou a ser por convite e o Google saiu; ver a secção dos convites, em cima.)
 - As inscrições nascem **fechadas** (`aberto` falso): abre-as ele na página dele (Definições › «Inscrições abertas»). **Só depois de a
   1.15 estar publicada**: a página manda colar o código em Options › Beta tester, que só existe a partir dela.
 - Publicado e conferido no servidor a 27/12 (03:24 UTC): a página abre, o contador responde (100), os ficheiros internos e os dados

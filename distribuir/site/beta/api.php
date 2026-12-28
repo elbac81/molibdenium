@@ -18,7 +18,7 @@ function bt_json(array $v, int $estado = 200): void
 }
 
 $a = (string) ($_GET['a'] ?? '');
-if ($a === 'lugares') bt_json(bt_lugares() + ['aberto' => bt_google_pronto() && bt_config()['aberto']]);
+if ($a === 'lugares') { $l = bt_lugares(); bt_json(['total' => $l['total'], 'tomados' => $l['tomados'], 'livres' => $l['livres'], 'aberto' => bt_pronto() && bt_config()['aberto']]); }
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !in_array($a, ['liga', 'uso', 'feedback'], true)) bt_json(['ok' => false, 'erro' => 'pedido'], 400);
 if (!bt_limite('api|' . bt_ip(), 240, 3600)) bt_json(['ok' => false, 'erro' => 'devagar'], 429);

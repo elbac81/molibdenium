@@ -1,8 +1,10 @@
 <?php
 // tonedraw.com/beta — os 100 beta testers (pedido do utilizador, 27/12/2026: «os primeiros 100 beta testers
-// passam a ter para sempre de graça… tem que se inscrever por Google… eu preciso saber se usam e dão feedback»).
+// passam a ter para sempre de graça… eu preciso saber se usam e dão feedback»). Desde 28/12/2026 por convite
+// (pedido dele: «passar a enviar convites: o pessoal mete o e-mail e eu recebo o pedido para o convite»): quem quer
+// testar deixa o email, o dono recebe o pedido e manda um link de convite; quem o abre e aceita fica com um lugar.
 // PHP simples com os dados em ficheiros, na pasta dados/ (só no servidor: nunca vai para o git). Prefixo bt_.
-// Nada de segredos aqui: o cliente do Google escreve-o o dono na página setup.php e fica em dados/config.php.
+// Nada de segredos aqui: a password do dono e o email dos avisos escrevem-se na página setup.php e ficam em dados/config.php.
 declare(strict_types=1);
 
 const BT_TOTAL = 100;                 // os lugares
@@ -11,6 +13,9 @@ const BT_SESSAO_DIAS = 30;
 const BT_FEEDBACK_MAX = 4000;         // letras de cada mensagem
 const BT_FEEDBACK_DIA = 10;           // mensagens por pessoa e por dia
 const BT_MIN_DIA = 1440;              // minutos que cabem num dia
+const BT_PEDIDOS_HORA = 5;            // pedidos de convite por endereço e por hora
+const BT_PEDIDOS_MAX = 2000;          // pedidos guardados (os mais antigos já tratados saem)
+const BT_PASS_MIN = 10;               // letras da password do dono
 
 // --- Os dados ---------------------------------------------------------------------------------------------
 function bt_dir(): string
@@ -85,12 +90,33 @@ function bt_tranca(callable $f)
 }
 function bt_config(): array
 {
-    return bt_ler('config') + ['google_id' => '', 'google_secret' => '', 'donos' => [], 'contacto' => '', 'avisar' => '', 'aberto' => false];   // as inscrições abre-as o dono, na página dele
+    return bt_ler('config') + ['senha' => '', 'senha_v' => 0, 'segredo' => '', 'contacto' => '', 'avisar' => '', 'aberto' => false];   // os pedidos abre-os o dono
 }
-function bt_google_pronto(): bool
+function bt_pronto(): bool { return bt_config()['senha'] !== ''; }   // já há dono (a configuração fez-se)
+// Os pedidos de convite: [{id, email, nome, texto, t, estado: novo|convidado|aceite|recusado, convite (sha256 do link), convidado_t, tester}]
+function bt_pedidos(): array { return bt_ler('pedidos'); }
+function bt_alterar_pedidos(callable $f)
 {
-    $c = bt_config();
-    return $c['google_id'] !== '' && $c['google_secret'] !== '';
+    return bt_tranca(function () use ($f) {
+        if (bt_estragado('pedidos')) bt_falhou();
+        $l = bt_pedidos();
+        $antes = $l;
+        $r = $f($l);
+        if ($l !== $antes && !bt_gravar('pedidos', array_values($l))) bt_falhou();
+        return $r;
+    });
+}
+// Os convites enviados e ainda por aceitar: cada um guarda um lugar.
+function bt_convites_pendentes(): int
+{
+    $n = 0;
+    foreach (bt_pedidos() as $p) if (($p['estado'] ?? '') === 'convidado') $n++;
+    return $n;
+}
+function bt_email_limpo(string $s): string
+{
+    $s = strtolower(trim($s));
+    return strlen($s) <= 200 && filter_var($s, FILTER_VALIDATE_EMAIL) ? $s : '';
 }
 function bt_testers(): array { return bt_ler('testers'); }
 // Muda a lista dentro da tranca: $f recebe-a por referência e devolve o que quiser.
@@ -105,19 +131,27 @@ function bt_alterar(callable $f)
         return $r;
     });
 }
-// Quem apaga a inscrição sai também das cópias dos últimos dias.
-function bt_copias_esquecer(string $id): void
+// Quem apaga a inscrição sai também das cópias dos últimos dias (a lista dos testers e a dos pedidos).
+function bt_copias_esquecer(string $id, string $email = ''): void
 {
-    foreach (glob(bt_dir() . '/copias/testers-*.php') ?: [] as $f) {
+    foreach (glob(bt_dir() . '/copias/{testers,pedidos}-*.php', GLOB_BRACE) ?: [] as $f) {
         $t = (string) @file_get_contents($f);
         if (strncmp($t, BT_GUARDA, strlen(BT_GUARDA)) === 0) $t = substr($t, strlen(BT_GUARDA));
         $l = json_decode($t, true);
         if (!is_array($l)) continue;
-        $fica = array_values(array_filter($l, fn ($x) => ($x['id'] ?? '') !== $id));
+        $fica = array_values(array_filter($l, fn ($x) => ($x['id'] ?? '') !== $id && ($x['tester'] ?? '') !== $id && ($email === '' || ($x['email'] ?? '') !== $email)));
         if (count($fica) === count($l)) continue;
         $json = json_encode($fica, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT | JSON_INVALID_UTF8_SUBSTITUTE);
         if ($json !== false) @file_put_contents($f, BT_GUARDA . $json, LOCK_EX);
     }
+}
+// Um tester que sai (apagou a inscrição ou foi tirado): o pedido e o convite dele saem também (o link deixa de servir).
+function bt_esquecer_pedido(string $testerId, string $email): void
+{
+    bt_alterar_pedidos(function (array &$l) use ($testerId, $email) {
+        $l = array_values(array_filter($l, fn ($p) => ($p['tester'] ?? '') !== $testerId && ($p['email'] ?? '') !== $email));
+    });
+    bt_tranca(fn () => bt_copias_esquecer($testerId, $email));
 }
 function bt_tester(string $id): ?array
 {
@@ -126,8 +160,9 @@ function bt_tester(string $id): ?array
 }
 function bt_lugares(?array $l = null): array
 {
-    $tomados = count($l ?? bt_testers());
-    return ['total' => BT_TOTAL, 'tomados' => min(BT_TOTAL, $tomados), 'livres' => max(0, BT_TOTAL - $tomados)];
+    $testers = count($l ?? bt_testers());
+    $tomados = $testers + bt_convites_pendentes();   // um convite enviado guarda o lugar até ser aceite ou retirado
+    return ['total' => BT_TOTAL, 'tomados' => min(BT_TOTAL, $tomados), 'livres' => max(0, BT_TOTAL - $tomados), 'testers' => $testers];
 }
 
 // --- O código de cada tester (é o que o programa manda para dizer quem é) ---------------------------------------
@@ -191,10 +226,31 @@ function bt_eu(): ?array      // o tester desta sessão
     if (!bt_sessao() || empty($_SESSION['bt_id'])) return null;
     return bt_tester((string) $_SESSION['bt_id']);
 }
-function bt_dono(): bool      // a conta Google desta sessão é a do dono
+function bt_dono(): bool      // esta sessão entrou com a password do dono (a que está em vigor)
 {
-    if (!bt_sessao() || empty($_SESSION['bt_sub'])) return false;
-    return in_array((string) $_SESSION['bt_sub'], bt_config()['donos'], true);
+    if (!bt_sessao() || empty($_SESSION['bt_dono'])) return false;
+    $c = bt_config();
+    return $c['senha'] !== '' && (int) $_SESSION['bt_dono'] === (int) $c['senha_v'];
+}
+// O segredo do servidor (para assinar a hora dos formulários): faz-se sozinho, na primeira vez.
+function bt_segredo(): string
+{
+    $s = bt_config()['segredo'];
+    if ($s !== '') return $s;
+    return bt_tranca(function () {
+        $c = bt_config();
+        if ($c['segredo'] === '') { $c['segredo'] = bin2hex(random_bytes(24)); bt_gravar('config', $c); }
+        return $c['segredo'];
+    });
+}
+// A hora em que o formulário foi mostrado, assinada: quem o envia em menos de 3 s ou com mais de um dia não é uma pessoa.
+function bt_form_t0(): string { $t = (string) time(); return $t . '.' . hash_hmac('sha256', $t, bt_segredo()); }
+function bt_form_ok(string $v): bool
+{
+    $p = explode('.', $v, 2);
+    if (count($p) !== 2 || !ctype_digit($p[0]) || !hash_equals(hash_hmac('sha256', $p[0], bt_segredo()), $p[1])) return false;
+    $ha = time() - (int) $p[0];
+    return $ha >= (getenv('TONEDRAW_BETA_SEM_ESPERA') ? 0 : 3) && $ha <= 86400;
 }
 function bt_token(): string
 {
@@ -235,66 +291,24 @@ function bt_limite(string $chave, int $max, int $segundos): bool
     });
 }
 
-// --- Google (só «quem é»: openid, email e nome) ----------------------------------------------------------------
-function bt_google_base(): array
+// --- Email (ao dono: pedido novo, feedback; a quem é convidado: o link) -------------------------------------------
+function bt_mail(string $para, string $assunto, string $texto, string $responder = ''): bool
 {
-    $falso = getenv('TONEDRAW_BETA_GOOGLE');   // nos testes: um Google de faz de conta
-    if ($falso) return ['auth' => "$falso?p=auth", 'token' => "$falso?p=token"];
-    return ['auth' => 'https://accounts.google.com/o/oauth2/v2/auth', 'token' => 'https://oauth2.googleapis.com/token'];
-}
-function bt_google_volta(): string { return bt_base() . 'google.php'; }
-function bt_google_url(string $estado): string
-{
-    $c = bt_config();
-    $b = bt_google_base();
-    return $b['auth'] . (strpos($b['auth'], '?') === false ? '?' : '&') . http_build_query([
-        'client_id' => $c['google_id'], 'redirect_uri' => bt_google_volta(), 'response_type' => 'code',
-        'scope' => 'openid email profile', 'state' => $estado, 'prompt' => 'select_account',
-    ]);
-}
-function bt_http_post(string $url, array $campos): ?array
-{
-    $corpo = http_build_query($campos);
-    if (function_exists('curl_init')) {
-        $h = curl_init($url);
-        curl_setopt_array($h, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $corpo, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15]);
-        $r = curl_exec($h);
-        curl_close($h);
-    } else {
-        $r = @file_get_contents($url, false, stream_context_create(['http' => [
-            'method' => 'POST', 'header' => "Content-Type: application/x-www-form-urlencoded\r\n", 'content' => $corpo, 'timeout' => 15, 'ignore_errors' => true]]));
-    }
-    $v = is_string($r) ? json_decode($r, true) : null;
-    return is_array($v) ? $v : null;
-}
-// Troca o código que o Google devolveu por quem é: ['sub', 'email', 'nome'] ou null.
-function bt_google_quem(string $code): ?array
-{
-    $c = bt_config();
-    $r = bt_http_post(bt_google_base()['token'], [
-        'code' => $code, 'client_id' => $c['google_id'], 'client_secret' => $c['google_secret'],
-        'redirect_uri' => bt_google_volta(), 'grant_type' => 'authorization_code',
-    ]);
-    $partes = explode('.', (string) ($r['id_token'] ?? ''));
-    if (count($partes) !== 3) return null;
-    // O id_token veio agora mesmo do Google por HTTPS, pedido por nós: confere-se a quem se destina e a validade.
-    $d = json_decode((string) base64_decode(strtr($partes[1], '-_', '+/')), true);
-    if (!is_array($d)) return null;
-    $deQuem = in_array($d['iss'] ?? '', ['https://accounts.google.com', 'accounts.google.com'], true) || getenv('TONEDRAW_BETA_GOOGLE');
-    if (!$deQuem || ($d['aud'] ?? '') !== $c['google_id'] || (int) ($d['exp'] ?? 0) < time()) return null;
-    if (empty($d['sub']) || empty($d['email']) || empty($d['email_verified'])) return null;
-    return ['sub' => (string) $d['sub'], 'email' => mb_substr((string) $d['email'], 0, 200), 'nome' => mb_substr(trim((string) ($d['name'] ?? '')), 0, 120)];
-}
-
-// --- Email ao dono (inscrição nova, feedback) -------------------------------------------------------------------
-function bt_avisar(string $assunto, string $texto): void
-{
-    $para = bt_config()['avisar'];
-    if ($para === '' || !filter_var($para, FILTER_VALIDATE_EMAIL)) return;
+    if ($para === '' || !filter_var($para, FILTER_VALIDATE_EMAIL)) return false;
     $dir = getenv('TONEDRAW_BETA_MAIL_DIR');
-    if ($dir) { @file_put_contents($dir . '/' . microtime(true) . '.txt', "Para: $para\nAssunto: $assunto\n\n$texto"); return; }
+    if ($dir) return @file_put_contents($dir . '/' . microtime(true) . '.txt', "Para: $para\nAssunto: $assunto\n\n$texto") !== false;
     $cab = "From: Tonedraw <no-reply@tonedraw.com>\r\nContent-Type: text/plain; charset=UTF-8\r\n";
-    @mail($para, '=?UTF-8?B?' . base64_encode($assunto) . '?=', $texto, $cab);
+    if ($responder !== '' && filter_var($responder, FILTER_VALIDATE_EMAIL)) $cab .= "Reply-To: $responder\r\n";
+    return @mail($para, '=?UTF-8?B?' . base64_encode($assunto) . '?=', $texto, $cab);
+}
+function bt_avisar(string $assunto, string $texto): void { bt_mail(bt_config()['avisar'], $assunto, $texto); }
+// O texto do convite (em inglês, como o site): vai no email do servidor e no «abrir no meu email» do dono.
+function bt_convite_texto(string $link): string
+{
+    return "Hi,\n\nYou asked to test Tonedraw, the guitar modeler. Here is your invite:\n\n$link\n\n"
+         . "Open it, accept the conditions, and you get your place among the first 100 beta testers and a code to paste in the program "
+         . "(Options > Beta tester). Use it, tell me what you think, and every future version stays free for you.\n\n"
+         . "The link is personal: it is also how you get back to your page, so keep this email.\n\nThank you,\nTonedraw\nhttps://tonedraw.com";
 }
 
 // --- O uso que o programa conta --------------------------------------------------------------------------------
@@ -326,7 +340,7 @@ function bt_cabecalho(string $titulo, string $descricao = ''): void
     echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">';
     echo '<title>' . bt_e($titulo) . '</title>';
     if ($descricao !== '') echo '<meta name="description" content="' . bt_e($descricao) . '">';
-    echo '<link rel="icon" href="../favicon.ico"><link rel="stylesheet" href="../assets/estilo.css?v=8"><link rel="stylesheet" href="beta.css?v=2">';
+    echo '<link rel="icon" href="../favicon.ico"><link rel="stylesheet" href="../assets/estilo.css?v=8"><link rel="stylesheet" href="beta.css?v=3">';
     echo '</head><body><header class="wrap topo"><a href="../" aria-label="Tonedraw, home"><img src="../logo.svg" width="494" height="116" alt="Tonedraw, guitar modeler"></a>';
     echo '<nav aria-label="Sections"><a href="../">Home</a><a href="./">Beta testers</a><a href="../#install">Download</a></nav></header><main>';
 }
