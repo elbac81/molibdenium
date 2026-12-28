@@ -54,10 +54,10 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - Por ver no servidor: se o `mail()` entrega (avisos a ele e convites); se não, manda os convites do email dele («Abrir no meu email»).
 - **«Try the interface»**: tirado do site a pedido dele (primeiro o som, depois a página). Não voltar a propor.
 
-## v1.20 (28/12/2026, por lançar): o Nível do EQ gráfico
+## v1.20, lançada a 28/12/2026: o Nível do EQ gráfico
 
 - «melhora outro pedal» outra vez: fiz o **Nível do EQ gráfico** (ver o LEIA-ME) e mandei-lhe um áudio (sem EQ; médios +6 dB; o mesmo
-  com o Nível a compensar). Está num pull request; **lançar só quando ele disser**. Pedais ainda sem melhorias desde o levantamento
+  com o Nível a compensar). Ele mandou lançar («Lançar a 1.20»). Pedais ainda sem melhorias desde o levantamento
   de 25/12: Boost, Phaser, Auto-wah (tipo passa-alto).
 
 ## Site: a secção «Hear it» saiu (28/12/2026)

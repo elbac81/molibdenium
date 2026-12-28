@@ -9,7 +9,7 @@ mandou tirar primeiro o som («Não quero lá isso») e depois a página toda (�
 `distribuir/site/try/`, o botão e a ligação da página inicial, a entrada do sitemap e o gerador `distribuir/try/gerar.py`. Está tudo no
 histórico do git. Ficam no programa de testes as opções que ele usava (`--mapa`, `--faixas`, `--beta`). **Não voltar a propor.**
 
-## Novidades da v1.20 (28/12/2026, por lançar)
+## Novidades da v1.20 (28/12/2026)
 
 - **EQ gráfico: o Nível** (o utilizador pediu «melhora outro pedal»; escolhi o EQ gráfico, o único EQ de pedaleira sem o fader de
   volume que todos têm). Medido com a DI dele: subir 6 dB os 800 Hz e os 1,6 kHz sobe o volume 4,3 dB (não se compara o timbre, só
