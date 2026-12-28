@@ -71,10 +71,9 @@ feito e lançado. Nada decidido por fazer, a não ser:
 
 ## v1.18 (28/12/2026): Tom do Compressor e o Nudge que não aparecia
 
-- **Não lançada**: está no ramo, num pull request aberto; ele ainda não disse para lançar. Não juntar ao `main` antes (o site passaria a
-  dizer 1.18 com o download na 1.17).
+- **Lançada a 28/12/2026** (ele disse «Lançar e pôr o vídeo»).
 - **Vídeo para o site** (pedido dele: «um vídeo com anotações que explique como tudo funciona»): feito e enviado no chat (93 s, sem som,
-  16 passos; a página `video.html` e as capturas estão no scratchpad, `video/`). **Por pôr no site**, quando ele disser que serve.
+  16 passos; a página `video.html` e as capturas estão no scratchpad, `video/`). No site desde a 1.18 (secção `#tour`). Para o refazer: `distribuir/video-tour/` (a página das cenas, o gravador e os passos).
 
 - «melhora outro pedal»: fiz o **Tom do Compressor** (medido com a DI dele; ver o LEIA-ME). Mandei-lhe um áudio de antes, Tom 10 e Tom 0.
   **Por ouvir com guitarra.**

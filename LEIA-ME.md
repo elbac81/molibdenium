@@ -17,6 +17,10 @@ histórico do git. Ficam no programa de testes as opções que ele usava (`--map
   som de sempre amostra a amostra): uma inclinação à saída do pedal, agudos ±8 dB (prateleira a 2,5 kHz) e graves ∓4 dB (a 250 Hz),
   duas `fx::Prateleira` no processador (`compTomAgudos`, `compTomGraves`), só com o pedal ligado. Com a DI dele, um amp limpo e coluna:
   a 10, +2,1 dB na presença e +3,2 dB no ar, −1,9 dB nos graves; a 0, −1,3, −1,5 e +1,8 dB (o amp aperta a diferença).
+- **Site: um vídeo com anotações** (pedido do utilizador: «um vídeo para pôr no site, com anotações, que explique como tudo funciona»):
+  secção «See how it works in 90 seconds» (`#tour`), 93 s, sem som, 16 passos com destaques e legendas sobre capturas verdadeiras
+  (`assets/tour.webm`, `tour.mp4`, `tour-capa.webp`; só carrega ao tocar no play). Feito com uma página que desenha cada fotograma
+  (aproximações, destaques, legendas) e o ffmpeg; o separador do YouTube aparece com o ecrã a fingir das capturas.
 - **Corrigido: o «200 Hz Nudge» não aparecia** na gaveta do Octaver (1.16 e 1.17): entrou na lista dos ajustes do pedal e não na dos
   botões da gaveta (`PedalDesenhado::paramsNaCara`). Os testes só mediam o som. Agora há um teste que abre a gaveta e procura o botão
   (este e o Tom).

@@ -99,6 +99,7 @@ h1, h2, h3 { font-family: var(--titulo); font-weight: 650; letter-spacing: -0.02
 /* Uma captura grande com legenda (o ecrã com o painel de propriedades aberto) */
 .figura { margin: 34px 0 0; }
 .figura img { width: 100%; border-radius: 10px; box-shadow: 0 0 0 1px var(--line); }
+.figura video { display: block; width: 100%; height: auto; border-radius: 10px; box-shadow: 0 0 0 1px var(--line); background: #0d0e10; }
 .figura figcaption { margin-top: 14px; color: var(--muted); font-size: 16px; max-width: 46em; }
 
 /* A cadeia do som: uma linha, com o fio da cor de cada troço por baixo */
