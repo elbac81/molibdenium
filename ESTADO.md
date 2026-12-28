@@ -54,19 +54,22 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - Por ver no servidor: se o `mail()` entrega (avisos a ele e convites); se não, manda os convites do email dele («Abrir no meu email»).
 - **«Try the interface»**: tirado do site a pedido dele (primeiro o som, depois a página). Não voltar a propor.
 
-## v1.16 (28/12/2026): som e tooltips
+## v1.16, lançada a 28/12/2026: som, tooltips, loop de seis, logótipo
 
 - Ele pediu para eu ver o que podia melhorar no som; medi a cadeia toda (ver o LEIA-ME) e ele disse «Sim» ao limitador e à latência.
   Feito: o limitador de saída que baixa o volume em vez de cortar, o filtro curto dos modelos NAM (−0,46 ms) e, por queixa dele com
   captura, os tooltips redesenhados, com a opção de os desligar (Options › Tooltips), que ele pediu a seguir. **Por ouvir num PC**: o limitador com um patch alto de mais (aqui só medido).
 - **Auto-wah no loop** (pedido dele): feito (segue a guitarra de antes do amp). **Por ouvir** com guitarra e um amp de muito ganho.
-- **A 1.16 NÃO está lançada**: ele parou-me a meio (28/12, 00:26 UTC) quando eu ia montá-la, e a seguir pediu os convites, o Auto-wah,
-  tirar o «Try the interface» e queixou-se do logótipo. O trabalho da 1.16 está no ramo, num pull request por juntar; o site (convites,
-  sem o Try) publicou-se à parte, ainda com «New in 1.15». **Perguntar uma vez se lanço; não lançar sem ele dizer.**
-- **Logótipo**: escolheu o «design c» (letra dos títulos do site, «draw» em âmbar); feito no site e no programa. **Ícone por escolher**:
-  disse «mistura o 3 com o 2», «algo que puxe a guitarra sem ser muito escandaloso», rejeitou a 2.ª leva («Não. Tenta 4 diferentes») e
-  ainda não respondeu à 3.ª (captador, braço com trastes, ficha de jack, corda a vibrar). Os SVG estão no scratchpad (`logo/novo-N.svg`).
-- Pedidos dele já feitos no ramo da 1.16: seis lugares no loop (queria o Auto-wah e o pedal NAM lá), Octaver «200 Hz Nudge», o acorde
+- **Lançada a 28/12/2026** (ele disse «Lançar a 1.16»; n.º 110, commit 035723e, confirmado no `versao.txt` do site). Tinha-me parado
+  a meio do primeiro lançamento (00:26 UTC) para pedir os convites, o Auto-wah, tirar o «Try the interface» e queixar-se do logótipo.
+- **Logótipo**: escolheu o «design c» (letra dos títulos do site, «draw» em âmbar); no site e no programa desde a 1.16.
+- **Ícone novo (escolhido a 28/12, depois de sete levas de quatro)**: quis ficar com o botão de amp de sempre («vamos refinar o atual»),
+  com «degradê e brilho», um fundo «tipo» o de um programa de gravação que mostrou (ondas em degradê), o botão 7% mais pequeno e, por
+  fim, «cinza, azul e preto»: ficou o **grafite ao preto com o ponteiro âmbar**. Rejeitou: letras («t» lembra a Thomann; «td» também
+  não), guitarras desenhadas, fundos de cores vivas. `distribuir/site/icone.svg` (sem filtros nem recortes: o JUCE faz dele o ícone do
+  programa e desenha-o igual ao browser, conferido com o `juceaide winicon`), `favicon.ico`, `icone-180.png`, `distribuir/instalador.ico`
+  e `logo.png`. **No site já; no programa e no instalador só na próxima versão** (a 1.16 foi montada antes).
+- Pedidos dele que foram na 1.16: seis lugares no loop (queria o Auto-wah e o pedal NAM lá), Octaver «200 Hz Nudge», o acorde
   do Arpeggiator no pedal e no painel. Perguntou «como importo um pedal?»: expliquei o pedal NAM («Choose a .nam file…»).
 - **Disse-lhe que a latência dos NAM dava para «quase eliminar» (0,8 ms); o que se tirou foi 0,46 ms** (filtro mais curto, mesma fase
   linear). Tirar o resto pedia filtros de fase mínima, que desalinham o som direto do pedal NAM com a Mistura: não se fez.
