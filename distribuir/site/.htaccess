@@ -16,6 +16,8 @@ ErrorDocument 404 /404.html
   RewriteRule ^(.*)$ https://tonedraw.com/$1 [R=301,L]
   # v0.49: o site é só em inglês; a página portuguesa de antes leva à inicial.
   RewriteRule ^pt(/.*)?$ https://tonedraw.com/ [R=301,L]
+  # A página «Try the interface» saiu (28/12/2026): quem tiver o endereço vai para a inicial.
+  RewriteRule ^try(/.*)?$ https://tonedraw.com/ [R=302,L]
 </IfModule>
 
 <IfModule mod_headers.c>
