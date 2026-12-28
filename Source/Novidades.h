@@ -19,6 +19,14 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "1.22", {
+                { "Delay: Modulação (as repetições ondulam, como numa fita), 2.ª cabeça (uma repetição a 3/4, 2/3, 1/2 ou 0,62 do Tempo, para padrões rítmicos) e Hold (segura o que está a soar e tocas por cima).",
+                  "Delay: Modulation (the repeats drift, like a tape), 2nd head (a repeat at 3/4, 2/3, 1/2 or 0.62 of the Time, for rhythmic patterns) and Hold (holds what is ringing while you play on top)." },
+                { "Delay Analógico refeito como os pedais de chip: cada repetição mais escura do que a anterior, o som mais sujo nos tempos compridos e o sopro a sumir com as repetições.",
+                  "Analog delay rebuilt like the chip pedals: each repeat darker than the last, grittier at long times, and the hiss fading away with the repeats." },
+                { "Boost: Voz (Limpo, Médios, Agudos, Gordo), Tight (tira graves antes do ganho) e Cor (toca baixo e sai limpo, toca forte e satura). Com tudo como estava, o som é o de antes.",
+                  "Boost: Voice (Clean, Mid, Treble, Fat), Tight (takes lows out before the gain) and Color (play soft and it stays clean, dig in and it saturates). Left as it was, it sounds as before." },
+            } },
             { "1.21", {
                 { "A entrada «Beta tester…» saiu das Options: o programa de beta testers está parado. O Tonedraw continua igual para toda a gente.",
                   "The \"Beta tester…\" entry is gone from Options: the beta tester programme is on hold. Tonedraw stays the same for everyone." },
