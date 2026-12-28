@@ -1,5 +1,6 @@
-# Põe no tonedraw.com/download/ o zip de teste do Mac que uma execução do fluxo «Mac» deixou nos Artifacts
-# (Tonedraw-Mac-teste.zip; pedido do utilizador, 27/12/2026: um link para mandar a quem tenha Mac).
+# Põe no tonedraw.com/download/ o zip do Mac que uma execução do fluxo «Mac» deixou nos Artifacts (Tonedraw-Mac.zip, o do
+# botão «Download for Mac (beta)» do site desde 28/12/2026, pedido do utilizador: «lança versão Mac»; até aí era o
+# Tonedraw-Mac-teste.zip, um link para mandar a quem tivesse Mac, que continua a ser enviado com o mesmo conteúdo).
 # Só à mão: Actions › «Mac: enviar» › Run workflow, com o número da execução do «Mac» (o do endereço dela).
 name: "Mac: enviar"
 
@@ -30,11 +31,11 @@ jobs:
 
       - name: Enviar para o tonedraw.com/download/
         env:
-          ENVIAR: Tonedraw-Mac-teste.zip
+          ENVIAR: Tonedraw-Mac.zip Tonedraw-Mac-teste.zip
           FTP_HOST: ${{ secrets.TONEDRAW_FTP_HOST }}
           FTP_USERNAME: ${{ secrets.TONEDRAW_FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.TONEDRAW_FTP_PASSWORD }}
         run: |
-          mv zips/Tonedraw-Mac.zip zips/Tonedraw-Mac-teste.zip
+          cp zips/Tonedraw-Mac.zip zips/Tonedraw-Mac-teste.zip
           ls -la zips
           bash distribuir/publicar-zips.sh zips

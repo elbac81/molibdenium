@@ -340,7 +340,7 @@ function bt_cabecalho(string $titulo, string $descricao = ''): void
     echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">';
     echo '<title>' . bt_e($titulo) . '</title>';
     if ($descricao !== '') echo '<meta name="description" content="' . bt_e($descricao) . '">';
-    echo '<link rel="icon" href="../favicon.ico"><link rel="stylesheet" href="../assets/estilo.css?v=9"><link rel="stylesheet" href="beta.css?v=3">';
+    echo '<link rel="icon" href="../favicon.ico"><link rel="stylesheet" href="../assets/estilo.css?v=10"><link rel="stylesheet" href="beta.css?v=3">';
     echo '</head><body><header class="wrap topo"><a href="../" aria-label="Tonedraw, home"><img src="../logo.svg?v=2" width="605" height="100" alt="Tonedraw, guitar modeler"></a>';
     echo '<nav aria-label="Sections"><a href="../">Home</a><a href="./">Beta testers</a><a href="../#install">Download</a></nav></header><main>';
 }

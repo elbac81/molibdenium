@@ -29,6 +29,13 @@ feito e lançado. Nada decidido por fazer, a não ser:
   O «RAT Emissary» parece feito com um simulador de amp. **Não mexer sem ele dizer; não vender antes de resolver.**
 - A lista dos amps com uma linha por aparelho (mesma pasta + mesmo aparelho nos metadados: 634 → 74 linhas) ficou adiada por ele.
 
+## Mac: no site em beta desde 28/12/2026 (ele disse «lança versão Mac»)
+
+- O site tem «Download for Mac (beta)» (no topo e na secção Install, `#mac`, com os três passos do Terminal) → `download/Tonedraw-Mac.zip`,
+  montado da 1.20 pelo fluxo «Mac» e enviado pelo «Mac: enviar» (que manda também o `-teste`, com o mesmo conteúdo). **Continua por
+  assinar** (instala-se pelo `instalar.sh`), **sem o separador YouTube e sem atualização dentro do programa**, e **nunca foi aberto num
+  Mac verdadeiro**: disse-lho ao lançar. O Mac não entra no fluxo «Versão»: a cada versão é preciso correr o «Mac» e o «Mac: enviar» à mão.
+
 ## Mac: versão de teste (27/12/2026; ele disse «Sim, avança com o Mac»)
 
 - O fluxo «Mac» (`mac.yml`, à mão; o repositório é público, os minutos não se pagam) compila a 1.15 num Mac do GitHub (macos-15, um só

@@ -128,6 +128,9 @@ h1, h2, h3 { font-family: var(--titulo); font-weight: 650; letter-spacing: -0.02
 .instalar li::marker { font: 650 19px var(--titulo); color: var(--fg); }
 .instalar li strong { color: var(--fg); font-weight: 650; }
 .instalar .acoes { margin-top: 30px; }
+.instalar h3 { margin: 64px 0 0; font: 600 28px/1.2 var(--titulo); letter-spacing: -0.01em; scroll-margin-top: 90px; }
+.instalar h3 + p { margin-top: 14px; }
+.acoes small a { color: inherit; }
 
 /* Perguntas: pergunta e resposta, em duas colunas */
 .perguntas { margin-top: 40px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 34px 56px; }

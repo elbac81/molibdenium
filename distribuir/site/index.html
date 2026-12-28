@@ -7,8 +7,8 @@
 <meta name="description" content="Tonedraw: a free guitar amp modeler for Windows. Your NAM models and cabinet IRs, up to four pedals before the amp and four in its loop, studio outboard after the cabinet, synth, arpeggiator, looper and tuner, all on one screen made for playing live.">
 <link rel="canonical" href="https://tonedraw.com/">
 <meta property="og:site_name" content="Tonedraw">
-<meta property="og:title" content="Tonedraw · free guitar amp modeler for Windows">
-<meta property="og:description" content="A free guitar amp modeler for Windows, made for playing live.">
+<meta property="og:title" content="Tonedraw · free guitar amp modeler for Windows and Mac">
+<meta property="og:description" content="A free guitar amp modeler for Windows and Mac, made for playing live.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://tonedraw.com/">
 <meta property="og:locale" content="en_GB">
@@ -25,8 +25,8 @@
 <!-- Estilo e letras em assets/ (as letras têm licença OFL): a página não pede nada a outros servidores. -->
 <link rel="preload" href="assets/fontes/figtree-latin-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fontes/bricolage-grotesque-latin-var.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/estilo.css?v=9">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Tonedraw", "softwareVersion": "1.20", "applicationCategory": "MultimediaApplication", "applicationSubCategory": "Guitar amp modeler", "operatingSystem": "Windows 10, Windows 11", "description": "Tonedraw: a free guitar amp modeler for Windows. Your NAM models and cabinet IRs, up to four pedals before the amp and four in its loop, studio outboard after the cabinet, synth, arpeggiator, looper and tuner, all on one screen made for playing live.", "url": "https://tonedraw.com/", "downloadUrl": "https://tonedraw.com/download/Tonedraw-Setup.exe", "screenshot": "https://tonedraw.com/assets/palco.png", "image": "https://tonedraw.com/assets/partilha.png?v=1.20", "license": "https://www.gnu.org/licenses/agpl-3.0.html", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}}</script>
+<link rel="stylesheet" href="assets/estilo.css?v=10">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Tonedraw", "softwareVersion": "1.20", "applicationCategory": "MultimediaApplication", "applicationSubCategory": "Guitar amp modeler", "operatingSystem": "Windows 10, Windows 11, macOS 11 or later", "description": "Tonedraw: a free guitar amp modeler for Windows. Your NAM models and cabinet IRs, up to four pedals before the amp and four in its loop, studio outboard after the cabinet, synth, arpeggiator, looper and tuner, all on one screen made for playing live.", "url": "https://tonedraw.com/", "downloadUrl": "https://tonedraw.com/download/Tonedraw-Setup.exe", "screenshot": "https://tonedraw.com/assets/palco.png", "image": "https://tonedraw.com/assets/partilha.png?v=1.20", "license": "https://www.gnu.org/licenses/agpl-3.0.html", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}}</script>
 </head>
 <body>
 
@@ -44,10 +44,11 @@
 <main>
   <section class="wrap abertura">
     <h1>Your whole rig, <span>on one screen.</span></h1>
-    <p class="resumo">A free guitar amp modeler for Windows. <strong>Your NAM captures, a cabinet IR per channel</strong> and the pedals you&#39;d put on the floor, laid out so you can play with the guitar in your hands.</p>
+    <p class="resumo">A free guitar amp modeler for Windows, and now for Mac in beta. <strong>Your NAM captures, a cabinet IR per channel</strong> and the pedals you&#39;d put on the floor, laid out so you can play with the guitar in your hands.</p>
     <div class="acoes">
       <a class="botao" href="download/Tonedraw-Setup.exe?v=1.20" download>Download for Windows</a>
-      <small>Version 1.20 · beta · Windows 10 or 11, 64-bit · app and VST3 plugin</small>
+      <a class="botao botao--linha" href="download/Tonedraw-Mac.zip?v=1.20" download>Download for Mac (beta)</a>
+      <small>Version 1.20 · beta · Windows 10 or 11, 64-bit · app and VST3 plugin<br>Mac: macOS 11 or later, Apple silicon or Intel · app, Audio Unit and VST3 · <a href="#mac">how to install</a></small>
     </div>
     <a class="faixa-beta" href="beta/">
       <span class="faixa-beta__n"><strong id="beta-livres">100</strong> of 100 places left</span>
@@ -200,6 +201,15 @@
       </ol>
       <p>The installer also adds the VST3 plugin for Reaper, Cubase, Ableton Live and others. No internet needed to play, except for the YouTube tab. It replaces Molibdenium and Guitar for Idiots, the old names; your presets and models move to <code>Documents\Tonedraw</code>.</p>
       <div class="acoes"><a class="botao" href="download/Tonedraw-Setup.exe?v=1.20" download>Download Tonedraw 1.20</a> <a href="download/Tonedraw-Windows.zip?v=1.20" download>or the zip</a></div>
+      <h3 id="mac">On a Mac (beta)</h3>
+      <p>For Macs with Apple silicon or Intel, macOS 11 or later. The Mac version is new and has been built and tested automatically, not yet on many real Macs: expect rough edges and tell us what you find. It is not signed by Apple yet, so it installs with a script instead of a double click.</p>
+      <ol>
+        <li>Download the zip and open it: you get a folder called <strong>Tonedraw (Mac)</strong>.</li>
+        <li>Open the <strong>Terminal</strong> app, type <code>sh</code> and a space, drag the file <strong>instalar.sh</strong> from that folder into the Terminal window and press Enter. It does not ask for your password: everything goes into your user folder.</li>
+        <li>Open Tonedraw from Applications (inside your user folder) or Launchpad. Say yes when macOS asks to use the microphone: that is your interface&#39;s guitar input. Then choose the interface in <strong>Options</strong>.</li>
+      </ol>
+      <p>It installs the app, the Audio Unit (Logic, GarageBand, MainStage) and the VST3 (Reaper, Ableton Live, Cubase), with the same free amp models. Not on the Mac yet: the YouTube tab and updating from inside the app.</p>
+      <div class="acoes"><a class="botao botao--linha" href="download/Tonedraw-Mac.zip?v=1.20" download>Download for Mac (beta)</a></div>
     </div>
   </section>
 
@@ -211,7 +221,7 @@
         <div><h3>What do I need?</h3><p>A PC with Windows 10 or 11 (64-bit), an audio interface with a guitar input, and headphones or monitors. With an ASIO driver there&#39;s less delay between pick and sound.</p></div>
         <div><h3>Is it really free?</h3><p>Yes, while it is in beta, and the <a href="beta/">first 100 beta testers</a> keep every future version free. Free software under the AGPLv3, with the source code next to the download. No account needed, no ads, no tracking. The YouTube tab opens YouTube&#39;s own site, under its own terms, and only when you open it.</p></div>
         <div><h3>Is the app in English?</h3><p>Yes. Choose English or Portuguese in the Options menu; the parameter names in your DAW follow it too.</p></div>
-        <div><h3>And on a Mac?</h3><p>Not yet. Windows only for now; a Mac version is planned.</p></div>
+        <div><h3>And on a Mac?</h3><p>Yes, in beta: Apple silicon or Intel, macOS 11 or later, as an app, an Audio Unit and a VST3. It is not signed by Apple yet, so it <a href="#mac">installs with a script</a>, and the YouTube tab is not there yet.</p></div>
         <div><h3>Where are my files?</h3><p>In <code>Documents\Tonedraw</code>. To uninstall, go to Windows <strong>Settings › Apps</strong> and remove Tonedraw; your presets and recordings stay.</p></div>
       </div>
     </div>
