@@ -33,7 +33,11 @@ feito e lançado. Nada decidido por fazer, a não ser:
 
 - Pedido dele, com captura da faixa «100 of 100 places left… keep Tonedraw free, forever»: «tira isto para já, não há nada disto, é a
   quem eu der o link ou quem quiser sacar». Saiu a faixa e o pedido dos lugares. **Não voltar a anunciar o programa de beta testers
-  sem ele dizer.** Ficaram como estavam (disse-lho): as páginas `/beta/` (pedir convite, gestão) e o «Beta tester…» das Options do programa.
+  sem ele dizer.** Perguntei pelo resto e ele disse «Tirar também»: as páginas `/beta/` saíram do site (estão no histórico do Git, com o
+  `testa-beta.sh`; `/beta/…` vai para a entrada; a pasta `beta/dados/` do servidor fica fechada onde está) e a opção «Beta tester…»
+  sai das Options na versão a seguir à 1.20 (`beta::disponivel` no `Beta.h`; o código e os testes ficam).
+- No mesmo dia: os logótipos do Windows e do Mac nos botões de download (pedido dele) e a linha por baixo deixou de ficar colada
+  («pluginMac»: o script da versão escrevia o texto todo de uma vez e comia a quebra de linha e a ligação).
 
 ## Mac: no site em beta desde 28/12/2026 (ele disse «lança versão Mac»)
 
