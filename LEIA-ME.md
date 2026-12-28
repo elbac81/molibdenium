@@ -9,6 +9,12 @@ mandou tirar primeiro o som («Não quero lá isso») e depois a página toda (�
 `distribuir/site/try/`, o botão e a ligação da página inicial, a entrada do sitemap e o gerador `distribuir/try/gerar.py`. Está tudo no
 histórico do git. Ficam no programa de testes as opções que ele usava (`--mapa`, `--faixas`, `--beta`). **Não voltar a propor.**
 
+## Novidades da v1.17 (28/12/2026)
+
+- **Ícone novo** (o utilizador escolheu-o depois de a 1.16 estar montada e pediu uma versão só para ele: «Lançar com o ícone»): o botão
+  de amp de sempre, 7% mais pequeno, sobre um fundo grafite em degradê com duas ondas e o ponteiro âmbar. `distribuir/site/icone.svg`
+  sem filtros nem recortes (o JUCE faz dele o ícone do programa; conferido com o `juceaide winicon`), `distribuir/instalador.ico`.
+
 ## Novidades da v1.16 (28/12/2026)
 
 - **Auditoria de som** (pedido do utilizador, 27/12/2026: «quero que vejas o que pode ser melhorado no som»), com sinais de teste e a DI dele

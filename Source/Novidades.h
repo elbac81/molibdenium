@@ -19,6 +19,10 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "1.17", {
+                { "Ícone novo: o botão de amp de sempre, agora sobre um fundo grafite com o ponteiro âmbar.",
+                  "New icon: the same amp knob, now on a graphite background with an amber pointer." },
+            } },
             { "1.16", {
                 { "As dicas (o texto que aparece ao parar o rato num botão) leem-se melhor: fundo opaco, letra maior e sem negrito, por baixo do rato.",
                   "Tooltips are easier to read: solid background, larger regular text, shown below the pointer." },
