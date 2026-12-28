@@ -1,13 +1,13 @@
 <?php
 // tonedraw.com/beta — a primeira configuração, só para o dono: abre com a chave (?k=…), que não está em lado
-// nenhum do site (aqui só o sha256 dela). Escreve-se o cliente do Google e entra-se com a conta que fica dona.
+// nenhum do site (aqui só o sha256 dela). Escolhe-se a password do dono e o email que recebe os pedidos de convite.
 declare(strict_types=1);
 require __DIR__ . '/_lib.php';
 
 $hash = getenv('TONEDRAW_BETA_SETUP_HASH') ?: BT_SETUP_HASH;
 bt_sessao();
 // Depois de haver dono, a chave deixa de abrir a página: só o dono, com a sessão dele (a chave passou pelo endereço e o resumo dela é público).
-$haDono = bt_config()['donos'] !== [];
+$haDono = bt_pronto();
 if ($haDono && !bt_dono()) { http_response_code(404); exit; }
 if ($haDono && !isset($_GET['k']) && (int) ($_SESSION['bt_setup'] ?? 0) < time() - 1800) $_SESSION['bt_setup'] = time();
 $dentro = (int) ($_SESSION['bt_setup'] ?? 0) >= time() - 1800;
@@ -20,34 +20,42 @@ if (isset($_GET['k'])) {
 }
 if (!$dentro) { http_response_code(404); exit; }
 
-$dito = '';
+$dito = ''; $erro = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && bt_token_ok()) {
-    $id = trim((string) ($_POST['google_id'] ?? ''));
-    $segredo = trim((string) ($_POST['google_secret'] ?? ''));
-    if (!preg_match('/^[0-9A-Za-z._-]{20,200}$/', $id)) $dito = 'O ID do cliente não parece certo (acaba em .apps.googleusercontent.com).';
+    $p1 = (string) ($_POST['senha'] ?? '');
+    $p2 = (string) ($_POST['senha2'] ?? '');
+    $avisar = bt_email_limpo((string) ($_POST['avisar'] ?? ''));
+    if ($p1 === '' && !$haDono) $erro = 'Falta a password.';
+    elseif ($p1 !== '' && mb_strlen($p1) < BT_PASS_MIN) $erro = 'A password tem de ter pelo menos ' . BT_PASS_MIN . ' letras.';
+    elseif ($p1 !== $p2) $erro = 'As duas passwords não são iguais.';
+    elseif ($avisar === '') $erro = 'Falta o email que recebe os pedidos de convite.';
     else {
-        bt_tranca(function () use ($id, $segredo) {
+        $v = bt_tranca(function () use ($p1, $avisar) {
             $c = bt_config();
-            $c['google_id'] = $id;
-            if ($segredo !== '') $c['google_secret'] = $segredo;
+            if ($p1 !== '') { $c['senha'] = password_hash($p1, PASSWORD_DEFAULT); $c['senha_v'] = (int) $c['senha_v'] + 1; }
+            $c['avisar'] = $avisar;
+            if ($c['contacto'] === '') $c['contacto'] = $avisar;
+            $c['aberto'] = !empty($_POST['aberto']);
             bt_gravar('config', $c);
+            return (int) $c['senha_v'];
         });
-        $dito = bt_google_pronto() ? 'Guardado. Falta entrar com a sua conta do Google, em baixo.' : 'Guardado o ID. Falta o segredo do cliente.';
+        session_regenerate_id(true);
+        $_SESSION['bt_dono'] = $v;   // quem configurou fica dentro
+        unset($_SESSION['bt_setup']);
+        bt_ir('admin.php?m=1');
     }
 }
 $c = bt_config();
 bt_cabecalho('Tonedraw beta: configuração');
 echo '<section class="wrap beta-admin"><h1>Configuração dos beta testers</h1>';
-if ($dito !== '') echo '<p class="aviso aviso--ok" role="status">' . bt_e($dito) . '</p>';
-echo '<div class="cartao"><h2>1. O cliente do Google</h2>';
-echo '<p>Na Google Cloud (console.cloud.google.com): criar um projeto, em «APIs e serviços › Ecrã de consentimento OAuth» escolher «Externo», dar o nome Tonedraw e publicar; em «Credenciais» criar um «ID de cliente OAuth» do tipo «Aplicação Web» com este URI de redirecionamento autorizado:</p>';
-echo '<p class="codigo"><code>' . bt_e(bt_google_volta()) . '</code></p>';
+if ($erro !== '') echo '<p class="aviso aviso--erro" role="alert">' . bt_e($erro) . '</p>';
+echo '<div class="cartao"><h2>' . ($haDono ? 'Mudar a password ou o email' : 'A sua password e o seu email') . '</h2>';
+echo '<p>Quem quer testar deixa o email na página. O pedido fica guardado na gestão e chega-lhe um aviso por email; é da gestão que manda cada convite. A gestão abre-se em <strong>' . bt_e(bt_base()) . 'admin.php</strong> com esta password.</p>';
 echo '<form method="post"><input type="hidden" name="token" value="' . bt_token() . '">';
-echo '<label>ID do cliente<input type="text" name="google_id" value="' . bt_e($c['google_id']) . '" required autocomplete="off"></label>';
-echo '<label>Segredo do cliente' . ($c['google_secret'] !== '' ? ' (já está guardado; em branco fica o mesmo)' : '') . '<input type="password" name="google_secret" autocomplete="off"' . ($c['google_secret'] === '' ? ' required' : '') . '></label>';
-echo '<button class="botao botao--pequeno">Guardar</button></form></div>';
-echo '<div class="cartao"><h2>2. A sua conta</h2>';
-if (bt_google_pronto()) echo '<p>Entre com a conta do Google que vai gerir os beta testers. Fica como dona, e as inscrições novas e o feedback avisam esse email.</p><p><a class="botao botao--pequeno" href="google.php?dono=1">Entrar com o Google como dono</a></p>';
-else echo '<p>Primeiro guarde o cliente do Google, em cima.</p>';
-echo '<p class="nota">Donos agora: ' . count($c['donos']) . '. Esta página fecha-se sozinha meia hora depois de aberta com a chave.</p></div></section>';
+echo '<label>Password do dono (pelo menos ' . BT_PASS_MIN . ' letras)' . ($haDono ? '; em branco fica a mesma' : '') . '<input type="password" name="senha" autocomplete="new-password"' . ($haDono ? '' : ' required') . '></label>';
+echo '<label>Outra vez<input type="password" name="senha2" autocomplete="new-password"' . ($haDono ? '' : ' required') . '></label>';
+echo '<label>Email que recebe os pedidos de convite e o feedback<input type="email" name="avisar" value="' . bt_e($c['avisar']) . '" required></label>';
+echo '<label class="aceito"><input type="checkbox" name="aberto" value="1"' . (!$haDono || $c['aberto'] ? ' checked' : '') . '> <span>Aceitar pedidos de convite já (desligado, a página diz «Invites open soon»)</span></label>';
+echo '<button class="botao botao--pequeno">Guardar</button></form>';
+echo '<p class="nota">Esta página fecha-se sozinha meia hora depois de aberta com a chave. Depois de guardar, a chave deixa de servir: muda-se tudo na gestão, com a password.</p></div></section>';
 bt_rodape();

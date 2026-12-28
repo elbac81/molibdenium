@@ -61,3 +61,13 @@ textarea:focus, input:focus { outline: 2px solid var(--ambar); outline-offset: 1
   .cartao { padding: 22px 20px 24px; }
   .contador span { font-size: 18px; }
 }
+
+/* Convites (v1.16): o pedido, a entrada com o código e a gestão dos pedidos. */
+.armadilha { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+details.ja summary { cursor: pointer; text-decoration: underline; text-decoration-color: var(--dim); text-underline-offset: 4px; }
+details.ja form { margin-top: 6px; }
+.em-linha { display: inline-block; margin: 2px 6px 2px 0; }
+.botao--linha { background: none; color: var(--fg); box-shadow: inset 0 0 0 1px var(--dim); }
+.direto { margin-top: 22px; display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.direto label { flex: 1 1 260px; margin-top: 0 !important; }
+#convite .codigo code { word-break: break-all; }
