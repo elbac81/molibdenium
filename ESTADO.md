@@ -54,6 +54,12 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - Por ver no servidor: se o `mail()` entrega (avisos a ele e convites); se não, manda os convites do email dele («Abrir no meu email»).
 - **«Try the interface»**: tirado do site a pedido dele (primeiro o som, depois a página). Não voltar a propor.
 
+## Site: a secção «Hear it» saiu (28/12/2026)
+
+- Pedido dele, com captura da secção: «retira isto para já, tenho que gravar samples decentes». Saíram a secção, a ligação «Listen»
+  do menu e os quatro mp3 (`assets/sons/`). O estilo (`.sons`, `.toca`) ficou no CSS para quando ele gravar outros. **Não voltar a
+  pôr amostras sem serem as dele.**
+
 ## Outboard: v1.19, lançada a 28/12/2026 (ele disse «Lançar a 1.19»)
 
 - Ele disse «já editei o artifact, programa o outboard», mas o artifact estava byte a byte como eu o deixei (as alterações dele não
