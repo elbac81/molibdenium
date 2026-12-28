@@ -9,6 +9,14 @@ mandou tirar primeiro o som («Não quero lá isso») e depois a página toda (�
 `distribuir/site/try/`, o botão e a ligação da página inicial, a entrada do sitemap e o gerador `distribuir/try/gerar.py`. Está tudo no
 histórico do git. Ficam no programa de testes as opções que ele usava (`--mapa`, `--faixas`, `--beta`). **Não voltar a propor.**
 
+## Novidades da v1.21 (28/12/2026)
+
+- **A entrada «Beta tester…» saiu das Options** (pedido do utilizador: o programa de beta testers está parado; as páginas do site
+  também saíram). `beta::disponivel` no `Beta.h`; o código e os testes ficam.
+- **Teste novo: a backing track nunca passa pelos pedais** (`testaFaixaSemEfeitos`): sai igual, amostra a amostra, com os pedais, o
+  amp, a coluna, o outboard e os ecos ligados ou desligados. O YouTube não entra no programa (toca pelo navegador embutido).
+- **Mac em beta no site** (zip montado pelo fluxo «Mac» e enviado pelo «Mac: enviar»).
+
 ## Novidades da v1.20 (28/12/2026)
 
 - **EQ gráfico: o Nível** (o utilizador pediu «melhora outro pedal»; escolhi o EQ gráfico, o único EQ de pedaleira sem o fader de

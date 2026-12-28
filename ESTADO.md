@@ -38,7 +38,7 @@ feito e lançado. Nada decidido por fazer, a não ser:
   botão do YouTube em baixo aparece na mesma e devia sumir), a atualização dentro do programa, e alguém com Linux e uma placa para
   experimentar (ALSA/JACK/PipeWire; latência). Em Linux o som é pelo ALSA ou JACK do JUCE.
 
-## A backing track e o YouTube nunca passam pelos pedais (28/12/2026; v1.21 por lançar)
+## A backing track e o YouTube nunca passam pelos pedais (28/12/2026; v1.21)
 
 - Ele disse que já ouviu o YouTube e a backing track «com efeitos, salvo erro sem estar a tocar». No programa não há caminho para isso:
   a faixa junta-se no fim do `processBlock`, depois de tudo (pedais, amp, coluna, outboard, ecos, Output, limitador, gravador), e o
@@ -48,7 +48,7 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - **O que ele ouviu vem de fora do programa** (disse-lho; por confirmar no PC dele): a placa a devolver o som do PC pela entrada
   (canais «Loopback»/«Stereo Mix» escolhidos como entrada da guitarra) ou a guitarra a apanhar o som das colunas. Para ver: guitarra
   com o volume a zero e o YouTube a tocar; se o medidor IN mexer, é a placa.
-- A 1.21 tira a entrada «Beta tester…» das Options (`beta::disponivel = false`). Está no `main` (testes locais e Windows a passar). **Por lançar** (Windows e Mac): só com o «Lançar» dele.
+- A 1.21 tira a entrada «Beta tester…» das Options (`beta::disponivel = false`). **Lançada a 28/12/2026** (ele disse «Lançar a 1.21»), Windows e Mac.
 
 ## Beta testers: a faixa saiu da página inicial (28/12/2026)
 
