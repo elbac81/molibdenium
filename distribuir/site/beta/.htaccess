@@ -1,18 +1,7 @@
-# tonedraw.com/beta — os ficheiros começados por _ e a pasta dos dados não se servem; as páginas não ficam em cache.
+# tonedraw.com/beta — o programa de beta testers saiu do site (28/12/2026, pedido do utilizador: «não há nada disto»).
+# As páginas estão no histórico do Git. A pasta dados/ do servidor fica onde está, fechada; tudo o resto vai para a entrada.
 <IfModule mod_rewrite.c>
   RewriteEngine On
-  # (as regras da raiz não passam para aqui: esta pasta tem as suas) Sempre HTTPS e sem www, como no resto do site.
-  RewriteCond %{HTTP_HOST} ^(www\.)?tonedraw\.com$ [NC]
-  RewriteCond %{HTTPS} !=on
-  RewriteCond %{HTTP:X-Forwarded-Proto} !https
-  RewriteRule ^(.*)$ https://tonedraw.com/beta/$1 [R=301,L]
-  RewriteCond %{HTTP_HOST} ^www\.tonedraw\.com$ [NC]
-  RewriteRule ^(.*)$ https://tonedraw.com/beta/$1 [R=301,L]
-  RewriteRule (^|/)_[^/]*\.php$ - [R=404,L]
   RewriteRule ^dados(/|$) - [R=404,L]
-</IfModule>
-<IfModule mod_headers.c>
-  <FilesMatch "\.php$">
-    Header set Cache-Control "no-store"
-  </FilesMatch>
+  RewriteRule ^ https://tonedraw.com/ [R=302,L]
 </IfModule>
