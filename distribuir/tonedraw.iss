@@ -38,6 +38,9 @@ ShowLanguageDialog=no
 LanguageDetectionMethod=uilanguage
 WizardStyle=modern
 SetupIconFile=instalador.ico
+; (v1.18) No fim avisa o Windows de que os ícones mudaram (SHChangeNotify): depois da 1.17, com o ícone novo dentro do programa, o
+; atalho e a barra de tarefas continuavam a mostrar o antigo, guardado na memória de ícones do Windows (queixa do utilizador).
+ChangesAssociations=yes
 UninstallDisplayIcon={app}\Tonedraw.exe
 UninstallDisplayName=Tonedraw
 CloseApplications=yes

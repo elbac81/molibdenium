@@ -992,6 +992,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
                                                         AudioParameterChoiceAttributes().withAutomatable (false)));
     // v1.16: o «200 Hz Nudge» do Octaver (um sino a 200 Hz, o corpo da oitava abaixo: para cima engorda, para baixo limpa).
     layout.add (ranged ("oct_nudge", "Octaver 200 Hz Nudge", { -12.0f, 12.0f, 0.1f }, 0.0f, "dB"));
+    // v1.18: o Tom do Compressor (os de topo têm-no): inclina o som à saída do pedal. Medido com uma DI: com o Sustain alto o
+    // compressor sobe os graves (+2,5 dB) e o chiado (+4 a 5 dB dos 5 aos 10 kHz). 5 = neutro (o som de sempre, amostra a amostra).
+    layout.add (knob ("comp_tom", "Compressor Tom", 5.0f));
     return layout;
 }
 
@@ -1054,6 +1057,8 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     boostAgudos.prepare (sampleRate, 1200.0, 0.6f);
     boostGraves.prepare (sampleRate, 150.0, 0.6f, true);
     octNudge.prepareSino (sampleRate, 200.0, 1.0f);
+    compTomGraves.prepare (sampleRate, compTomGravesHz, 0.7f, true);
+    compTomAgudos.prepare (sampleRate, compTomAgudosHz, 0.7f);
 
     // Amp
     for (auto* g : { &inputGain, &outputGain })
@@ -3980,6 +3985,13 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                                     rawParam ("comp_release")->load(), rawParam ("comp_mix")->load() * 0.01f,
                                     rawParam ("comp_filtro")->load(),
                                     std::array<float, 5> { 0.0f, 4.0f, 8.0f, 12.0f, 20.0f }[(size_t) juce::jlimit (0, 4, (int) rawParam ("comp_ratio")->load())]);
+                {
+                    // (v1.18) O Tom: uma inclinação à saída do pedal (agudos para um lado, graves para o outro, metade); só com o
+                    // pedal ligado, e a 5 não mexe em nada (as prateleiras a 0 dB deixam o som tal e qual).
+                    const float tom = pCompOn->load() > 0.5f ? (juce::jlimit (0.0f, 10.0f, rawParam ("comp_tom")->load()) - 5.0f) * (compTomMaxDb / 5.0f) : 0.0f;
+                    compTomAgudos.process (mono.getChannelPointer (0), numSamples, tom);
+                    compTomGraves.process (mono.getChannelPointer (0), numSamples, -0.5f * tom);
+                }
                 if (igualarComp.depois (mono.getChannelPointer (0), numSamples, pCompOn->load() > 0.5f, getSampleRate()))
                     triggerAsyncUpdate();
                 break;

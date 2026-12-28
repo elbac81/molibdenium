@@ -1,0 +1,103 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face { font-family:"Figtree"; font-weight:300 900; src:url("../site/assets/fontes/figtree-latin-var.woff2"); }
+@font-face { font-family:"Bricolage"; font-weight:200 800; src:url("../site/assets/fontes/bricolage-grotesque-latin-var.woff2"); }
+* { box-sizing:border-box } html,body { margin:0; background:#0d0e10; overflow:hidden }
+#palco { position:relative; width:1920px; height:1080px; background:#0d0e10; font-family:Figtree; color:#ece8e0; overflow:hidden }
+#tela { position:absolute; left:0; top:0; width:1920px; height:900px; overflow:hidden; background:#0d0e10 }
+#camara { position:absolute; left:0; top:0; width:1600px; height:900px; transform-origin:0 0; will-change:transform }
+#camara img { position:absolute; left:0; top:0; width:1600px; height:900px; border-radius:6px }
+.dest { position:absolute; border:3px solid #F0A83C; border-radius:10px; box-shadow:0 0 0 2000px rgba(8,9,11,.0), 0 0 22px rgba(240,168,60,.55); pointer-events:none }
+#veu { position:absolute; left:-2000px; top:-2000px; width:6000px; height:6000px; pointer-events:none }
+.nota { position:absolute; background:#F0A83C; color:#16181D; font-weight:700; font-size:24px; padding:6px 13px; border-radius:7px; white-space:nowrap; box-shadow:0 4px 14px rgba(0,0,0,.5) }
+#faixa { position:absolute; left:0; top:900px; width:1920px; height:180px; background:#14161a; border-top:1px solid #2a2e36; padding:26px 70px 0 70px }
+#num { position:absolute; left:70px; top:34px; width:64px; height:64px; border-radius:50%; background:#F0A83C; color:#16181D; font-family:Bricolage; font-weight:760; font-size:32px; display:flex; align-items:center; justify-content:center }
+#tit { position:absolute; left:160px; top:26px; font-family:Bricolage; font-weight:700; font-size:42px; letter-spacing:-.01em; color:#fff; white-space:nowrap }
+#txt { position:absolute; left:160px; top:88px; font-size:27px; color:#b9bec6; white-space:nowrap }
+#barra { position:absolute; left:0; bottom:0; height:5px; background:#F0A83C }
+#marca { position:absolute; right:70px; top:38px; width:190px; opacity:.55 }
+.cartao { position:absolute; inset:0; background:radial-gradient(1200px 700px at 50% 40%, #23262c, #0d0e10 70%); display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center }
+.cartao h1 { font-family:Bricolage; font-weight:700; font-size:78px; letter-spacing:-.02em; margin:44px 0 14px; color:#fff }
+.cartao p { font-size:34px; color:#b9bec6; margin:0 } .cartao .b { margin-top:44px; background:#F0A83C; color:#16181D; font-weight:700; font-size:34px; padding:16px 34px; border-radius:12px }
+.play { position:absolute; left:96px; top:148px; width:920px; height:516px; display:flex; align-items:center; justify-content:center; flex-direction:column; color:#fff; font-size:26px; font-weight:600 }
+.play div { width:0; height:0; border-left:64px solid rgba(255,255,255,.9); border-top:40px solid transparent; border-bottom:40px solid transparent; margin-bottom:18px }
+</style></head><body><div id="palco">
+<div id="tela"><div id="camara"></div></div>
+<div id="faixa"><div id="num"></div><div id="tit"></div><div id="txt"></div><img id="marca" src="../site/logo.svg"><div id="barra"></div></div>
+<div class="cartao" id="intro"><img src="../site/logo.svg" style="width:900px"><h1>Your whole rig, on one screen</h1><p>A 90-second tour of how it works</p></div>
+<div class="cartao" id="fim"><img src="../site/icone.svg" style="width:170px"><h1>Free for Windows</h1><p>App and VST3 plugin · comes with 81 free amp captures</p><div class="b">tonedraw.com</div></div>
+</div><script>
+const IMGS = ['rig','menuamp','ligados','juntar','afinador','youtube','faixas','looper','live'];
+const cam = document.getElementById('camara'); const el = {};
+for (const n of IMGS) { const i = document.createElement('img'); i.src = n + '.png'; i.style.opacity = 0; cam.appendChild(i); el[n] = i; }
+const play = document.createElement('div'); play.className = 'play'; play.innerHTML = '<div></div>Any YouTube video'; play.style.opacity = 0; cam.appendChild(play);
+const TODO = [0, 0, 1600, 900];
+// cada cena: dur (s), img, foco [x,y,w,h], dest [[x,y,w,h,em?,nota?]], tit, txt; troca {em, img}
+const CENAS = [
+ { dur: 3.2, intro: true },
+ { dur: 5.0, img: 'rig', foco: TODO, dest: [], tit: 'Everything on one screen', txt: 'Amp at the top, pedals in the middle, patches below. No hidden pages.' },
+ { dur: 5.5, img: 'rig', foco: [60, 70, 1110, 190], dest: [[244, 108, 414, 110, 0.9, 'your NAM model']], tit: 'The amp is a NAM capture', txt: 'Step through your models with the arrows, or open the menu to search and import.' },
+ { dur: 4.5, img: 'menuamp', foco: [0, 380, 900, 470], dest: [[28, 562, 372, 38, 0.9, 'import your .nam files']], tit: 'Bring your own amps', txt: 'Import NAM models from your disk. The installer already brings 81 free ones.' },
+ { dur: 5.0, img: 'rig', foco: [60, 70, 1110, 190], dest: [[96, 104, 128, 118, 0.8, '3 channels'], [672, 104, 472, 124, 1.9, 'gate, drive, tone, master']], tit: 'Three channels: Clean, Crunch, Lead', txt: 'Each channel has its own model and cabinet. One tap, or one footswitch, changes it.' },
+ { dur: 4.5, img: 'rig', foco: [900, 70, 660, 190], dest: [[1168, 87, 358, 153, 0.8, 'impulse response']], tit: 'The cabinet is an IR', txt: 'Load your own impulse responses and step through them with the arrows.' },
+ { dur: 7.0, img: 'rig', foco: [70, 225, 1480, 300], dest: [[96, 243, 1436, 135, 0.8, 'in front of the amp'], [96, 375, 1436, 135, 2.2, 'in the effects loop']], tit: 'Two rows of pedals', txt: 'Up to six in front of the amp and six in its loop, in the order the sound goes through.' },
+ { dur: 5.0, img: 'rig', foco: [70, 225, 1000, 300], dest: [[339, 247, 236, 127, 0.7, 'tap = on / off']], troca: { em: 2.2, img: 'ligados' }, tit: 'Tap a pedal to switch it', txt: 'Drag it to change the order or to move it to the other row. Drag it away to remove it.' },
+ { dur: 6.0, img: 'rig', foco: [60, 360, 1480, 370], dest: [[815, 379, 236, 127, 0.7, 'hold a pedal…'], [76, 523, 1448, 189, 1.9, '…its knobs open here']], tit: 'Hold a pedal to open its knobs', txt: 'Every control sits in the drawer under the rows, live, without switching the pedal.' },
+ { dur: 7.0, img: 'rig', foco: [60, 225, 1480, 630], troca: { em: 2.4, img: 'juntar' }, dest: [[1291, 247, 236, 127, 0.7, 'the + adds a pedal', 2.0], [92, 304, 696, 480, 3.2, '17 pedals'], [1000, 318, 524, 500, 4.4, 'what it does, ready to try']], tit: 'Build your board with the +', txt: 'Every pedal with a few words on what it does and its main knobs ready to turn.' },
+ { dur: 5.5, img: 'rig', foco: [60, 690, 1480, 160], dest: [[84, 730, 1300, 96, 0.8, '8 patches, one tap away'], [1388, 730, 130, 96, 2.2, 'save']], tit: 'Eight patches', txt: 'A patch keeps the whole rig. Step through them with a footswitch or the arrow keys.' },
+ { dur: 5.5, img: 'rig', foco: [560, 0, 1040, 170], dest: [[650, 12, 476, 58, 0.8, 'tuner, always on'], [1140, 12, 152, 58, 1.8, 'tap tempo'], [1304, 12, 224, 58, 2.8, 'output']], tit: 'Tuner, tap tempo and output', txt: 'Tap the tuner for the big one, which mutes the output. Every timed effect follows the tap.' },
+ { dur: 3.6, img: 'afinador', foco: TODO, dest: [], tit: 'The full tuner', txt: 'Needle or strobe, several tunings, muted while you tune.' },
+ { dur: 5.5, img: 'youtube', foco: TODO, dest: [[320, 18, 119, 51, 0.8, 'YouTube tab']], play: true, tit: 'Play along with YouTube', txt: 'Loop a section and slow it down, with your guitar on top.' },
+ { dur: 6.5, img: 'faixas', foco: TODO, dest: [[96, 150, 510, 215, 0.8, 'your own songs'], [1050, 180, 104, 520, 2.0, 'A–B loop'], [628, 722, 520, 52, 3.2, 'speed and key']], tit: 'Or with your own backing tracks', txt: 'Mark a section to loop, slow it to 75 or 50 %, change the key a semitone at a time.' },
+ { dur: 5.5, img: 'looper', foco: [560, 760, 1040, 140], dest: [[918, 850, 310, 36, 0.8, 'looper'], [1236, 850, 88, 36, 1.7, 'live mode'], [1334, 850, 94, 36, 2.6, 'record your DI']], tit: 'Looper, Live mode and DI recording', txt: 'Record and overdub loops, or keep your clean guitar on a WAV to re-amp later.' },
+ { dur: 4.0, img: 'live', foco: TODO, dest: [], tit: 'Live mode', txt: 'Full screen, big letters, locked against bumps. Your footswitches keep working.' },
+ { dur: 4.2, fim: true },
+];
+let acc = 0; for (const c of CENAS) { c.t0 = acc; acc += c.dur; }
+window.TOTAL = acc;
+const ease = x => x <= 0 ? 0 : x >= 1 ? 1 : x < .5 ? 4*x*x*x : 1 - Math.pow(-2*x + 2, 3) / 2;
+function camDe(f) { const s = Math.min(1.6, 1920 / f[2], 900 / f[3]); let x = 960 - (f[0] + f[2]/2) * s, y = 450 - (f[1] + f[3]/2) * s;
+  x = 1600 * s >= 1920 ? Math.max(1920 - 1600 * s, Math.min(0, x)) : (1920 - 1600 * s) / 2; y = Math.max(900 - 900 * s, Math.min(0, y)); return { s, x, y }; }
+const dests = [];
+window.cena = function (t) {
+  t = Math.max(0, Math.min(window.TOTAL - 0.001, t));
+  let k = CENAS.findIndex(c => t >= c.t0 && t < c.t0 + c.dur); const c = CENAS[k]; const u = t - c.t0;
+  const ant = k > 0 ? CENAS[k-1] : null;
+  // cartões
+  const intro = document.getElementById('intro'), fim = document.getElementById('fim');
+  intro.style.opacity = c.intro ? 1 : (k === 1 ? 1 - ease(u / 0.6) : 0);
+  fim.style.opacity = c.fim ? ease(u / 0.6) : 0;
+  const cc = c.fim ? ant : (c.intro ? CENAS[1] : c);          // a cena cujo ecrã se vê por baixo dos cartões
+  const de = (ant && !ant.intro && !c.fim) ? ant : null;
+  // câmara
+  const a = camDe(cc.foco), b0 = de ? camDe(de.foco) : a; const m = c.fim || c.intro ? 1 : ease(u / 1.0);
+  const s = b0.s + (a.s - b0.s) * m, x = b0.x + (a.x - b0.x) * m, y = b0.y + (a.y - b0.y) * m;
+  cam.style.transform = `translate(${x}px,${y}px) scale(${s})`;
+  // imagens
+  let imgAgora = cc.img, mist = 1, imgAntes = de ? (de.troca ? de.troca.img : de.img) : cc.img;
+  if (!c.fim && !c.intro) { mist = ease(u / 0.5); if (c.troca && u >= c.troca.em) { imgAntes = c.img; imgAgora = c.troca.img; mist = ease((u - c.troca.em) / 0.45); } }
+  else { imgAntes = cc.troca ? cc.troca.img : cc.img; imgAgora = imgAntes; }
+  for (const n of IMGS) el[n].style.opacity = 0;
+  if (imgAntes === imgAgora) { el[imgAgora].style.opacity = 1; el[imgAgora].style.zIndex = 1; }
+  else { el[imgAntes].style.opacity = 1; el[imgAntes].style.zIndex = 1; el[imgAgora].style.opacity = mist; el[imgAgora].style.zIndex = 2; }
+  play.style.zIndex = 3; play.style.opacity = (cc.play && !c.fim) ? ease((u - 0.3) / 0.5) : 0;
+  // destaques
+  for (const d of dests) d.remove(); dests.length = 0;
+  if (!c.fim && !c.intro) for (const d of c.dest) {
+    const em = d[4] ?? 0.8, ate = d[6] ?? (c.dur - 0.35); const o = ease((u - em) / 0.35) * (1 - ease((u - ate) / 0.35)); if (o <= 0) continue;
+    const q = document.createElement('div'); q.className = 'dest'; q.style.cssText = `left:${d[0]-4}px;top:${d[1]-4}px;width:${d[2]+8}px;height:${d[3]+8}px;opacity:${o};z-index:5;border-width:${3/s}px`;
+    cam.appendChild(q); dests.push(q);
+    if (d[5]) { const n = document.createElement('div'); n.className = 'nota'; n.textContent = d[5];
+      const acima = d[1] > 60; n.style.cssText = `left:${d[0]-4}px;top:${acima ? d[1] - 4 - 40/s : d[1] + d[3] + 10/s}px;opacity:${o};z-index:6;transform-origin:0 ${acima ? '100%' : '0'};transform:scale(${1/s})`;
+      if (acima) n.style.top = (d[1] - 6 - 46/s) + 'px';
+      cam.appendChild(n); dests.push(n); }
+  }
+  // legenda
+  const numeradas = CENAS.filter(z => !z.intro && !z.fim); const idx = numeradas.indexOf(c);
+  const fx = document.getElementById('faixa'); fx.style.opacity = c.intro ? 0 : c.fim ? 1 - ease(u / 0.5) : 1;
+  const lo = c.fim || c.intro ? 0 : ease(u / 0.4);
+  document.getElementById('num').textContent = idx >= 0 ? idx + 1 : ''; document.getElementById('tit').textContent = c.tit || ''; document.getElementById('txt').textContent = c.txt || '';
+  for (const id of ['num', 'tit', 'txt']) { const e = document.getElementById(id); e.style.opacity = lo; e.style.transform = `translateY(${(1 - lo) * 10}px)`; }
+  document.getElementById('barra').style.width = (1920 * t / window.TOTAL) + 'px';
+};
+window.cena(0);
+</script></body></html>

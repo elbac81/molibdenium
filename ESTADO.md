@@ -54,6 +54,34 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - Por ver no servidor: se o `mail()` entrega (avisos a ele e convites); se não, manda os convites do email dele («Abrir no meu email»).
 - **«Try the interface»**: tirado do site a pedido dele (primeiro o som, depois a página). Não voltar a propor.
 
+## Outboard gear a seguir à coluna (pedido de 28/12/2026; por fazer, à espera de ele acabar o desenho)
+
+- Pedido: «quero meter feature outboard gear, a seguir à coluna… NAMs de outboard gear». Escolheu, de várias maquetes, **quatro pedais por
+  fila (em frente e no loop) e, no espaço que sobra à direita, duas unidades de rack em série** (proposta B). Quis editar ele o ecrã:
+  abri-lhe um artifact de desenho («Tonedraw: ecrã com outboard») com esse ecrã em elementos soltos. **Esperar pelo desenho dele.**
+- Análise (pesquisa de 28/12): o Tone3000 tem a categoria «outboard» (prés tipo 1073, fitas e gravadores de cassete, canais de mesa,
+  transformadores); os compressores captados vêm quase todos com a compressão desligada (o NAM não capta o que demora, só a cor). Cada
+  captura é um ajuste fixo (sem botões): daí as setas e os pacotes de várias. O .nam traz `input_level_dbu`/`output_level_dbu`.
+- Como fazer: outra instância do motor do pedal NAM (`fx::Overdrive` em modo captura) por unidade, logo a seguir a `processaCabine` e
+  antes do Master (ali o som ainda é mono, salvo com o loop antes da coluna: aí só o meio). Drive (quanto se empurra a unidade), Mix e
+  o volume igualado sozinho. Custo medido aqui (programa inteiro, % de um núcleo, bloco de 128): amp A2 Full 5,2; com mais uma captura
+  A2 Full 10,0; A2 Lite 1,5 e 2,6. Duas unidades Full = +10 %.
+- **Por decidir com ele**: baixar de seis para quatro pedais por fila mexe nos patches que já têm cinco ou seis (hoje a origem são cinco
+  em frente e cinco no loop, e a regra é «nenhum som se esconde»); as capturas do Tone3000 não se podem distribuir (cada um importa as suas).
+
+## v1.18 (28/12/2026): Tom do Compressor e o Nudge que não aparecia
+
+- **Lançada a 28/12/2026** (ele disse «Lançar e pôr o vídeo»).
+- **Vídeo para o site** (pedido dele: «um vídeo com anotações que explique como tudo funciona»): feito e enviado no chat (93 s, sem som,
+  16 passos; a página `video.html` e as capturas estão no scratchpad, `video/`). No site desde a 1.18 (secção `#tour`). Para o refazer: `distribuir/video-tour/` (a página das cenas, o gravador e os passos).
+
+- «melhora outro pedal»: fiz o **Tom do Compressor** (medido com a DI dele; ver o LEIA-ME). Mandei-lhe um áudio de antes, Tom 10 e Tom 0.
+  **Por ouvir com guitarra.**
+- **Erro meu na 1.16 e na 1.17**: o «200 Hz Nudge» do Octaver funcionava e não aparecia na gaveta. Corrigido e com teste. Lição: um
+  botão novo num pedal das filas tem de entrar em `PedalDesenhado::paramsNaCara` e ver-se numa captura da gaveta antes de lançar.
+- Já por ordem do levantamento de 25/12 está tudo feito menos o limpa-ruído do NAM. Pedais que não levaram nada desde então: Boost,
+  Phaser, EQ gráfico, Auto-wah (tipo passa-alto por fazer).
+
 ## v1.16, lançada a 28/12/2026: som, tooltips, loop de seis, logótipo
 
 - Ele pediu para eu ver o que podia melhorar no som; medi a cadeia toda (ver o LEIA-ME) e ele disse «Sim» ao limitador e à latência.

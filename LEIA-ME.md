@@ -9,6 +9,26 @@ mandou tirar primeiro o som («Não quero lá isso») e depois a página toda (�
 `distribuir/site/try/`, o botão e a ligação da página inicial, a entrada do sitemap e o gerador `distribuir/try/gerar.py`. Está tudo no
 histórico do git. Ficam no programa de testes as opções que ele usava (`--mapa`, `--faixas`, `--beta`). **Não voltar a propor.**
 
+## Novidades da v1.18 (28/12/2026)
+
+- **Compressor: o Tom** (o utilizador pediu «melhora outro pedal»; escolhi o Compressor, o único dos pedais sem o botão que os de topo
+  têm — Keeley Compressor Plus, Diamond). Medido primeiro com a DI dele: o compressor não escurece o som; com o Sustain a 8 sobe os
+  graves 2,5 dB e o chiado 4 dB dos 5 aos 10 kHz em relação aos médios (levanta o que está baixo). `comp_tom` (0 a 10, 5 = neutro, o
+  som de sempre amostra a amostra): uma inclinação à saída do pedal, agudos ±8 dB (prateleira a 2,5 kHz) e graves ∓4 dB (a 250 Hz),
+  duas `fx::Prateleira` no processador (`compTomAgudos`, `compTomGraves`), só com o pedal ligado. Com a DI dele, um amp limpo e coluna:
+  a 10, +2,1 dB na presença e +3,2 dB no ar, −1,9 dB nos graves; a 0, −1,3, −1,5 e +1,8 dB (o amp aperta a diferença).
+- **Site: um vídeo com anotações** (pedido do utilizador: «um vídeo para pôr no site, com anotações, que explique como tudo funciona»):
+  secção «See how it works in 90 seconds» (`#tour`), 93 s, sem som, 16 passos com destaques e legendas sobre capturas verdadeiras
+  (`assets/tour.webm`, `tour.mp4`, `tour-capa.webp`; só carrega ao tocar no play). Feito com uma página que desenha cada fotograma
+  (aproximações, destaques, legendas) e o ffmpeg; o separador do YouTube aparece com o ecrã a fingir das capturas.
+- **O ícone antigo depois de instalar a 1.17** (queixa do utilizador: «instalei de novo mas o ícone ainda é o velho»): o `Tonedraw.exe`
+  da 1.17 tem o ícone novo (conferido: tirei os ícones de dentro do exe do zip do site); o Windows é que guarda os ícones em memória.
+  O instalador passa a avisá-lo no fim (`ChangesAssociations=yes` no `tonedraw.iss`). **Por confirmar no PC dele.** Não cobre a
+  atualização feita por dentro do programa nem um ícone afixado na barra de tarefas (esse só desafixando e voltando a afixar).
+- **Corrigido: o «200 Hz Nudge» não aparecia** na gaveta do Octaver (1.16 e 1.17): entrou na lista dos ajustes do pedal e não na dos
+  botões da gaveta (`PedalDesenhado::paramsNaCara`). Os testes só mediam o som. Agora há um teste que abre a gaveta e procura o botão
+  (este e o Tom).
+
 ## Novidades da v1.17 (28/12/2026)
 
 - **Ícone novo** (o utilizador escolheu-o depois de a 1.16 estar montada e pediu uma versão só para ele: «Lançar com o ícone»): o botão
