@@ -1831,6 +1831,7 @@ int main (int argc, char** argv)
         testaCapturaOd (sr, bloco);
         testaOutboard (sr, bloco);
         testaOutboardNoEcra (sr, bloco);
+            testaNivelDoEq (sr, bloco);
         return falhas == 0 ? 0 : 1;
     }
 
@@ -7679,7 +7680,8 @@ int main (int argc, char** argv)
             q->setValueNotifyingHost (0.0f);
         stage->refresh ({}, {}, {}, {});
         std::printf ("      EQ: %d faders com as 7 bandas, %d com as 10, %d de volta\n", (int) botoes7, (int) botoes10, (int) stage->getPainelPropriedades().getKnobs().size());
-        verifica (sete && dez && botoes7 == 7 && botoes10 == 10 && stage->getPainelPropriedades().getKnobs().size() == 7 && p.eqModo() == 2,
+        // (v1.20: mais um fader, o Nível)
+        verifica (sete && dez && botoes7 == 8 && botoes10 == 11 && stage->getPainelPropriedades().getKnobs().size() == 8 && p.eqModo() == 2,
                   "EQ (v1.12): o interruptor das 10 bandas troca o modo e a gaveta mostra os 10 faders; de origem são as 7");
     }
 
@@ -11774,6 +11776,7 @@ int main (int argc, char** argv)
             testaCapturaOd (sr, bloco);
             testaOutboard (sr, bloco);
             testaOutboardNoEcra (sr, bloco);
+            testaNivelDoEq (sr, bloco);
             testaPainelOd (sr, bloco);
             testaConcerto (sr, bloco, 4.0, 1);
             testaVolumes (sr, bloco);
@@ -17135,10 +17138,10 @@ int main (int argc, char** argv)
         std::printf ("      Delay: vozes %d, botões [%s], compacto %d\n", prop.getNumVozes(), ids.joinIntoString (",").toRawUTF8(), (int) prop.isCompacto());
         stage->abrePropriedades ("EQ");
         stage->refresh ({}, {}, {}, {});
-        const bool sete = prop.getKnobIds().size() == 7 && prop.getKnobIds().contains ("geq7_800") && prop.getNumVozes() == 3;
+        const bool sete = prop.getKnobIds().size() == 8 && prop.getKnobIds().contains ("geq7_800") && prop.getKnobIds().contains ("geq_level") && prop.getNumVozes() == 3;   // (v1.20: as 7 bandas e o Nível)
         liga (p, "geq_bands", 1.0f);
         stage->refresh ({}, {}, {}, {});
-        const bool dez = prop.getKnobIds().size() == 7 && prop.getNumFaders() == 0;
+        const bool dez = prop.getKnobIds().size() == 8 && prop.getNumFaders() == 0;
         bool emFrente = false, post = false;
         if (prop.getNumVozes() == 3)
         {

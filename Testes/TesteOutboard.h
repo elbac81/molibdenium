@@ -322,3 +322,143 @@ static void testaOutboardNoEcra (double sr, int bloco)
     }
     pasta.deleteRecursively();
 }
+
+// (v1.20) O Nível do EQ gráfico: o fader de volume à saída das bandas.
+static void testaNivelDoEq (double sr, int bloco)
+{
+    std::printf ("\n--- v1.20: o Nível do EQ gráfico ---\n");
+    // 1. No pedal: sobe e desce o que diz, com as bandas a zeros; a 0 dB o som sai igual, amostra a amostra, ao de antes.
+    auto corre = [&] (float nivelDb, bool comNivel)
+    {
+        fx::GraphicEq eq;
+        eq.prepare (sr);
+        fx::GraphicEq::Gains g {};
+        g[3] = 4.0f;   // (uma banda mexida, para os filtros correrem)
+        std::vector<float> y ((size_t) sr);
+        for (size_t i = 0; i < y.size(); ++i)
+            y[i] = 0.2f * (float) std::sin (juce::MathConstants<double>::twoPi * 1000.0 * (double) i / sr);
+        for (size_t pos = 0; pos < y.size(); pos += 256)
+        {
+            const int n = (int) juce::jmin ((size_t) 256, y.size() - pos);
+            if (comNivel)
+                eq.process (y.data() + pos, n, true, 2, g, nivelDb);
+            else
+                eq.process (y.data() + pos, n, true, 2, g);
+        }
+        return y;
+    };
+    auto energia = [] (const std::vector<float>& y)
+    {
+        double e = 0.0;
+        for (size_t i = y.size() / 2; i < y.size(); ++i)
+            e += (double) y[i] * y[i];
+        return 10.0 * std::log10 (juce::jmax (1.0e-30, e));
+    };
+    const auto semNivel = corre (0.0f, false);
+    const double base = energia (semNivel);
+    const double mais = energia (corre (6.0f, true)) - base, menos = energia (corre (-9.0f, true)) - base, demais = energia (corre (40.0f, true)) - base;
+    const bool igual = corre (0.0f, true) == semNivel;
+    std::printf ("      Nível do EQ: +6 dB dá %+.2f, -9 dB dá %+.2f, +40 pedidos ficam em %+.2f; a 0 dB igual ao de antes %d\n", mais, menos, demais, (int) igual);
+    verifica (std::abs (mais - 6.0) < 0.05 && std::abs (menos + 9.0) < 0.05 && std::abs (demais - 15.0) < 0.05 && igual,
+              "EQ gráfico (v1.20): o Nível sobe e desce o volume o que diz (até ±15 dB) e a 0 dB o som sai igual, amostra a amostra");
+
+    // 2. No processador: só com o EQ ligado; mexer nele com o som a passar não estala.
+    auto volume = [&] (float eqOn, float nivel)
+    {
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        liga (p, "geq_on", eqOn);
+        liga (p, "geq_level", nivel);
+        p.prepareToPlay (sr, bloco);
+        juce::MidiBuffer midi;
+        double e = 0.0;
+        for (int b = 0; b < 300; ++b)
+        {
+            juce::AudioBuffer<float> buf (2, bloco);
+            buf.clear();
+            for (int i = 0; i < bloco; ++i)
+                buf.setSample (0, i, 0.01f * (float) std::sin (juce::MathConstants<double>::twoPi * 440.0 * (double) (b * bloco + i) / sr));
+            p.processBlock (buf, midi);
+            if (b >= 150)
+                for (int i = 0; i < bloco; ++i)
+                    e += (double) buf.getSample (0, i) * buf.getSample (0, i);
+        }
+        return 10.0 * std::log10 (juce::jmax (1.0e-30, e));
+    };
+    const double ligado = volume (1.0f, 6.0f) - volume (1.0f, 0.0f), desligado = volume (0.0f, 6.0f) - volume (0.0f, 0.0f);
+    float maiorSalto = 0.0f, saltoAntes = 0.0f;
+    {
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        liga (p, "geq_on", 1.0f);
+        liga (p, "gate_on", 0.0f);
+        p.prepareToPlay (sr, bloco);
+        juce::MidiBuffer midi;
+        float anterior = 0.0f;
+        const int blocos = (int) (1.5 * sr / bloco);
+        for (int b = 0; b < blocos; ++b)
+        {
+            if (b == blocos / 2)
+                liga (p, "geq_level", 12.0f);
+            juce::AudioBuffer<float> buf (2, bloco);
+            buf.clear();
+            for (int i = 0; i < bloco; ++i)
+                buf.setSample (0, i, 0.02f * (float) std::sin (juce::MathConstants<double>::twoPi * 110.0 * (double) (b * bloco + i) / sr));
+            p.processBlock (buf, midi);
+            for (int i = 0; i < bloco; ++i)
+            {
+                const float s = buf.getSample (0, i), salto = std::abs (s - anterior);
+                anterior = s;
+                if (b > blocos / 4 && b < blocos / 2)
+                    saltoAntes = juce::jmax (saltoAntes, salto);
+                else if (b >= blocos / 2)
+                    maiorSalto = juce::jmax (maiorSalto, salto);
+            }
+        }
+    }
+    std::printf ("      Nível do EQ no processador: ligado %+.2f dB a +6, desligado %+.3f; de 0 a +12 dB com o som a passar, maior salto %.5f (antes %.5f, x4 = %.5f)\n",
+                 ligado, desligado, maiorSalto, saltoAntes, saltoAntes * 4.0f);
+    verifica (std::abs (ligado - 6.0) < 0.2 && desligado == 0.0, "EQ gráfico (v1.20): o Nível só conta com o EQ ligado");
+    verifica (maiorSalto < saltoAntes * 4.3f, "EQ gráfico (v1.20): mexer no Nível com o som a passar não estala (sobe em rampa: nenhum salto maior do que o do som já a +12 dB)");
+
+    // 3. Na gaveta: o fader está à vista com as sete e com as dez bandas, em janelas pequenas e grandes, sem tapar os outros.
+    {
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        juce::StringArray problemas;
+        for (const float dez : { 0.0f, 1.0f })
+            for (const auto& [w, h] : { std::pair<int, int> { 1000, 660 }, { 1400, 820 }, { 2400, 1400 } })
+            {
+                liga (p, "geq_dez", dez);
+                editor->setSize (w, h);
+                stage->refresh ({}, {}, {}, {});
+                stage->abrePropriedades ("EQ");
+                stage->refresh ({}, {}, {}, {});
+                const auto onde = juce::String (w) + "x" + juce::String (h) + (dez > 0.5f ? " (10 bandas): " : " (7 bandas): ");
+                auto& painel = stage->getPainelPropriedades();
+                stage::AmpKnob* nivel = nullptr;
+                std::vector<stage::AmpKnob*> todos;
+                for (auto* k : painel.getKnobs())
+                {
+                    todos.push_back (k);
+                    if (k->getParamId() == "geq_level")
+                        nivel = k;
+                }
+                if ((int) todos.size() != (dez > 0.5f ? 11 : 8))
+                    problemas.add (onde + juce::String ((int) todos.size()) + " faders");
+                if (nivel == nullptr || ! nivel->isVisible() || ! painel.getLocalBounds().contains (nivel->getBounds()) || ! nivel->nomeCabe() || nivel->getWidth() < 30)
+                    problemas.add (onde + "o Nível não está à vista ou não cabe");
+                for (size_t i = 1; i < todos.size(); ++i)
+                    if (todos[i]->getBounds().reduced (1).intersects (todos[i - 1]->getBounds().reduced (1)) || todos[i]->getX() < todos[i - 1]->getX())
+                        problemas.add (onde + "faders por cima uns dos outros (" + todos[i]->getName() + ")");
+                if (nivel != nullptr && ! todos.empty() && nivel != todos.back())
+                    problemas.add (onde + "o Nível não é o último");
+            }
+        for (const auto& pr : problemas)
+            std::printf ("      %s\n", pr.toRawUTF8());
+        verifica (problemas.isEmpty(), "EQ gráfico (v1.20): o Nível é o último fader da gaveta, à vista com 7 e com 10 bandas, de 1000 x 660 a 2400 x 1400");
+    }
+}

@@ -19,6 +19,10 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "1.20", {
+                { "EQ gráfico: fader novo, Level, o último da gaveta. Compensa o que as bandas sobem ou descem, ou sobe-o para o EQ servir de boost num solo. A 0 dB não mexe.",
+                  "Graphic EQ: a new fader, Level, the last one in the drawer. Make up for what the bands raise or cut, or turn it up to use the EQ as a solo boost. At 0 dB it does nothing." },
+            } },
             { "1.19", {
                 { "Outboard: duas unidades de rack a seguir à coluna, cada uma com uma captura NAM de material de estúdio (um pré, uma fita, um canal de mesa). Um toque no nome escolhe a captura, as setas andam pelas da pasta.",
                   "Outboard: two rack units after the cabinet, each with a NAM capture of studio gear (a preamp, a tape machine, a console channel). Tap the name to choose the capture; the arrows step through the folder." },

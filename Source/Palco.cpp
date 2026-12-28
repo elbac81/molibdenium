@@ -6263,6 +6263,9 @@ void PainelPropriedades::mostra (const juce::String& novo)
                                                                           : nome.fromLastOccurrenceOf ("EQ ", false, false)));
             }
         }
+        // (v1.20) E o Nível, o último fader, como nos EQ de pedaleira.
+        if (param ("geq_level") != nullptr)
+            junta ("geq_level", upper (N (juce::String::fromUTF8 ("Nível"))));
     }
     else
     {

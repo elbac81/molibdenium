@@ -1218,7 +1218,9 @@ namespace fx
         void prepare (double sampleRate);
         void reset();
         // gainsDb: só as primeiras bandCount (ten) contam.
-        void process (float* data, int numSamples, bool on, int modo, const Gains& gainsDb);
+        // nivelDb (v1.20): o fader de volume dos EQ de pedaleira, à saída das bandas (-15 a +15 dB; a 0 dB não mexe em nada).
+        static constexpr float nivelMaxDb = 15.0f;
+        void process (float* data, int numSamples, bool on, int modo, const Gains& gainsDb, float nivelDb = 0.0f);
         bool isActive() const { return bypass.isActive(); }   // ligado ou ainda a desligar-se
 
         // Resposta (dB) numa frequência, para os testes.
@@ -1229,6 +1231,7 @@ namespace fx
         Bypass bypass;
         std::array<BiquadSuave, maxBands> filters;     // deslizam: mexer num fader não estala
         std::array<juce::SmoothedValue<float>, maxBands> gainsNow;
+        juce::SmoothedValue<float> nivel { 1.0f };
         int lastModo = 0;
         bool primeiro = true;
         BiquadSuave::Coefs coefs (int modo, int b, float db) const;

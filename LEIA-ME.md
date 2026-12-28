@@ -9,6 +9,14 @@ mandou tirar primeiro o som («Não quero lá isso») e depois a página toda (�
 `distribuir/site/try/`, o botão e a ligação da página inicial, a entrada do sitemap e o gerador `distribuir/try/gerar.py`. Está tudo no
 histórico do git. Ficam no programa de testes as opções que ele usava (`--mapa`, `--faixas`, `--beta`). **Não voltar a propor.**
 
+## Novidades da v1.20 (28/12/2026)
+
+- **EQ gráfico: o Nível** (o utilizador pediu «melhora outro pedal»; escolhi o EQ gráfico, o único EQ de pedaleira sem o fader de
+  volume que todos têm). Medido com a DI dele: subir 6 dB os 800 Hz e os 1,6 kHz sobe o volume 4,3 dB (não se compara o timbre, só
+  parece «mais alto»); com o Nível a −4,3 dB o volume fica igual (+0,02 dB) e ouve-se só a mudança de timbre. `geq_level` (−15 a
+  +15 dB, 0 = não mexe, amostra a amostra), dentro do `fx::GraphicEq::process` (à saída das bandas, em rampa de 50 ms), nos três
+  sítios do EQ (frente, loop, post); só com o EQ ligado. Na gaveta é o último fader («Level»), com 7 e com 10 bandas.
+
 ## Novidades da v1.19 (28/12/2026)
 
 - **Outboard** (pedido do utilizador: «quero meter feature outboard gear, a seguir à coluna… NAMs de outboard gear»; escolheu a

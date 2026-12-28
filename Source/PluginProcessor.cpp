@@ -1012,6 +1012,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (knob ("outb2_drive", "Outboard 2 Drive", 5.0f));
     layout.add (ranged ("outb2_mix", "Outboard 2 Mistura", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));
     layout.add (knob ("outb2_level", juce::String::fromUTF8 ("Outboard 2 Nível").toRawUTF8(), 5.0f));
+    // v1.20: o Nível do EQ gráfico (o fader de volume dos EQ de pedaleira: compensa o que as bandas mexem, ou faz do EQ um boost).
+    layout.add (ranged ("geq_level", juce::String::fromUTF8 ("EQ gráfico Nível").toRawUTF8(), { -15.0f, 15.0f, 0.1f }, 0.0f, "dB"));
     return layout;
 }
 
@@ -4541,7 +4543,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         fx::GraphicEq::Gains gains {};
         for (int b = 0; b < fx::GraphicEq::bandCount (modo); ++b)
             gains[(size_t) b] = params.getRawParameterValue (eqBandaId (modo, b))->load();
-        eq.process (dados, numSamples, eqLigado, modo, gains);
+        eq.process (dados, numSamples, eqLigado, modo, gains, rawParam ("geq_level")->load());
     };
     if (eqPosSoa == 1)
         correEq (mono.getChannelPointer (0), graphicEq);
