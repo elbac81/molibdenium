@@ -134,11 +134,13 @@ namespace fx
     {
     public:
         void prepare (double sampleRate, double hz, float q, bool grave = false);   // grave: de graves (v0.95: os Graves do Boost)
+        // (v1.16) Um sino em vez de uma prateleira (o «200 Hz Nudge» do Octaver): o mesmo cuidado, neutro a 0 dB e com rampa.
+        void prepareSino (double sampleRate, double hz, float q);
         void reset();
         void process (float* d, int n, float alvoDb);
 
     private:
-        bool graves = false;
+        bool graves = false, sino = false;
         double rate = 48000.0, freq = 1000.0;
         float qNow = 0.7f;
         BiquadSuave filtro;
@@ -1003,6 +1005,10 @@ namespace fx
             // lfoHz (o pedal de wah a balançar sozinho, livre ou a tempo); o Alcance e o Sentido valem nos dois.
             int controlo = palheta;
             float lfoHz = 1.0f;
+            // (v1.16, pedido do utilizador: «o auto wah devia dar para pôr no loop») No loop o que chega ao pedal já passou pelo amp,
+            // que comprime e distorce: a força da palhetada perde-se. Com isto, o filtro mexe-se pela guitarra ouvida à entrada da
+            // fila (a do ouveGuitarra deste bloco) e filtra o som que lhe chega. Em frente do amp fica como sempre.
+            bool pelaGuitarra = false;
         };
         enum Controlo { palheta = 0, lfo = 1 };
         void prepare (double sampleRate);
@@ -1034,6 +1040,9 @@ namespace fx
         float envGuitarra = 0.0f, envAqui = 0.0f, mediaGuitarra = 0.0f;
         int aAcertar = 0;
         bool ouviu = false;
+        std::vector<float> guitarra;   // (v1.16) a guitarra deste bloco, para o filtro a seguir quando o pedal está no loop
+        int guitarraHa = 0;
+        static constexpr int guitarraMax = 8192;
         float g = 0.0f, gPasso = 0.0f, k = 0.25f, kPasso = 0.0f;
         int tipoAgora = passaBanda;
         juce::SmoothedValue<float> tipoMix, nivelNow, qNow, baseNow;

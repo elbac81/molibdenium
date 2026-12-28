@@ -3175,6 +3175,37 @@ int main (int argc, char** argv)
         return 0;
     }
 
+    // --dica ficheiro.png "texto": desenha uma dica (tooltip) como o programa a mostra, por cima de um fundo com botões, para ver como se lê.
+    if (argc >= 3 && juce::String (argv[1]) == "--dica")
+    {
+        look::GuitarLookAndFeel lf;
+        const juce::String texto = argc >= 4 ? juce::String::fromUTF8 (argv[3])
+            : juce::String ("The time between repeats with Sync on From tap. TAP writes it here, and turning it leaves the note value. Turning it while playing makes the repeats rise or fall in pitch, like a tape machine.");
+        const juce::Rectangle<int> area (0, 0, 560, 260);
+        const auto r = lf.getTooltipBounds (texto, { 150, 60 }, area);
+        juce::Image img (juce::Image::ARGB, area.getWidth() * 2, area.getHeight() * 2, true);
+        {
+            juce::Graphics g (img);
+            g.addTransform (juce::AffineTransform::scale (2.0f));
+            g.fillAll (juce::Colour (0xff2a3037));
+            for (int k = 0; k < 5; ++k)
+            {
+                g.setColour (juce::Colour (0xff454d56));
+                g.fillEllipse (40.0f + 100.0f * (float) k, 70.0f, 70.0f, 70.0f);
+                g.setColour (juce::Colour (0xffe4e8ed));
+                g.drawEllipse (40.0f + 100.0f * (float) k, 70.0f, 70.0f, 70.0f, 2.0f);
+            }
+            g.setOrigin (r.getPosition());
+            lf.drawTooltip (g, texto, r.getWidth(), r.getHeight());
+        }
+        juce::File f (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
+        f.deleteFile();
+        juce::FileOutputStream os (f);
+        juce::PNGImageFormat png;
+        std::printf ("Dica: %d x %d em (%d, %d)\n", r.getWidth(), r.getHeight(), r.getX(), r.getY());
+        return os.openedOk() && png.writeImageToStream (img, os) ? 0 : 1;
+    }
+
     if (argc >= 4 && juce::String (argv[1]) == "--processa")
     {
         const auto cwd = juce::File::getCurrentWorkingDirectory();
@@ -7130,6 +7161,270 @@ int main (int argc, char** argv)
             editor.reset();
         }
         pasta.deleteRecursively();
+    }
+
+    {
+        // (v1.16) As dicas (tooltips): cabem numa largura que se lê, ficam por baixo do rato (por cima se não houver lugar) e nunca em
+        // cima do sítio para onde se aponta; o texto comprido parte-se em linhas.
+        look::GuitarLookAndFeel lf;
+        const juce::String comprido ("The time between repeats with Sync on From tap. TAP writes it here, and turning it leaves the note value. Turning it while playing makes the repeats rise or fall in pitch, like a tape machine.");
+        const juce::Rectangle<int> area (0, 0, 1200, 760);
+        const auto meio = lf.getTooltipBounds (comprido, { 300, 200 }, area), canto = lf.getTooltipBounds (comprido, { 1190, 750 }, area),
+                   curta = lf.getTooltipBounds ("Gain", { 300, 200 }, area);
+        const int maxLargura = look::GuitarLookAndFeel::dicaLargura + 2 * look::GuitarLookAndFeel::dicaMargemX;
+        const bool bem = meio.getWidth() <= maxLargura && meio.getWidth() > 250 && meio.getHeight() > 60 && meio.getY() >= 200 + 18 && meio.getX() >= 300
+                         && area.contains (canto) && ! canto.contains (1190, 750) && canto.getBottom() <= 750
+                         && curta.getWidth() < 90 && curta.getHeight() < 45 && ! curta.contains (300, 200);
+        std::printf ("      Dica comprida: %d x %d em (%d, %d); no canto de baixo: (%d, %d); curta: %d x %d\n", meio.getWidth(), meio.getHeight(), meio.getX(), meio.getY(),
+                     canto.getX(), canto.getY(), curta.getWidth(), curta.getHeight());
+        verifica (bem, "dicas (v1.16): cabem numa largura que se lê, por baixo do rato (por cima sem lugar), sem tapar o sítio para onde se aponta");
+
+        // Ligar e desligar as dicas nas Opções: de origem ligadas; desligadas, nenhum botão mostra dica; fica guardado no Palco.json.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, 48000.0, 256);
+        p.prepareToPlay (48000.0, 256);
+        auto editor = abreEditor (p);
+        auto* ed = dynamic_cast<BactoneEditor*> (editor.get());
+        auto* stage = ed->getStageView();
+        const auto ficheiro = pastaJanela().getChildFile ("Palco dicas.json");
+        ficheiro.deleteFile();
+        stage->setLayoutFile (ficheiro);
+        // (a janela das dicas do JUCE só dá texto com o programa à frente e o rato parado: aqui confere-se a pergunta que ela faz antes)
+        const bool deOrigem = stage->getDicas() && ed->dicasLigadas();
+        const auto opcoes = stage->styleMenu();
+        bool noMenu = false;
+        for (juce::PopupMenu::MenuItemIterator it (opcoes.menu); it.next();)
+            noMenu = noMenu || it.getItem().itemID == stage::StageView::idDasDicas;
+        opcoes.escolhe (stage::StageView::idDasDicas);
+        const bool desligou = ! stage->getDicas() && ! ed->dicasLigadas();
+        stage->setLayoutFile (ficheiro);   // volta a ler o que ficou gravado
+        const bool gravado = ! stage->getDicas() && ficheiro.loadFileAsString().contains ("dicas");
+        stage->styleMenu().escolhe (stage::StageView::idDasDicas);
+        const bool voltou = stage->getDicas() && ed->dicasLigadas();
+        editor.reset();
+        ficheiro.deleteFile();
+        verifica (deOrigem && noMenu && desligou && gravado && voltou,
+                  "dicas (v1.16): ligam-se e desligam-se nas Opções (ligadas de origem), desligadas não aparece nenhuma, e a escolha fica guardada");
+    }
+
+    {
+        // (v1.16) O Auto-wah no loop: o que lhe chega do amp vem comprimido (aqui, um som sempre ao mesmo nível), mas o filtro segue a
+        // guitarra ouvida à entrada da fila: palhetada forte abre mais do que fraca. Sem isso (em frente) abria sempre o mesmo.
+        const double sr = 48000.0;
+        const int bloco = 256;
+        auto abre = [&] (float forcaDaGuitarra, bool pelaGuitarra)
+        {
+            fx::AutoWah w;
+            w.prepare (sr);
+            fx::AutoWah::Ajustes a;
+            a.pelaGuitarra = pelaGuitarra;
+            std::vector<float> guitarra ((size_t) bloco), doAmp ((size_t) bloco);
+            float maior = 0.0f;
+            for (int b = 0; b < 400; ++b)   // ~2 s
+            {
+                for (int i = 0; i < bloco; ++i)
+                {
+                    const double t = (double) (b * bloco + i) / sr;
+                    const float nota = (float) std::sin (juce::MathConstants<double>::twoPi * 196.0 * t);
+                    guitarra[(size_t) i] = forcaDaGuitarra * nota;
+                    doAmp[(size_t) i] = 0.4f * (float) std::tanh (8.0 * nota);   // o amp: sempre ao mesmo nível, toque-se forte ou fraco
+                }
+                w.ouveGuitarra (guitarra.data(), bloco);
+                w.process (doAmp.data(), bloco, true, a);
+                if (b > 200)
+                    maior = juce::jmax (maior, w.getFrequenciaAgora());
+            }
+            return maior;
+        };
+        // (a força aprende-se com o que se toca: primeiro forte, para a referência, e depois mede-se cada uma no mesmo pedal)
+        auto duas = [&] (bool pelaGuitarra)
+        {
+            fx::AutoWah w;
+            w.prepare (sr);
+            fx::AutoWah::Ajustes a;
+            a.pelaGuitarra = pelaGuitarra;
+            std::vector<float> guitarra ((size_t) bloco), doAmp ((size_t) bloco);
+            float forte = 0.0f, fraca = 0.0f;
+            for (int b = 0; b < 1200; ++b)   // 2 s forte, 2 s fraca, 2 s forte
+            {
+                const float f = b >= 400 && b < 800 ? 0.02f : 0.25f;
+                for (int i = 0; i < bloco; ++i)
+                {
+                    const double t = (double) (b * bloco + i) / sr;
+                    const float nota = (float) std::sin (juce::MathConstants<double>::twoPi * 196.0 * t);
+                    guitarra[(size_t) i] = f * nota;
+                    doAmp[(size_t) i] = 0.4f * (float) std::tanh (8.0 * nota);
+                }
+                w.ouveGuitarra (guitarra.data(), bloco);
+                w.process (doAmp.data(), bloco, true, a);
+                if (b > 650 && b < 800) fraca = juce::jmax (fraca, w.getFrequenciaAgora());
+                if (b > 1050) forte = juce::jmax (forte, w.getFrequenciaAgora());
+            }
+            return std::make_pair (forte, fraca);
+        };
+        juce::ignoreUnused (abre);
+        const auto noLoop = duas (true), emFrente = duas (false);
+        std::printf ("      Auto-wah depois de um amp que comprime: no loop abre até %.0f Hz a tocar forte e %.0f Hz a tocar fraco; a ouvir só o amp, %.0f e %.0f Hz\n",
+                     (double) noLoop.first, (double) noLoop.second, (double) emFrente.first, (double) emFrente.second);
+        // (a ouvir só o amp, o pedal ainda acerta o ganho de antes dele em 0,2 s e fecha um pouco; a seguir a guitarra fecha logo e mais)
+        verifica (noLoop.first > 1.8f * noLoop.second && noLoop.second < 0.8f * emFrente.second,
+                  "auto-wah (v1.16): no loop segue a força da guitarra (forte abre muito mais do que fraco, e mais do que a ouvir só o amp), mesmo com o amp a nivelar o som");
+        // No processador: o pedal no loop não leva o aviso e o som passa.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto frente = p.getPedalOrder (0), loop = p.getPedalOrder (1);
+        frente.removeString ("AUTO-WAH");
+        if (! loop.contains ("AUTO-WAH"))
+            loop.insert (0, "AUTO-WAH");
+        p.setPedalOrders (frente, loop);
+        liga (p, "awah_on", 1.0f);
+        const auto som = processaFrase (p, sr, bloco);
+        bool finito = true;
+        for (int i = 0; i < som.getNumSamples(); ++i)
+            finito = finito && std::isfinite (som.getSample (0, i));
+        verifica (p.getPedalChain ("AUTO-WAH") == 1 && finito && som.getMagnitude (0, 0, som.getNumSamples()) > 0.01f,
+                  "auto-wah (v1.16): vai para o loop e dá som válido lá");
+    }
+
+    {
+        // (v1.16) O «200 Hz Nudge» do Octaver: um sino a 200 Hz à saída do pedal. Sobe e desce o que diz nos 200 Hz, quase nada a 2 kHz,
+        // a 0 dB não mexe em nada (amostra a amostra), e só conta com o pedal ligado.
+        const double sr = 48000.0;
+        auto ganhoDb = [&] (double hz, float db)
+        {
+            fx::Prateleira f;
+            f.prepareSino (sr, 200.0, 1.0f);
+            std::vector<float> x ((size_t) sr), y;
+            for (size_t i = 0; i < x.size(); ++i)
+                x[i] = 0.2f * (float) std::sin (juce::MathConstants<double>::twoPi * hz * (double) i / sr);
+            y = x;
+            for (size_t pos = 0; pos < y.size(); pos += 256)
+                f.process (y.data() + pos, (int) juce::jmin ((size_t) 256, y.size() - pos), db);
+            double ex = 0.0, ey = 0.0;
+            for (size_t i = y.size() / 2; i < y.size(); ++i) { ex += (double) x[i] * x[i]; ey += (double) y[i] * y[i]; }
+            return std::make_pair (10.0 * std::log10 (ey / ex), y == x);
+        };
+        const auto sobe = ganhoDb (200.0, 6.0f), desce = ganhoDb (200.0, -9.0f), longe = ganhoDb (2000.0, 12.0f), neutro = ganhoDb (200.0, 0.0f);
+        std::printf ("      200 Hz Nudge: +6 dB dá %+.2f dB nos 200 Hz, -9 dB dá %+.2f; +12 dB mexe %+.2f dB nos 2 kHz\n", sobe.first, desce.first, longe.first);
+        verifica (std::abs (sobe.first - 6.0) < 0.3 && std::abs (desce.first + 9.0) < 0.3 && std::abs (longe.first) < 0.3 && neutro.second,
+                  "octaver (v1.16): o 200 Hz Nudge sobe e desce os 200 Hz o que diz, quase não mexe nos 2 kHz, e a 0 dB o som sai igual");
+        auto volume = [&] (float octOn, float nudge)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, 256);
+            liga (p, "oct_on", octOn);
+            liga (p, "oct_nudge", nudge);
+            p.prepareToPlay (sr, 256);
+            juce::MidiBuffer midi;
+            double e = 0.0;
+            for (int b = 0; b < 300; ++b)
+            {
+                juce::AudioBuffer<float> buf (2, 256);
+                buf.clear();
+                for (int i = 0; i < 256; ++i)
+                    buf.setSample (0, i, 0.1f * (float) std::sin (juce::MathConstants<double>::twoPi * 196.0 * (double) (b * 256 + i) / sr));
+                p.processBlock (buf, midi);
+                if (b >= 150)
+                    for (int i = 0; i < 256; ++i)
+                        e += (double) buf.getSample (0, i) * buf.getSample (0, i);
+            }
+            return 10.0 * std::log10 (juce::jmax (1.0e-30, e));
+        };
+        const double ligado0 = volume (1.0f, 0.0f), ligadoMais = volume (1.0f, 12.0f), desligado0 = volume (0.0f, 0.0f), desligadoMais = volume (0.0f, 12.0f);
+        std::printf ("      200 Hz Nudge no processador (nota de 196 Hz): com o Octaver ligado %+.1f dB a +12; desligado %+.2f dB\n", ligadoMais - ligado0, desligadoMais - desligado0);
+        verifica (ligadoMais - ligado0 > 3.0 && std::abs (desligadoMais - desligado0) < 0.01,
+                  "octaver (v1.16): o 200 Hz Nudge ouve-se com o pedal ligado e não mexe em nada com ele desligado");
+    }
+
+    {
+        // (v1.16) O limitador de saída: abaixo do teto não mexe (amostra a amostra); uma nota que se segura acima do teto sai limpa, ao
+        // nível do teto (antes era cortada: -17 dB de distorção com 3 dB a mais); um pico curto quase não mexe no ganho; e o ganho volta a 1.
+        const double sr = 48000.0;
+        auto seno = [&] (double hz, float amplitude, double segundos)
+        {
+            std::vector<float> v ((size_t) (sr * segundos));
+            for (size_t i = 0; i < v.size(); ++i)
+                v[i] = amplitude * (float) std::sin (juce::MathConstants<double>::twoPi * hz * (double) i / sr);
+            return v;
+        };
+        // O que no fim do som não é a nota (dB em relação a ela), por projeção no seno e no cosseno.
+        auto sujidade = [&] (const std::vector<float>& v, double hz, size_t de)
+        {
+            double ss = 0.0, cc = 0.0, total = 0.0;
+            const size_t n = v.size() - de;
+            for (size_t i = de; i < v.size(); ++i)
+            {
+                const double w = juce::MathConstants<double>::twoPi * hz * (double) i / sr;
+                ss += v[i] * std::sin (w); cc += v[i] * std::cos (w); total += (double) v[i] * v[i];
+            }
+            const double nota = 2.0 * (ss * ss + cc * cc) / (double) n;
+            return 10.0 * std::log10 (juce::jmax (1.0e-30, total - nota) / juce::jmax (1.0e-30, nota));
+        };
+        fx::LimitadorSaida lim;
+        lim.prepare (sr);
+        auto baixo = seno (440.0, 0.85f, 0.5);
+        const auto copia = baixo;
+        const bool naoMexeu = ! lim.process (baixo.data(), nullptr, (int) baixo.size()) && baixo == copia && lim.ganhoAtual() == 1.0f;
+        verifica (naoMexeu, "limitador (v1.16): abaixo do teto o som sai igual, amostra a amostra");
+
+        bool limpo = true;
+        juce::String linha;
+        for (const double hz : { 82.41, 440.0, 5000.0 })
+        {
+            lim.reset();
+            auto e = seno (hz, 1.8f, 1.2), d = e;
+            bool mexeu = false;
+            for (size_t pos = 0; pos < e.size(); pos += 256)
+                mexeu = lim.process (e.data() + pos, d.data() + pos, (int) juce::jmin ((size_t) 256, e.size() - pos)) || mexeu;
+            float pico = 0.0f;
+            for (size_t i = (size_t) (sr * 0.6); i < e.size(); ++i)
+                pico = juce::jmax (pico, std::abs (e[i]));
+            const double suj = sujidade (e, hz, (size_t) (sr * 0.6));   // (0,6 s: um número inteiro de períodos nas três notas, à décima)
+            linha << juce::String (hz, 0) << " Hz: pico " << juce::String (pico, 3) << ", o que não é a nota " << juce::String (suj, 0) << " dB;  ";
+            limpo = limpo && mexeu && pico <= fx::LimitadorSaida::teto + 0.002f && pico > fx::LimitadorSaida::teto - 0.02f && suj < -60.0 && e == d;
+        }
+        std::printf ("      Limitador, seno 6 dB acima do teto: %s\n", linha.toRawUTF8());
+        verifica (limpo, "limitador (v1.16): uma nota que se segura acima do teto sai limpa, ao nível do teto, igual nos dois lados");
+
+        lim.reset();
+        std::vector<float> curto ((size_t) sr, 0.0f);
+        for (size_t i = 4800; i < 4800 + 48; ++i)   // 1 ms a 2,0
+            curto[i] = (i % 2 == 0) ? 2.0f : -2.0f;
+        float menorGanho = 1.0f;
+        for (size_t i = 0; i < curto.size(); ++i)
+        {
+            lim.process (curto.data() + i, nullptr, 1);
+            menorGanho = juce::jmin (menorGanho, lim.ganhoAtual());
+        }
+        std::printf ("      Limitador, pico de 1 ms a 2,0: o ganho desce até %.2f; 0,9 s depois está a %.3f\n", (double) menorGanho, (double) lim.ganhoAtual());
+        verifica (menorGanho > 0.8f && lim.ganhoAtual() == 1.0f, "limitador (v1.16): um pico curto quase não baixa o volume, e o ganho volta a 1");
+
+        // No processador: com o Output 12 dB acima, a nota sai sem a distorção do corte e o aviso de clip acende.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, 256);
+        p.prepareToPlay (sr, 256);
+        liga (p, "saida", 12.0f);
+        const auto nota = seno (1000.0, 0.25f, 1.5);
+        std::vector<float> saiu;
+        juce::MidiBuffer midi;
+        for (size_t pos = 0; pos + 256 <= nota.size(); pos += 256)
+        {
+            juce::AudioBuffer<float> b (2, 256);
+            b.clear();
+            b.copyFrom (0, 0, nota.data() + pos, 256);
+            p.processBlock (b, midi);
+            saiu.insert (saiu.end(), b.getReadPointer (0), b.getReadPointer (0) + 256);
+        }
+        float picoFim = 0.0f;
+        for (size_t i = (size_t) (sr * 1.0); i < saiu.size(); ++i)
+            picoFim = juce::jmax (picoFim, std::abs (saiu[i]));
+        const size_t deOnde = (size_t) (sr * 1.0), ateOnde = deOnde + 19200;   // 0,4 s: 400 períodos certos
+        const std::vector<float> fim (saiu.begin() + (long) deOnde, saiu.begin() + (long) ateOnde);
+        const double sujProc = sujidade (fim, 1000.0, 0);
+        std::printf ("      Limitador no processador (Output +12 dB, 1 kHz): pico %.3f, o que não é a nota %.1f dB\n", (double) picoFim, sujProc);
+        verifica (picoFim > 0.8f && picoFim <= 0.9f && sujProc < -60.0 && p.takeLimiterHits() > 0,
+                  "limitador (v1.16): no processador, o som alto de mais sai limpo ao nível do teto e o aviso acende");
     }
 
     {
@@ -15675,7 +15970,7 @@ int main (int argc, char** argv)
                     if (stage->getColunaPill()->isVisible() || stage->getLooperPill()->isVisible())
                         falhas.add (onde + "a Coluna ou o Looper ainda nas filas");
                     const auto fila = stage->filaNoEcra (1);
-                    if (auto* ultimo = stage->getPill (fila[fila.size() - 1]); fila.size() == 5 && (ultimo == nullptr || ultimo->getRight() < b.getRight() - 12 || ultimo->getRight() > b.getRight() + 8))
+                    if (auto* ultimo = stage->getPill (fila[fila.size() - 1]); fila.size() == 5 && ! stage->getAddButton (1)->isVisible() && (ultimo == nullptr || ultimo->getRight() < b.getRight() - 12 || ultimo->getRight() > b.getRight() + 8))
                         falhas.add (onde + "a fila de cinco pedais não enche a largura");
                     const auto rl = stage->getRodapeLooper().getBounds();
                     if (! stage->getRodapeLooper().isVisible() || rl.getWidth() < 170 || rl.intersects (stage->getConcertButton().getBounds())
@@ -16377,7 +16672,7 @@ int main (int argc, char** argv)
             for (const auto& id : stage->filaNoEcra (fila))
                 desligados = desligados && valor (BactoneProcessor::pedalOnParam (id)) < 0.5f;
         const bool origem = frente == "COMPRESSOR,OCTAVER,FUZZ,OVERDRIVE,PEDAL NAM,BOOST" && loop == "EQ,CHORUS,TREMOLO,DELAY,REVERB" && desligados
-                            && ! stage->getAddButton (0)->isVisible() && ! stage->getAddButton (1)->isVisible();
+                            && ! stage->getAddButton (0)->isVisible() && stage->getAddButton (1)->isVisible();   // (v1.16: no loop cabem seis, fica um lugar)
         // Tirar o Chorus (ligado), arrastando-o para fora da fila (v0.72; o «Tirar da cadeia» saiu): desliga-se
         // e sai; aparece o «+» do loop, com os que esperam fora. Perto da fila não tira.
         liga (p, "chorus_on", 1.0f);
@@ -16421,16 +16716,19 @@ int main (int argc, char** argv)
         }
         verifica (synthSoFrente && jaLa, "juntar um pedal: só o deixa ir para onde pode e onde há lugar; um que já está na cadeia abre-se");
         stage->refresh ({}, {}, {}, {});
-        const bool pos = stage->filaNoEcra (1).joinIntoString (",") == "EQ,PHASER,TREMOLO,DELAY,REVERB" && ! stage->getAddButton (1)->isVisible()
+        const bool pos = stage->filaNoEcra (1).joinIntoString (",") == "EQ,PHASER,TREMOLO,DELAY,REVERB" && stage->getAddButton (1)->isVisible()
                          && stage->getPropriedades() == "PHASER";
-        // Cheia: não entra mais nenhum.
-        const bool cheia = ! stage->poePedal ("CHORUS") && ! stage->filaNoEcra (1).contains ("CHORUS");
+        // (v1.16) O sexto ainda entra; com seis, cheia: não entra mais nenhum e o «+» some.
+        const bool sexto = stage->poePedal ("CHORUS") && stage->filaNoEcra (1).contains ("CHORUS");
+        stage->refresh ({}, {}, {}, {});
+        const bool cheia = sexto && ! stage->poePedal ("SLICER") && ! stage->filaNoEcra (1).contains ("SLICER") && ! stage->getAddButton (1)->isVisible()
+                           && stage->filaNoEcra (1).size() == 6;
         // Fica no estado e nos presets: outro processador com este estado mostra o mesmo.
         juce::MemoryBlock estado;
         p.getStateInformation (estado);
         BactoneProcessor q;
         q.setStateInformation (estado.getData(), (int) estado.getSize());
-        const bool guardou = q.getNaFila (1).joinIntoString (",") == "EQ,PHASER,TREMOLO,DELAY,REVERB" && q.getNaFila (0) == p.getNaFila (0);
+        const bool guardou = q.getNaFila (1) == p.getNaFila (1) && q.getNaFila (1).size() == 6 && q.getNaFila (1).contains ("PHASER") && q.getNaFila (0) == p.getNaFila (0);
         // Um preset de antes com 6 pedais ligados em frente: aparecem todos (nenhum som se esconde).
         auto antigo = q.params.copyState();
         for (const char* prop : { "naFila", "ordemV", "ordemFrente", "ordemLoop" })
@@ -16445,11 +16743,11 @@ int main (int argc, char** argv)
         r.setStateInformation (blocoAntigo.getData(), (int) blocoAntigo.getSize());
         const auto seis = r.getNaFila (0).joinIntoString (",");
         // Um com 2 ligados no loop (Slicer e Flanger): ficam eles e enchem-se até 5 com os de origem.
-        const bool loopAntigo = r.getNaFila (1).size() == 5;
+        const bool loopAntigo = r.getNaFila (1).size() >= 5;
         std::printf ("      Filas: origem [%s] [%s]; tirou %d, «+» [%s], pôs %d, cheia %d, guardou %d; preset antigo [%s]\n",
                      frente.toRawUTF8(), loop.toRawUTF8(), (int) tirou, lista.toRawUTF8(), (int) pos, (int) cheia, (int) guardou, seis.toRawUTF8());
-        verifica (origem, "filas: as de origem cheias (Compressor, Octaver, Fuzz, Overdrive, pedal NAM, Boost; EQ, Chorus, Tremolo, Delay, Reverb), desligados, sem «+»");
-        verifica (tirou && pos && cheia, "filas: arrastar um pedal para longe das filas desliga-o e tira-o (perto não); o «+» lista os de fora dessa fila e põe-nos no seu lugar; com 5 não entra mais nenhum");
+        verifica (origem, "filas: as de origem (Compressor, Octaver, Fuzz, Overdrive, pedal NAM, Boost; EQ, Chorus, Tremolo, Delay, Reverb), desligados; em frente cheia, no loop com um lugar e o «+»");
+        verifica (tirou && pos && cheia, "filas: arrastar um pedal para longe das filas desliga-o e tira-o (perto não); o «+» lista os de fora dessa fila e põe-nos no seu lugar; com seis não entra mais nenhum");
         verifica (guardou, "filas: os pedais de cada fila ficam no estado e nos presets");
         verifica (seis == "COMPRESSOR,FUZZ,OVERDRIVE,BOOST,PHASER,AUTO-WAH" && loopAntigo,
                   "filas: um preset de antes com 6 pedais ligados numa fila mostra-os todos (os ligados têm a prioridade)");
@@ -16659,7 +16957,9 @@ int main (int argc, char** argv)
         arrasta (*stage, c ("BOOST"), c ("COMPRESSOR") - juce::Point<int> (60, 0));
         stage->refresh ({}, {}, {}, {});
         const bool mudou = stage->filaNoEcra (0)[0] == "BOOST" && p.getPedalOrder (0)[0] == "BOOST";
-        // Para o loop, cheio: não vai.
+        // Para o loop, cheio (v1.16: seis; enche-se primeiro com o Phaser): não vai.
+        stage->poePedal ("PHASER");
+        stage->refresh ({}, {}, {}, {});
         arrasta (*stage, c ("FUZZ"), c ("TREMOLO"));
         stage->refresh ({}, {}, {}, {});
         const bool recusou = stage->filaNoEcra (0).contains ("FUZZ") && p.getPedalChain ("FUZZ") == 0;

@@ -64,10 +64,10 @@ namespace
                            "Circuit picks between Original (the real pedal) and Smooth, more restrained." } },
             { "AUTO-WAH", { "Auto-wah: um wah que se mexe sozinho com a força da palhetada, sem pedal. "
                             "Um filtro abre (ou fecha, com o Sentido em Desce) quando tocas mais forte e volta quando a nota baixa. "
-                            "Fica à frente do amp.",
+                            "Em frente do amp ou no loop: no loop continua a seguir a força da guitarra, e filtra o som já com o amp.",
                             "Auto-wah: a wah that moves by itself with how hard you pick, no pedal needed. "
                             "A filter opens (or closes, with Direction set to Down) when you play harder and comes back as the note fades. "
-                            "It sits before the amp." } },
+                            "In front of the amp or in the loop: in the loop it still follows how hard you pick, and filters the sound after the amp." } },
             { "PITCH", { "Pitch: junta à guitarra a mesma nota transposta, de duas oitavas abaixo a duas acima. "
                          "Serve para notas soltas e para acordes. Com poucos cents de Afinação fina e a nota igual, dobra a guitarra (detune).",
                          "Pitch: adds the same note shifted, from two octaves down to two octaves up. "
@@ -193,6 +193,8 @@ namespace
             { "oct_up_level", { "O volume da oitava acima quando se segura a tecla.", "The level of the octave above while its key is held." } },
             { "oct_up_mix", { "O volume da oitava acima; a 0 % não soa.", "The level of the octave above; at 0 % it is off." } },
             { "oct_dry", { "O volume do som direto da guitarra.", "The level of the dry guitar." } },
+            { "oct_nudge", { "Sobe ou desce os 200 Hz à saída do pedal, como um equalizador de uma banda: para cima a oitava fica mais gorda, para baixo mais limpa. A 0 dB não mexe.",
+                             "Raises or lowers 200 Hz at the pedal's output, like a one-band equalizer: up makes the octave fatter, down makes it cleaner. At 0 dB it does nothing." } },
 
             // Fuzz
             { "fuzz_on", { "Liga e desliga o fuzz.", "Turns the fuzz on and off." } },

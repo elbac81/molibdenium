@@ -9,8 +9,8 @@ namespace resample
     namespace
     {
         constexpr double pi = 3.14159265358979323846;
-        // Janela de Kaiser para 'attenuationDb' (a fórmula de Kaiser para A > 50 dB).
-        constexpr double kaiserBeta = 0.1102 * (Resampler::attenuationDb - 8.7);
+        // Janela de Kaiser para a atenuação pedida (a fórmula de Kaiser para A > 50 dB).
+        constexpr double kaiserBetaDe (double attenuation) { return 0.1102 * (attenuation - 8.7); }
         constexpr double cutoffFraction = 1.0;  // do Nyquist da taxa mais baixa (a transição fica à volta dele)
 
         // Função de Bessel modificada I0 (para a janela de Kaiser), pela série de potências.
@@ -71,19 +71,20 @@ namespace resample
 
     // --- Resampler ---
 
-    int Resampler::zeroCrossingsFor (double lowerRate)
+    int Resampler::zeroCrossingsFor (double lowerRate, double passband, double attenuation)
     {
         // A transição vai da banda (fp) a 'taxa baixa - fp', simétrica à volta do Nyquist: em
         // radianos por amostra da taxa baixa, 2 pi (1 - 2 fp / fs). Kaiser: N = (A - 7,95) / (2,285 dw) + 1.
         const double fs = std::max (8000.0, lowerRate);
-        const double fp = std::min (passbandHz, 0.45 * fs);
+        const double fp = std::min (passband, 0.45 * fs);
         const double dw = 2.0 * pi * (1.0 - 2.0 * fp / fs);
-        const double n = (attenuationDb - 7.95) / (2.285 * dw) + 1.0;
+        const double n = (attenuation - 7.95) / (2.285 * dw) + 1.0;
         return std::clamp ((int) std::ceil (0.5 * n), 8, 64);
     }
 
-    void Resampler::prepare (int64_t numerator, int64_t denominator, int maxInput, double lowerRate)
+    void Resampler::prepare (int64_t numerator, int64_t denominator, int maxInput, double lowerRate, double passband, double attenuation)
     {
+        const double kaiserBeta = kaiserBetaDe (attenuation);
         num = std::max<int64_t> (1, numerator);
         den = std::max<int64_t> (1, denominator);
         maxInput = std::max (1, maxInput);
@@ -91,7 +92,7 @@ namespace resample
         // A descer de taxa, o filtro corta mais abaixo (no Nyquist da saída) e fica mais largo
         // em amostras de entrada.
         const double widen = std::max (1.0, (double) num / (double) den);
-        halfWidth = (int) std::ceil ((double) zeroCrossingsFor (lowerRate) * widen);
+        halfWidth = (int) std::ceil ((double) zeroCrossingsFor (lowerRate, passband, attenuation) * widen);
         taps = 2 * halfWidth;
         const double cutoff = cutoffFraction / widen;   // 1 = Nyquist da entrada
 
@@ -173,8 +174,9 @@ namespace resample
         ratio (hostRate, innerRate, a, b);
         maxBlock = std::max (1, block);
         const double baixa = std::min (hostRate, innerRate);
-        down.prepare (a, b, maxBlock, baixa);
-        up.prepare (b, a, down.getMaxOutput(), baixa);
+        // (v1.16) O filtro curto de tempo real, nos dois sentidos (ver Reamostrador.h).
+        down.prepare (a, b, maxBlock, baixa, Resampler::passbandTempoRealHz, Resampler::attenuationTempoRealDb);
+        up.prepare (b, a, down.getMaxOutput(), baixa, Resampler::passbandTempoRealHz, Resampler::attenuationTempoRealDb);
         innerBuffer.assign ((size_t) down.getMaxOutput(), 0.0f);
         outBuffer.assign ((size_t) up.getMaxOutput(), 0.0f);
 

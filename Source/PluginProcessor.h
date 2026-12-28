@@ -11,6 +11,7 @@
 #include "Biblioteca.h"
 #include "Arpejador.h"
 #include "Pedais.h"
+#include "Limitador.h"
 #include "Reverb.h"
 #include "Delay.h"
 #include "Afinador.h"
@@ -528,7 +529,9 @@ public:
     // (o EQ gráfico, na fila do seu "geq_pos"), "DELAY" e "REVERB" (no fim do loop).
     static constexpr int maxNaFila = 5;
     // v1.06: em frente cabem seis (com o pedal NAM a fila de origem já tem cinco, e o «+» tem de ter lugar).
-    static int lugaresDaFila (int fila) { return fila == 0 ? maxNaFila + 1 : maxNaFila; }
+    // v1.16 (pedido do utilizador: o Auto-wah e o pedal NAM «deviam dar para pôr no loop»; a fila do loop já vinha cheia de origem,
+    // sem o «+»): no loop também cabem seis.
+    static int lugaresDaFila (int) { return maxNaFila + 1; }
     static const juce::StringArray& pedaisDasFilas();   // todos, pela ordem de sempre
     // A fila de um pedal: 0 em frente, 1 no loop (o EQ: em frente só com "geq_pos" Frente).
     int filaDe (const juce::String& id) const;
@@ -859,7 +862,9 @@ private:
     int lastBoostOn = -1;
     juce::SmoothedValue<float> boostSat;   // quanto da saturação do topo entra (0 até aos 12 dB)
     adaa::SecondOrder boostAdaa;
+    fx::LimitadorSaida limitadorSaida;     // (v1.16) baixa o volume quando a saída se mantém acima do teto, antes do corte suave
     float boostAtraso = 0.0f;              // a amostra anterior: o ADAA de 2.ª ordem atrasa uma, e a parte direita atrasa igual           // o anti-aliasing da saturação do topo (só no resíduo)
+    fx::Prateleira octNudge;      // (v1.16) o «200 Hz Nudge» do Octaver: um sino a 200 Hz, ±12 dB, à saída do pedal
     fx::Prateleira boostGraves;   // os Graves (v0.95): prateleira de graves a 150 Hz, ±12 dB
     fx::Prateleira boostAgudos;   // os Agudos (ver Pedais.h)
     static double boostResiduo (double x);

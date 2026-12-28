@@ -172,8 +172,13 @@ juce::String EcraPedais::aviso() const
         return T ("Já está na cadeia.");
     if (fila < 0)
         return misto (T ("FILA CHEIA: TIRA UM PEDAL"));
-    if (fila == 1 && (escolhido == "OCTAVER" || escolhido == "PITCH" || escolhido == "AUTO-WAH"))
+    if (fila == 1 && (escolhido == "OCTAVER" || escolhido == "PITCH"))
         return T ("Funciona melhor em frente do amp.");
+    // (v1.16) Quando o outro sítio só não se pode escolher por estar cheio, diz-se porquê.
+    if (fila == 0 && escolhido != "SINTETIZADOR" && ! podeIr (escolhido, 1) && escolhido != "CHORUS" && escolhido != "PHASER" && escolhido != "UNIVIBE" && escolhido != "FLANGER")
+        return T ("O loop está cheio: para o pôr lá, tira primeiro um pedal do loop.");
+    if (fila == 1 && ! podeIr (escolhido, 0) && escolhido != "DELAY" && escolhido != "REVERB")
+        return T ("A fila da frente está cheia: para o pôr lá, tira primeiro um pedal.");
     if (fila == 0 && (escolhido == "CHORUS" || escolhido == "PHASER" || escolhido == "UNIVIBE" || escolhido == "FLANGER"))
         return podeIr (escolhido, 1) ? T ("Em frente fica em mono. No loop abre em estéreo.") : T ("Em frente fica em mono. Para o ter em estéreo, tira um pedal do loop.");
     return {};

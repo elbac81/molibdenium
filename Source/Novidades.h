@@ -19,6 +19,26 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "1.16", {
+                { "As dicas (o texto que aparece ao parar o rato num botão) leem-se melhor: fundo opaco, letra maior e sem negrito, por baixo do rato.",
+                  "Tooltips are easier to read: solid background, larger regular text, shown below the pointer." },
+                { "E podem desligar-se: Options, Tooltips (ligadas de origem).",
+                  "And you can turn them off: Options, Tooltips (on by default)." },
+                { "Saída: um som alto de mais deixa de sair distorcido. O volume baixa sozinho quando passa do limite; os picos curtos ficam como eram.",
+                  "Output: a sound that is too loud no longer comes out distorted. The level drops by itself past the limit; short peaks stay as they were." },
+                { "Auto-wah no loop: lá continua a seguir a força da palhetada (ouve a guitarra antes do amp) e filtra o som já com o amp.",
+                  "Auto-wah in the loop: there it still follows how hard you pick (it hears the guitar before the amp) and filters the sound after the amp." },
+                { "No loop cabem agora seis pedais, como em frente: o «+» aparece nas duas filas.",
+                  "The loop now takes six pedals, like the front row: the + shows on both rows." },
+                { "Octaver: botão novo, 200 Hz Nudge, que sobe ou desce os 200 Hz como um equalizador de uma banda.",
+                  "Octaver: a new knob, 200 Hz Nudge, raises or lowers 200 Hz like a one-band equalizer." },
+                { "Arpeggiator: o acorde que ele está a ler aparece no pedal e no painel.",
+                  "Arpeggiator: the chord it is reading shows on the pedal and in its panel." },
+                { "Logótipo novo.",
+                  "New logo." },
+                { "Modelos NAM com menos atraso: meio milissegundo a menos a 48 kHz e um milissegundo a 44,1 kHz, com o mesmo som.",
+                  "NAM models with less delay: half a millisecond less at 48 kHz and one millisecond at 44.1 kHz, with the same sound." },
+            } },
             { "1.15", {
                 { "Beta testers: em Options › Beta tester cola-se o código da inscrição em tonedraw.com/beta. Os primeiros 100 ficam com o Tonedraw de graça para sempre.",
                   "Beta testers: in Options › Beta tester, paste the code from your sign-up at tonedraw.com/beta. The first 100 keep Tonedraw free, forever." },

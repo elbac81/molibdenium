@@ -9,6 +9,51 @@ mandou tirar primeiro o som («Não quero lá isso») e depois a página toda (�
 `distribuir/site/try/`, o botão e a ligação da página inicial, a entrada do sitemap e o gerador `distribuir/try/gerar.py`. Está tudo no
 histórico do git. Ficam no programa de testes as opções que ele usava (`--mapa`, `--faixas`, `--beta`). **Não voltar a propor.**
 
+## Novidades da v1.16 (28/12/2026)
+
+- **Auditoria de som** (pedido do utilizador, 27/12/2026: «quero que vejas o que pode ser melhorado no som»), com sinais de teste e a DI dele
+  pelo `--processa`. Mediu bem: silêncio à entrada dá silêncio exato à saída em todos os pedais; o gate não mexe na DI (−0,8 dB acima de
+  6 kHz só nos momentos mais fracos); os amps NAM na qualidade de origem (2x/4x) têm o aliasing entre −35 e −48 dB nas notas agudas; o
+  Overdrive a −109 dB a 3 kHz e −45 dB a 5 kHz; as caudas do reverb ficam densas em 55 a 110 ms sem ressonâncias (a Mola tem cor de
+  propósito); o compressor não distorce nos graves; mexer nos botões não faz degraus. Saíram daqui as duas mudanças de baixo.
+  (O ficheiro `Qualidade dos modelos.xml` da máquina onde se mede tem de estar em automático: com `fator="1"` os modelos correm a 1x.)
+- **Limitador de saída** (`Source/Limitador.h`, `fx::LimitadorSaida`): até à 1.15 a proteção era só um corte suave acima de 0,9; um seno
+  1 dB alto de mais saía com distorção a −37 dB, 3 dB acima a −17 dB, e a 5 kHz com aliasing a −30 dB. Agora, antes do corte, o volume
+  baixa quando o som se mantém acima do teto (0,89): o nível que conta sobe com 4 ms (um pico de 1 ou 2 ms não chega lá), segura-se 25 ms
+  e desce com 250 ms. Medido: senos de 82 Hz a 5 kHz, 6 e 12 dB acima, saem a 0,890 com a distorção abaixo de −144 dB; a DI 6 dB alta de
+  mais perde 0,1 dB de volume (os picos continuam no corte, como antes) e 12 dB alta perde 1,9 dB. Abaixo do teto o som sai igual, amostra
+  a amostra. Sem atraso. O metrónomo e a backing track entram depois e só passam pelo corte, como antes (não baixam a guitarra).
+- **Modelos NAM com menos atraso**: a ida e volta à taxa do modelo (`resample::RoundTrip`) usa um filtro mais curto, plano até 16 kHz e
+  com 80 dB fora da banda (era plano até 20 kHz, 100 dB): 18 amostras em vez de 40 a 48 kHz (−0,46 ms) e 20 em vez de 70 a 44,1 kHz
+  (−1,1 ms). Medido com três modelos: até 16 kHz o som e o aliasing ficam iguais; entre 18 e 20 kHz perde 0,1 dB. As IR continuam a
+  reamostrar-se com o filtro de antes. Com um amp de muito ganho e coluna, o programa junta agora 1,6 ms (eram 2,1).
+- **Auto-wah no loop** (pedido do utilizador, 28/12/2026: «o auto wah devia dar para pôr no loop»). Já se podia arrastar para lá, mas levava
+  o aviso «MELHOR EM FRENTE» e funcionava mal: a envolvente ouvia o som que vinha do amp, que comprime (a força da palhetada perde-se).
+  Agora, no loop, o filtro mexe-se pela guitarra ouvida à entrada da fila (`fx::AutoWah::Ajustes::pelaGuitarra`, a do `ouveGuitarra` do
+  bloco) e filtra o som que chega do amp; em frente fica como era. Saiu o aviso (fica no Octaver), a ajuda do pedal diz que serve nos dois
+  sítios, e o ecrã de juntar um pedal diz quando o sítio que se queria está cheio («The loop is full: …»; antes só ficava apagado).
+  Medido com um «amp» que nivela tudo: no loop abre até 1667 Hz a tocar forte e 490 Hz a tocar fraco; a ouvir só o amp, fraco ainda
+  abria até 778 Hz (o pedal acerta o ganho de antes dele, mas devagar).
+- **Seis lugares no loop** (o utilizador pediu o Auto-wah e depois o pedal NAM «no loop»: podiam ir, mas a fila do loop vinha cheia de
+  origem, com cinco, e nem mostrava o «+»): `BactoneProcessor::lugaresDaFila` dá seis nas duas filas.
+- **Octaver: «200 Hz Nudge»** (pedido do utilizador: «um parâmetro que controle os 200 Hz como se fosse um EQ de 1 banda»; escreveu
+  «2100hz nudge», tomei por 200): `oct_nudge`, ±12 dB, um sino a 200 Hz (Q 1) à saída do pedal (`fx::Prateleira::prepareSino`), só com
+  o pedal ligado; a 0 dB o som sai igual, amostra a amostra. Medido: +6 dB dá +6,00 dB nos 200 Hz e +12 dB mexe 0,16 dB nos 2 kHz.
+- **Arpeggiator: o acorde à vista** (pedido do utilizador: «deve dizer o acorde que está a ler, tanto no painel como no pedal em si»): o
+  mosaico mostra o nome do acorde por baixo do nome do pedal (como o modelo no pedal NAM) e a linha do painel diz «chord Am7» ou
+  «waiting for a chord», enquanto o pedal está ligado.
+- **Logótipo novo** (queixa do utilizador, com captura: «no pc tem muito mau aspecto assim como em todo o lado»; escolheu o «design c» de
+  quatro): o nome na Bricolage Grotesque (a letra dos títulos do site, peso 760), «tone» claro e «draw» em âmbar, sem o botão no «o»
+  nem «GUITAR MODELER». `distribuir/site/logo.svg` e `Source/Logotipo.h` (as mesmas linhas). O ícone está por escolher (mandei-lhe doze
+  alternativas em três levas; a última: o «t» sobre âmbar com um traço que é um captador, um braço, uma ficha ou uma corda).
+- **Dicas (tooltips)** (queixa do utilizador, com captura: «estes tooltips estão difíceis de ler»): eram as de origem do JUCE (negrito,
+  centradas, fundo meio transparente, por cima dos botões). `look::GuitarLookAndFeel::drawTooltip`/`getTooltipBounds`: fundo opaco com
+  contorno, letra normal de 15 px alinhada à esquerda, 340 px de largura, margens, e por baixo do rato (por cima se não couber).
+  `BactoneTeste --dica ficheiro.png ["texto"]` desenha uma para se ver.
+  **Ligar e desligar** (pedido a seguir: «adiciona uma opção para que estes ajudantes possam ser ligados/desligados»): Options › HELP ›
+  **Tooltips** (em português «Dicas ao parar o rato»), ligadas de origem; fica no `Palco.json` (`dicas`). A janela das dicas do editor
+  (`BactoneEditor::Dicas`) pergunta ao Palco antes de mostrar cada uma.
+
 ## Novidades da v1.15 (27/12/2026): os 100 beta testers
 
 - **Backing tracks: mudar o tom** (27/12/2026, «avança com o que puderes melhorar»; era o que faltava do que se tinha falado para as faixas:

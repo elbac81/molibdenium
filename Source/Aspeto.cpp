@@ -152,4 +152,36 @@ juce::Font GuitarLookAndFeel::getTextButtonFont (juce::TextButton&, int)
 {
     return juce::FontOptions (13.0f, juce::Font::bold);
 }
+
+juce::TextLayout GuitarLookAndFeel::textoDaDica (const juce::String& text)
+{
+    juce::AttributedString s;
+    s.setJustification (juce::Justification::topLeft);
+    s.setWordWrap (juce::AttributedString::byWord);
+    s.setLineSpacing (3.0f);
+    s.append (text, juce::Font (juce::FontOptions (15.0f)), juce::Colour (0xfff2f4f7));
+    juce::TextLayout tl;
+    tl.createLayout (s, (float) dicaLargura);
+    return tl;
+}
+
+juce::Rectangle<int> GuitarLookAndFeel::getTooltipBounds (const juce::String& tipText, juce::Point<int> screenPos, juce::Rectangle<int> parentArea)
+{
+    const auto tl = textoDaDica (tipText);
+    const int w = (int) std::ceil (tl.getWidth()) + 2 * dicaMargemX, h = (int) std::ceil (tl.getHeight()) + 2 * dicaMargemY;
+    // Por baixo do rato, um pouco à direita; sem lugar em baixo, por cima (nunca em cima do sítio para onde se aponta).
+    const int x = screenPos.x + 14 + w <= parentArea.getRight() ? screenPos.x + 14 : screenPos.x - 14 - w;
+    const int y = screenPos.y + 22 + h <= parentArea.getBottom() ? screenPos.y + 22 : screenPos.y - 14 - h;
+    return juce::Rectangle<int> (x, y, w, h).constrainedWithin (parentArea);
+}
+
+void GuitarLookAndFeel::drawTooltip (juce::Graphics& g, const juce::String& text, int width, int height)
+{
+    const auto r = juce::Rectangle<float> (0.0f, 0.0f, (float) width, (float) height);
+    g.setColour (juce::Colour (0xff11151a));
+    g.fillRoundedRectangle (r, 6.0f);
+    g.setColour (juce::Colour (0xff5b6672));
+    g.drawRoundedRectangle (r.reduced (0.5f), 6.0f, 1.0f);
+    textoDaDica (text).draw (g, r.reduced ((float) dicaMargemX, (float) dicaMargemY));
+}
 }

@@ -34,5 +34,11 @@ namespace look
                            int buttonW, int buttonH, juce::ComboBox&) override;
         juce::Font getComboBoxFont (juce::ComboBox&) override;
         juce::Font getTextButtonFont (juce::TextButton&, int buttonHeight) override;
+        // (v1.16, queixa do utilizador: «estes tooltips estão difíceis de ler») As dicas: fundo opaco com contorno, letra normal (não
+        // negrito) maior, alinhada à esquerda, com margem e espaço entre linhas, e por baixo do rato (por cima se não couber).
+        juce::Rectangle<int> getTooltipBounds (const juce::String& tipText, juce::Point<int> screenPos, juce::Rectangle<int> parentArea) override;
+        void drawTooltip (juce::Graphics&, const juce::String& text, int width, int height) override;
+        static juce::TextLayout textoDaDica (const juce::String& text);
+        static constexpr int dicaLargura = 340, dicaMargemX = 13, dicaMargemY = 10;
     };
 }

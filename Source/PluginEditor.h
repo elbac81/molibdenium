@@ -17,6 +17,7 @@ public:
 
     void resized() override;
     stage::StageView* getStageView() { return stageView.get(); }
+    bool dicasLigadas() const { return tooltipWindow.ligadas == nullptr || tooltipWindow.ligadas(); }   // (para os testes)
 
 private:
     void timerCallback() override;
@@ -28,7 +29,17 @@ private:
     void toggleRecording();
 
     look::GuitarLookAndFeel lookAndFeel;   // as janelas de aviso e a de guardar o preset
-    juce::TooltipWindow tooltipWindow { this, 700 };
+    // (v1.16) As dicas podem desligar-se nas Opções: desligadas, nenhum componente tem dica para mostrar.
+    struct Dicas : juce::TooltipWindow
+    {
+        using juce::TooltipWindow::TooltipWindow;
+        std::function<bool()> ligadas;
+        juce::String getTipFor (juce::Component& c) override
+        {
+            return ligadas != nullptr && ! ligadas() ? juce::String() : juce::TooltipWindow::getTipFor (c);
+        }
+    };
+    Dicas tooltipWindow { this, 700 };
     // (v1.05, só no programa) A placa que desaparece e volta, os controladores MIDI e o estado guardado a tocar.
     std::unique_ptr<guarda::Placa> guardaPlaca;
     guarda::Estado guardaEstado;

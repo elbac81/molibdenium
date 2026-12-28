@@ -740,8 +740,9 @@ static void testaOverdrive (double sr, int bloco)
         verifica (receitas, "overdrive: as receitas ligam o pedal, põem os seus valores (com o nome em inglês) e dão som válido com o volume que o Nível delas diz (±4 dB)");
 
         // F4: o Solo sobe o volume o que diz (6 dB), só com o pedal ligado.
-        const double base = volumeProc (sr, bloco, { { "od_on", 1.0f }, { "od_voice", (float) OD::classico } });
-        const double solo = volumeProc (sr, bloco, { { "od_on", 1.0f }, { "od_voice", (float) OD::classico }, { "od_solo", 1.0f }, { "od_solo_db", 6.0f } });
+        // (v1.16: com o Output 12 dB abaixo, para o Solo não bater no teto do limitador de saída, que agora baixa o volume em vez de cortar)
+        const double base = volumeProc (sr, bloco, { { "od_on", 1.0f }, { "od_voice", (float) OD::classico }, { "saida", -12.0f } });
+        const double solo = volumeProc (sr, bloco, { { "od_on", 1.0f }, { "od_voice", (float) OD::classico }, { "od_solo", 1.0f }, { "od_solo_db", 6.0f }, { "saida", -12.0f } });
         const double soloDesl = volumeProc (sr, bloco, { { "od_on", 0.0f }, { "od_solo", 1.0f }, { "od_solo_db", 6.0f } });
         std::printf ("      Overdrive, Solo a 6 dB: %+.2f dB (pedal desligado: %+.2f dB)\n", solo - base, soloDesl - semPedal);
         verifica (std::abs (solo - base - 6.0) < 0.3 && std::abs (soloDesl - semPedal) < 0.05, "overdrive: o Solo sobe o volume o que diz, e só com o pedal ligado");

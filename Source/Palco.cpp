@@ -5772,7 +5772,7 @@ namespace
                                                                        { "comp_mix", "Mistura (em paralelo)" }, { "comp_filtro", "Filtro (graves)" },
                                                                        { "comp_ratio", "Razão" } } };
     else if (key == "OCTAVER")      e = { "oct_on", { { "oct_mode", "Modo" }, { "oct_level", "Oitava abaixo" }, { "oct_up_mix", "Oitava acima" },
-                                                                      { "oct_dry", "Direto" } } };
+                                                                      { "oct_dry", "Direto" }, { "oct_nudge", "200 Hz Nudge" } } };
     else if (key == "FUZZ")         e = { "fuzz_on", { { "fuzz_drive", "Drive" }, { "fuzz_tone", "Tom" }, { "fuzz_level", "Nível" },
                                                                        { "fuzz_quality", "Qualidade" } } };
     else if (key == "BOOST")        e = { "boost_on", { { "boost_level", "Nível" }, { "boost_graves", "Graves" }, { "boost_treble", "Agudos" } } };
@@ -6790,6 +6790,12 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
         o << (fila == 0 ? T ("em frente") : T ("no loop"));
     if (onParam.isNotEmpty())
         o << (o.isEmpty() ? juce::String() : ponto) << (ligado ? T ("ligado") : T ("desligado"));
+    // (v1.16) O Arpeggiator diz o acorde que leu (o mesmo que aparece no mosaico do pedal).
+    if (id == "ARPEJO" && ligado)
+    {
+        const auto st = proc.getArpStatus();
+        o << ponto << (st.chord.isValid() ? T ("acorde") + " " + st.chord.getName() : T ("à espera de um acorde"));
+    }
     if (o != onde)
     {
         onde = o;
@@ -8132,6 +8138,13 @@ void StageView::setPoupanca (bool on)
     repaint();
 }
 
+void StageView::setDicas (bool on)
+{
+    // Uma preferência do programa (Palco.json): o editor pergunta por ela antes de mostrar cada dica.
+    layout.dicas = on;
+    layout.grava (layoutFile);
+}
+
 void StageView::setLanguage (lingua::Lingua l)
 {
     // Os textos estão guardados em português e traduzem-se ao pintar: basta fechar o que estiver
@@ -8267,6 +8280,14 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
                 modeloNamNome = f == juce::File() ? T ("Sem modelo") : biblioteca::nomeParaMostrar (proc.getNamBibliotecaPasta(), f);
             }
             pill->setModelo (modeloNamNome, f == juce::File());
+        }
+        if (id == "ARPEJO")
+        {
+            // (v1.16, pedido do utilizador: «o arpeggiator deve dizer o acorde que está a ler, tanto no painel como no pedal em si»)
+            // O acorde que o arpejador leu, por baixo do nome do pedal, enquanto está ligado.
+            const auto st = proc.getArpStatus();
+            const bool ha = proc.params.getRawParameterValue ("arp_on")->load() > 0.5f && st.chord.isValid();
+            pill->setModelo (ha ? st.chord.getName() : juce::String(), false);
         }
         {
             // (v0.67) Os dois primeiros botões da cara do pedal, no mini pedal.
@@ -8543,8 +8564,9 @@ void StageView::resized()
         r.removeFromRight (gap);
         // À esquerda: o logótipo e a versão; o afinador fica com o resto (v0.67: o patch saiu do
         // cabeçalho, o nome está no visor do amp e o Gravar no fundo do painel do lado).
-        const int hLogo = juce::roundToInt (36.0f * kc);
-        logoArea = { r.getX(), r.getY() + juce::roundToInt (4.0f * kc), juce::roundToInt ((float) hLogo * logotipo::area.getWidth() / logotipo::area.getHeight()), hLogo };
+        // (v1.16) O logótipo novo é só o nome (sem a linha «GUITAR MODELER»): mais baixo, com a mesma largura de antes.
+        const int hLogo = juce::roundToInt (26.0f * kc);
+        logoArea = { r.getX(), r.getY() + juce::roundToInt (8.0f * kc), juce::roundToInt ((float) hLogo * logotipo::area.getWidth() / logotipo::area.getHeight()), hLogo };
         r.setLeft (logoArea.getRight() + juce::roundToInt (22.0f * kx));
         // Os separadores RIG e BIBLIOTECA (não no Live mode, que só tem o RIG).
         abasArea = {};
@@ -9610,8 +9632,8 @@ void StageView::atualizaPainelColuna()
 
 void StageView::atualizaAvisos()
 {
-    // Uma etiqueta discreta (v0.34) onde o sítio é estranho, sem o proibir: o octaver, o pitch e o
-    // auto-wah no loop (ouvem as notas e a dinâmica da guitarra; depois do amp, enganam-se), um pedal
+    // Uma etiqueta discreta (v0.34) onde o sítio é estranho, sem o proibir: o octaver e o pitch no loop
+    // (ouvem as notas da guitarra; depois do amp, enganam-se; v1.16: o auto-wah já não, que no loop segue a guitarra), um pedal
     // mono no loop depois do chorus ou do flanger (o estéreo fica mono) e o chorus ou o flanger em
     // frente (o amp é mono: eles também).
     const auto loop = proc.getPedalOrder (1);
@@ -9623,7 +9645,7 @@ void StageView::atualizaAvisos()
     {
         juce::String aviso;
         const int noLoop = loop.indexOf (id);
-        if ((id == "OCTAVER" || id == "PITCH" || id == "AUTO-WAH") && noLoop >= 0)
+        if ((id == "OCTAVER" || id == "PITCH") && noLoop >= 0)
             aviso = "MELHOR EM FRENTE";
         else if (BactoneProcessor::pedalMono (id) && noLoop > estereo)
             aviso = "SOMA EM MONO";
@@ -10003,6 +10025,9 @@ StageView::Menu StageView::styleMenu()
             menu.addItem (idDaLingua + (int) l, lingua::nome (l), true, lingua::atual() == l);
         juntaInterruptor (menu, idDosNomes, T ("Pedais e parâmetros em português"), lingua::nomesEmPortugues());
     }
+    // (v1.16, pedido do utilizador: «adiciona uma opção para que estes ajudantes possam ser ligados/desligados»)
+    menu.addSectionHeader (T ("AJUDA"));
+    juntaInterruptor (menu, idDasDicas, T ("Dicas ao parar o rato"), layout.dicas);
     menu.addSectionHeader (T ("MAIS"));
     if (audioSettingsAction != nullptr)
         menu.addItem (idDaPlaca, T ("Placa de som…"));
@@ -10030,6 +10055,8 @@ StageView::Menu StageView::styleMenu()
             setNomesEmPortugues (! lingua::nomesEmPortugues());
         else if (escolha == idDaPoupanca)
             setPoupanca (! layout.poupanca);
+        else if (escolha == idDasDicas)
+            setDicas (! layout.dicas);
         else if (escolha == idDoBotao || escolha == idDoBotao + 1)
         {
             const juce::String id (escolha == idDoBotao ? "aparelho" : "arco");

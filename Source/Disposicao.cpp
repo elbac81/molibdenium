@@ -100,6 +100,7 @@ juce::var Disposicao::paraVar() const
     raiz->setProperty ("botao", potPedais == "arco" ? "anel" : "aparelho");   // v0.88: o que conta ao ler
     raiz->setProperty ("vistaAmp", vistaAmp);
     raiz->setProperty ("poupanca", poupanca);
+    raiz->setProperty ("dicas", dicas);
     raiz->setProperty ("poupancaSugerida", poupancaSugerida);
     raiz->setProperty ("guitarraDaMedida", guitarraDaMedida);
     raiz->setProperty ("youtube", youtube);
@@ -131,6 +132,7 @@ Disposicao Disposicao::deVar (const juce::var& v)
     d.potAmp = d.potPedais = v.getProperty ("botao", "aparelho").toString() == "anel" ? "arco" : "aparelho";
     d.vistaAmp = "longe";
     d.poupanca = (bool) v.getProperty ("poupanca", false);
+    d.dicas = (bool) v.getProperty ("dicas", true);
     d.poupancaSugerida = (bool) v.getProperty ("poupancaSugerida", false);
     d.guitarraDaMedida = v.getProperty ("guitarraDaMedida", "").toString();
     d.youtube = v.getProperty ("youtube", "").toString();
