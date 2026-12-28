@@ -241,6 +241,10 @@ namespace
         { "Tom", "Tone" }, { "Velocidade", "Rate" }, { "Profundidade", "Depth" }, { "Ressonância", "Resonance" }, { "Andares", "Stages" }, { "Centro", "Center" }, { "Forma", "Shape" }, { "Estéreo", "Stereo" }, { "Corte", "Cut" },
         { "Onda", "Wave" }, { "Sincronia", "Sync" }, { "Controlo", "Control" }, { "Velocidade (livre)", "Rate (free)" }, { "Tempo (livre)", "Time (free)" }, { "Tempo", "Time" }, { "Alcance", "Range" }, { "Q", "Q" },
         { "Repetições", "Feedback" }, { "Mistura", "Mix" }, { "Difusão", "Diffusion" }, { "Tipo", "Type" }, { "Tamanho", "Size" },
+        // (v1.22) O delay e o booster de luxo.
+        { "Ritmo", "Rate" }, { "2.ª cabeça", "2nd head" }, { "Nível da 2.ª", "2nd head level" }, { "Hold (segurar)", "Hold" },
+        { "Desligada", "Off" }, { "Colcheia pontuada (3/4)", "Dotted eighth (3/4)" }, { "Tercina (2/3)", "Triplet (2/3)" },
+        { "Metade (1/2)", "Half (1/2)" }, { "Áurea (0,62)", "Golden (0.62)" }, { "Tight", "Tight" },
         { "Posição", "Position" }, { "Filtro", "Filter" }, { "Envelope", "Envelope" }, { "Ataque", "Attack" },
         { "Padrão", "Pattern" }, { "Divisão", "Division" }, { "Ataques", "Attacks" }, { "Tempo da DAW", "DAW tempo" },
         { "Tocar num passo: nota, acento, ratchet x2, ratchet x3, talvez, ligada, pausa. Botão direito: nota.", "Click a step: note, accent, ratchet x2, ratchet x3, maybe, tie, rest. Right click: note." },
