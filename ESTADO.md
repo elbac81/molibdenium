@@ -48,9 +48,8 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - **O que ele ouviu vem de fora do programa** (disse-lho; por confirmar no PC dele): a placa a devolver o som do PC pela entrada
   (canais «Loopback»/«Stereo Mix» escolhidos como entrada da guitarra) ou a guitarra a apanhar o som das colunas. Para ver: guitarra
   com o volume a zero e o YouTube a tocar; se o medidor IN mexer, é a placa.
-- A 1.21 tira a entrada «Beta tester…» das Options (`beta::disponivel = false`). **Lançada a 28/12/2026** (ele disse «Lançar a 1.21») **só para Windows**: o fluxo «Mac» falhou duas vezes por o GitHub não ter
-  máquina macOS livre, a 3.ª tentativa (execução 52392734051) ficou por ver e o «Mac: enviar» não correu: **o zip do Mac no site é o da 1.20**.
-  Ele interrompeu-me a meio para pedir outra coisa: não voltar a montar nem a enviar o Mac sem ele dizer (perguntei uma vez).
+- A 1.21 tira a entrada «Beta tester…» das Options (`beta::disponivel = false`). **Lançada a 28/12/2026** (ele disse «Lançar a 1.21») **só para Windows** (o fluxo «Mac» falhou por falta de
+  máquina macOS e ele interrompeu-me a meio): o Mac saltou da 1.20 para a 1.22.
 
 ## Beta testers: a faixa saiu da página inicial (28/12/2026)
 
@@ -64,8 +63,9 @@ feito e lançado. Nada decidido por fazer, a não ser:
 
 ## v1.22, lançada a 29/12/2026 (ele disse «Sim» a «Lanço a 1.22?»): delay e booster «de luxo»
 
-Windows no site (n.º 118, execução «Versão» 52423309288). O site diz «New in 1.22». **Mac**: o fluxo «Mac» falhou outra vez por falta de
-máquina macOS e foi pedido de novo; ver no fim desta secção se o zip da 1.22 já foi enviado.
+Windows no site (n.º 118, execução «Versão» 52423309288). O site diz «New in 1.22». **Mac**: montado à 2.ª tentativa (a 1.ª falhou por falta de
+máquina macOS no GitHub; execução «Mac» 52426108323) e enviado pelo «Mac: enviar» (52430607987); o zip do site foi descarregado e
+conferido: aplicação, Audio Unit e VST3 a 1.22.0.
 
 
 Pedido dele: «quero um delay de luxo», «e booster de luxo»; escolheu os três de cada (Modulação, 2.ª cabeça e Hold; Voz, Tight e Cor) e
