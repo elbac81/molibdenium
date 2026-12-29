@@ -3742,6 +3742,9 @@ void Univibe::process (float* d, float* side, int n, bool on, int mode, float ra
 
 // EQ paramétrico
 
+// (v1.23) 1/Q dos dois andares de um Butterworth de 4.ª ordem.
+static constexpr double kCorte1 = 1.8477590650, kCorte2 = 0.7653668647;
+
 std::array<ParametricEq::Coefs, ParametricEq::numFilters> ParametricEq::design (double sr, const Settings& s)
 {
     std::array<Coefs, numFilters> r {};
@@ -3750,16 +3753,21 @@ std::array<ParametricEq::Coefs, ParametricEq::numFilters> ParametricEq::design (
     {
         return Coefs { b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0 };
     };
-    // Passa-alto e passa-baixo (Q 0,707), desligados nos extremos.
+    // Passa-alto e passa-baixo, desligados nos extremos: Q 0,707; a 24 dB (v1.23), dois filtros com os Q de um Butterworth de 4.ª ordem.
+    const double qc = 1.0 / (std::sqrt (2.0) + s.corte24 * (kCorte1 - std::sqrt (2.0)));
     if (s.hpHz > hpOff + 0.01f)
     {
-        const double w = pi2 * juce::jmin ((double) s.hpHz, nyq) / sr, cw = std::cos (w), al = std::sin (w) / (2.0 * 0.7071);
+        const double w = pi2 * juce::jmin ((double) s.hpHz, nyq) / sr, cw = std::cos (w), al = std::sin (w) / (2.0 * (s.corte24 > 0.0f ? qc : 0.7071)), al2 = std::sin (w) * 0.5 * kCorte2;
         r[0] = normaliza ((1.0 + cw) * 0.5, -(1.0 + cw), (1.0 + cw) * 0.5, 1.0 + al, -2.0 * cw, 1.0 - al);
+        if (s.corte24 > 0.5f)
+            r[6] = normaliza ((1.0 + cw) * 0.5, -(1.0 + cw), (1.0 + cw) * 0.5, 1.0 + al2, -2.0 * cw, 1.0 - al2);
     }
     if (s.lpHz < lpOff - 1.0f && s.lpHz < nyq)
     {
-        const double w = pi2 * s.lpHz / sr, cw = std::cos (w), al = std::sin (w) / (2.0 * 0.7071);
+        const double w = pi2 * s.lpHz / sr, cw = std::cos (w), al = std::sin (w) / (2.0 * (s.corte24 > 0.0f ? qc : 0.7071)), al2 = std::sin (w) * 0.5 * kCorte2;
         r[4] = normaliza ((1.0 - cw) * 0.5, 1.0 - cw, (1.0 - cw) * 0.5, 1.0 + al, -2.0 * cw, 1.0 - al);
+        if (s.corte24 > 0.5f)
+            r[7] = normaliza ((1.0 - cw) * 0.5, 1.0 - cw, (1.0 - cw) * 0.5, 1.0 + al2, -2.0 * cw, 1.0 - al2);
     }
     // Prateleiras (S = 1) e o sino.
     auto prateleira = [&] (double hz, double db, bool grave)
@@ -3798,7 +3806,26 @@ double ParametricEq::responseDb (double sampleRate, const Settings& s, double hz
     double g = 1.0;
     for (const auto& k : cs)
         g *= std::abs ((k.b0 + k.b1 * z1 + k.b2 * z2) / (1.0 + k.a1 * z1 + k.a2 * z2));
-    return juce::Decibels::gainToDecibels (g, -200.0);
+    if (s.inclinaDb != 0.0f)
+    {
+        const double gt = std::tan (juce::MathConstants<double>::pi * eixoInclina / sampleRate);
+        const auto baixo = (gt / (1.0 + gt)) * (1.0 + z1) / (1.0 - (1.0 - gt) / (1.0 + gt) * z1);
+        g *= std::abs (baixo * std::pow (10.0, -s.inclinaDb / 20.0) + (1.0 - baixo) * std::pow (10.0, s.inclinaDb / 20.0));
+    }
+    return juce::Decibels::gainToDecibels (g, -200.0) + s.nivelDb;
+}
+
+float ParametricEq::Ouvido::decide (float dt)
+{
+    // Quanto a zona está acima da média dos últimos 6 s (em dB; as pausas não contam): de 2 a 8 dB, o sino abre de nada a tudo.
+    const float agoraDb = 10.0f * std::log10 (forca + 1.0e-12f);
+    if (agoraDb > -70.0f && (conta <= 0.0f || agoraDb > mediaDb - 24.0f))
+    {
+        conta = juce::jmin (6.0f, conta + dt);
+        mediaDb += juce::jmin (1.0f, dt / conta) * (agoraDb - mediaDb);
+    }
+    const float t = juce::jlimit (0.0f, 1.0f, (agoraDb - mediaDb - 2.0f) / 6.0f);
+    return abre = agoraDb > -70.0f ? t * t * (3.0f - 2.0f * t) : 0.0f;
 }
 
 void ParametricEq::prepare (double sampleRate)
@@ -3807,6 +3834,12 @@ void ParametricEq::prepare (double sampleRate)
     bypass.prepare (sampleRate);
     for (auto& v : now)
         v.reset (sampleRate, 0.05);
+    ganhoBaixo.reset (sampleRate, 0.05);
+    ganhoAlto.reset (sampleRate, 0.05);
+    const float gt = std::tan (juce::MathConstants<float>::pi * eixoInclina / (float) sampleRate);
+    inclinaG = gt / (1.0f + gt);
+    sobeOuvido = 1.0f - (float) std::exp (-1.0 / (0.006 * sampleRate));
+    desceOuvido = 1.0f - (float) std::exp (-1.0 / (0.09 * sampleRate));
     primeiro = true;
     reset();
 }
@@ -3815,6 +3848,10 @@ void ParametricEq::reset()
 {
     for (auto& zz : z)
         zz.fill (0.0f);
+    ouvidos = {};
+    for (auto& v : atua)
+        v = 0.0f;
+    inclinaZ = 0.0f;
 }
 
 // As mesmas respostas do design (as do "Audio EQ Cookbook"), na forma TPT. O passa-alto e o passa-baixo
@@ -3822,7 +3859,7 @@ void ParametricEq::reset()
 std::array<std::array<float, 5>, ParametricEq::numFilters> ParametricEq::desenhaTpt (double sr, const Settings& s, float hpLigado, float lpLigado)
 {
     std::array<std::array<float, 5>, numFilters> r {};
-    const double nyq = sr * 0.45, q = 0.7071;
+    const double nyq = sr * 0.45, q = s.corte24 > 0.0f ? 1.0 / (1.0 / 0.7071 + s.corte24 * (kCorte1 - 1.0 / 0.7071)) : 0.7071;
     auto tg = [&] (double hz) { return std::tan (juce::MathConstants<double>::pi * juce::jmin (hz, nyq) / sr); };
     auto poe = [&] (int f, double g, double k, double m0, double m1, double m2)
     {
@@ -3830,6 +3867,9 @@ std::array<std::array<float, 5>, ParametricEq::numFilters> ParametricEq::desenha
     };
     poe (0, tg (juce::jmax (hpOff, s.hpHz)), 1.0 / q, 1.0, -hpLigado / q, -hpLigado);
     poe (4, tg (juce::jmin (lpOff, s.lpHz)), 1.0 / q, 1.0 - lpLigado, 0.0, lpLigado);
+    const double h2 = hpLigado * s.corte24, l2 = lpLigado * s.corte24;
+    poe (6, r[0][0], kCorte2, 1.0, -h2 * kCorte2, -h2);
+    poe (7, r[4][0], kCorte2, 1.0 - l2, 0.0, l2);
     const double ab = std::pow (10.0, s.lowDb / 40.0), am = std::pow (10.0, s.midDb / 40.0), aa = std::pow (10.0, s.highDb / 40.0);
     const double raiz = std::sqrt (2.0), qm = juce::jmax (0.1, (double) s.midQ);
     poe (1, tg (s.lowHz) / std::sqrt (ab), raiz, 1.0, raiz * (ab - 1.0), ab * ab - 1.0);
@@ -3864,7 +3904,7 @@ void ParametricEq::process (float* d, int n, bool on, const Settings& s)
         return;
     }
     const float hpLiga = s.hpHz > hpOff + 0.01f ? 1.0f : 0.0f, lpLiga = s.lpHz < lpOff - 1.0f && s.lpHz < 0.45 * rate ? 1.0f : 0.0f;
-    const float alvo[14] = { s.hpHz, s.lowHz, s.lowDb, s.midHz, s.midDb, s.midQ, s.highHz, s.highDb, s.lpHz, hpLiga, lpLiga, s.mid2Hz, s.mid2Db, s.mid2Q };
+    const float alvo[17] = { s.hpHz, s.lowHz, s.lowDb, s.midHz, s.midDb, s.midQ, s.highHz, s.highDb, s.lpHz, hpLiga, lpLiga, s.mid2Hz, s.mid2Db, s.mid2Q, s.corte24, s.midDin, s.mid2Din };
     bool mexe = primeiro;
     for (size_t k = 0; k < now.size(); ++k)
     {
@@ -3874,6 +3914,18 @@ void ParametricEq::process (float* d, int n, bool on, const Settings& s)
             now[k].setTargetValue (alvo[k]);
         mexe = mexe || now[k].isSmoothing();
     }
+    // (v1.23) A inclinação e o nível: dois ganhos, dos lados dos graves e dos agudos.
+    const float gb = juce::Decibels::decibelsToGain (s.nivelDb - s.inclinaDb), ga = juce::Decibels::decibelsToGain (s.nivelDb + s.inclinaDb);
+    if (primeiro)
+    {
+        ganhoBaixo.setCurrentAndTargetValue (gb);
+        ganhoAlto.setCurrentAndTargetValue (ga);
+    }
+    ganhoBaixo.setTargetValue (gb);
+    ganhoAlto.setTargetValue (ga);
+    const bool inclina = ganhoBaixo.isSmoothing() || ganhoAlto.isSmoothing() || gb != 1.0f || ga != 1.0f;
+    const bool dinamico = s.midDin > 0.0f || s.mid2Din > 0.0f || now[15].isSmoothing() || now[16].isSmoothing();
+    mexe = mexe || dinamico;
     if (primeiro)
     {
         apply (s, hpLiga, lpLiga);
@@ -3888,11 +3940,23 @@ void ParametricEq::process (float* d, int n, bool on, const Settings& s)
         {
             Settings v;
             float hpAgora = 0.0f, lpAgora = 0.0f;
-            float* campos[14] = { &v.hpHz, &v.lowHz, &v.lowDb, &v.midHz, &v.midDb, &v.midQ, &v.highHz, &v.highDb, &v.lpHz, &hpAgora, &lpAgora,
-                                  &v.mid2Hz, &v.mid2Db, &v.mid2Q };
+            float* campos[17] = { &v.hpHz, &v.lowHz, &v.lowDb, &v.midHz, &v.midDb, &v.midQ, &v.highHz, &v.highDb, &v.lpHz, &hpAgora, &lpAgora,
+                                  &v.mid2Hz, &v.mid2Db, &v.mid2Q, &v.corte24, &v.midDin, &v.mid2Din };
             const int passo = juce::jmin (16, n - i);
             for (size_t k = 0; k < now.size(); ++k)
                 *campos[k] = now[k].skip (passo);
+            if (dinamico)
+            {
+                // Os sinos que esperam pela guitarra: abrem com o que o ouvido de cada um diz.
+                const float pares[2][3] { { v.midHz, v.midQ, v.midDin }, { v.mid2Hz, v.mid2Q, v.mid2Din } };
+                for (size_t o = 0; o < 2; ++o)
+                {
+                    ouvidos[o].poe (std::tan (juce::MathConstants<float>::pi * juce::jmin (pares[o][0], 0.45f * (float) rate) / (float) rate), juce::jmax (0.7f, pares[o][1]));
+                    const float abre = ouvidos[o].decide ((float) passo / (float) rate);
+                    (o == 0 ? v.midDb : v.mid2Db) *= 1.0f - pares[o][2] + pares[o][2] * abre;
+                    atua[o].store (abre, std::memory_order_relaxed);
+                }
+            }
             alvoC = desenhaTpt (rate, v, hpAgora, lpAgora);
             for (size_t f = 0; f < (size_t) numFilters; ++f)
                 for (size_t j = 0; j < 5; ++j)
@@ -3911,6 +3975,9 @@ void ParametricEq::process (float* d, int n, bool on, const Settings& s)
         }
         const float x = d[i];
         float y = x;
+        if (dinamico)
+            for (auto& o : ouvidos)
+                o.ouve (x, sobeOuvido, desceOuvido);
         for (int f = 0; f < numFilters; ++f)
         {
             const auto& k = c[(size_t) f];
@@ -3920,6 +3987,12 @@ void ParametricEq::process (float* d, int n, bool on, const Settings& s)
             zz[0] = 2.0f * v1 - zz[0];
             zz[1] = 2.0f * v2 - zz[1];
             y = k[2] * y + k[3] * v1 + k[4] * v2;
+        }
+        {
+            const float v = (y - inclinaZ) * inclinaG, baixo = v + inclinaZ;
+            inclinaZ = baixo + v;
+            if (inclina)
+                y = ganhoBaixo.getNextValue() * baixo + ganhoAlto.getNextValue() * (y - baixo);
         }
         d[i] = x + bypass.next() * (y - x);
     }

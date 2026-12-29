@@ -4237,6 +4237,309 @@ void BarraWah::paint (juce::Graphics& g)
     g.fillRect (juce::Rectangle<float> (3.0f * k, 16.0f * k).withCentre ({ calha.getX() + calha.getWidth() * juce::jlimit (0.0f, 1.0f, marca), calha.getCentreY() }));
 }
 
+CurvaViva::CurvaViva (BactoneProcessor& p) : proc (p), som ((size_t) fx::EscutaEq::tamanho, 0.0f)
+{
+    visto.fill (-100.0f);
+    atual = leitura();
+    proc.escutaEq.querem = true;
+    setTooltip (T ("Arrasta um ponto: para os lados muda a frequência, para cima e para baixo o ganho. A roda do rato muda a largura dos médios. Dois toques repõem o ponto. Por trás, o som que entra no EQ e o que sai."));
+}
+
+CurvaViva::~CurvaViva() { proc.escutaEq.querem = false; }
+
+const std::array<CurvaViva::Ponto, 6>& CurvaViva::pontos()
+{
+    static const std::array<Ponto, 6> lista { { { "peq_hp", nullptr, nullptr }, { "peq_low_freq", "peq_low_gain", nullptr }, { "peq_mid_freq", "peq_mid_gain", "peq_mid_q" },
+                                                { "peq_mid2_freq", "peq_mid2_gain", "peq_mid2_q" }, { "peq_high_freq", "peq_high_gain", nullptr }, { "peq_lp", nullptr, nullptr } } };
+    return lista;
+}
+
+fx::ParametricEq::Settings CurvaViva::leitura() const
+{
+    auto v = [this] (const char* id) { return proc.params.getRawParameterValue (id)->load(); };
+    fx::ParametricEq::Settings s;
+    s.hpHz = v ("peq_hp"); s.lowHz = v ("peq_low_freq"); s.lowDb = v ("peq_low_gain");
+    s.midHz = v ("peq_mid_freq"); s.midDb = v ("peq_mid_gain"); s.midQ = v ("peq_mid_q");
+    s.mid2Hz = v ("peq_mid2_freq"); s.mid2Db = v ("peq_mid2_gain"); s.mid2Q = v ("peq_mid2_q");
+    s.highHz = v ("peq_high_freq"); s.highDb = v ("peq_high_gain"); s.lpHz = v ("peq_lp");
+    s.corte24 = v ("peq_24db") > 0.5f ? 1.0f : 0.0f; s.midDin = v ("peq_mid_din") * 0.01f; s.mid2Din = v ("peq_mid2_din") * 0.01f;
+    s.inclinaDb = v ("peq_inclina"); s.nivelDb = v ("peq_level");
+    return s;
+}
+
+juce::Rectangle<float> CurvaViva::area() const { return getLocalBounds().toFloat().reduced (1.0f); }
+float CurvaViva::xDe (double hz) const { const auto a = area(); return a.getX() + a.getWidth() * (float) (std::log (hz / 20.0) / std::log (1000.0)); }
+double CurvaViva::hzDe (float x) const { const auto a = area(); return 20.0 * std::pow (1000.0, juce::jlimit (0.0f, 1.0f, (x - a.getX()) / a.getWidth())); }
+float CurvaViva::yDe (double db) const { const auto a = area(); return a.getCentreY() - (float) (juce::jlimit (-18.0, 18.0, db) / 18.0) * a.getHeight() * 0.5f; }
+
+juce::Point<float> CurvaViva::pontoDe (int i) const
+{
+    const auto& p = pontos()[(size_t) i];
+    const float folga = 9.0f * k;
+    const double db = p.ganho != nullptr ? proc.params.getRawParameterValue (p.ganho)->load() : -13.0;   // (os dois cortes ficam em baixo: não tapam os outros)
+    return { juce::jlimit (area().getX() + folga, area().getRight() - folga, xDe (proc.params.getRawParameterValue (p.freq)->load())), yDe (db) };
+}
+
+int CurvaViva::qualPonto (juce::Point<float> onde) const
+{
+    int melhor = -1;
+    float perto = 26.0f * k;
+    for (int i = 0; i < 6; ++i)
+        if (const float d = pontoDe (i).getDistanceFrom (onde); d < perto)
+        {
+            perto = d;
+            melhor = i;
+        }
+    return melhor;
+}
+
+void CurvaViva::escreve (const char* id, float valor)
+{
+    if (auto* q = proc.params.getParameter (id))
+        q->setValueNotifyingHost (q->convertTo0to1 (valor));
+}
+
+void CurvaViva::mouseDown (const juce::MouseEvent& e)
+{
+    pegado = locked ? -1 : qualPonto (e.position);
+    if (pegado < 0)
+        return;
+    for (const char* id : { pontos()[(size_t) pegado].freq, pontos()[(size_t) pegado].ganho })
+        if (id != nullptr)
+            proc.params.getParameter (id)->beginChangeGesture();
+    repaint();
+}
+
+void CurvaViva::mouseDrag (const juce::MouseEvent& e)
+{
+    if (pegado < 0 || e.getDistanceFromDragStart() < 3)
+        return;
+    const auto& p = pontos()[(size_t) pegado];
+    const auto faixa = proc.params.getParameterRange (p.freq);
+    escreve (p.freq, juce::jlimit (faixa.start, faixa.end, (float) hzDe (e.position.x)));
+    if (p.ganho != nullptr)
+    {
+        const float db = (area().getCentreY() - e.position.y) / (area().getHeight() * 0.5f) * 18.0f;
+        escreve (p.ganho, std::abs (db) < 0.5f ? 0.0f : juce::jlimit (-15.0f, 15.0f, db));   // prende nos 0 dB
+    }
+}
+
+void CurvaViva::mouseUp (const juce::MouseEvent&)
+{
+    if (pegado >= 0)
+        for (const char* id : { pontos()[(size_t) pegado].freq, pontos()[(size_t) pegado].ganho })
+            if (id != nullptr)
+                proc.params.getParameter (id)->endChangeGesture();
+    pegado = -1;
+    repaint();
+}
+
+void CurvaViva::mouseMove (const juce::MouseEvent& e)
+{
+    if (const int i = locked ? -1 : qualPonto (e.position); i != porCima)
+    {
+        porCima = i;
+        setMouseCursor (i >= 0 ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::NormalCursor);
+        repaint();
+    }
+}
+
+void CurvaViva::mouseExit (const juce::MouseEvent&) { porCima = -1; repaint(); }
+
+void CurvaViva::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    if (const int i = locked ? -1 : qualPonto (e.position); i >= 0)
+    {
+        const auto& p = pontos()[(size_t) i];
+        auto* q = proc.params.getParameter (p.ganho != nullptr ? p.ganho : p.freq);
+        q->beginChangeGesture();
+        q->setValueNotifyingHost (q->getDefaultValue());
+        q->endChangeGesture();
+    }
+}
+
+void CurvaViva::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
+{
+    const int i = locked ? -1 : qualPonto (e.position);
+    if (i < 0 || pontos()[(size_t) i].q == nullptr)
+        return;
+    auto* q = proc.params.getParameter (pontos()[(size_t) i].q);
+    q->beginChangeGesture();
+    q->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, q->getValue() + w.deltaY * 0.15f));
+    q->endChangeGesture();
+}
+
+void CurvaViva::procuraAspereza()
+{
+    procura = ! procura;
+    acha.comeca();
+    recadoAte = 0;
+    repaint();
+}
+
+void CurvaViva::refresh()
+{
+    const auto s = leitura();
+    const bool on = proc.params.getRawParameterValue ("peq_on")->load() > 0.5f;
+    bool mudou = std::memcmp (&s, &atual, sizeof (s)) != 0 || on != ligado;
+    atual = s;
+    ligado = on;
+    for (int i = 0; i < 2; ++i)
+    {
+        const bool din = (i == 0 ? s.midDin : s.mid2Din) > 0.0f;
+        const float a = din && on ? proc.getEqAtua (i) : 0.0f;
+        mudou = mudou || std::abs (a - atua[(size_t) i]) > 0.01f;
+        atua[(size_t) i] = a;
+    }
+    const double sr = proc.getSampleRate() > 0.0 ? proc.getSampleRate() : 48000.0;
+    if (const auto p = proc.escutaEq.le (som.data()); p != lido)
+    {
+        // A janela da procura só conta com som quase todo novo (senão a mesma nota contava muitas vezes).
+        const bool cheia = p - ultimaProcura >= (juce::uint32) fx::EscutaEq::tamanho * 9 / 10;
+        lido = p;
+        espectro.analisa (som.data(), sr, novo);
+        for (size_t b = 0; b < visto.size(); ++b)
+        {
+            const float antes = visto[b];
+            visto[b] = novo[b] > antes ? novo[b] : juce::jmax (novo[b], antes - 1.6f);   // sobe logo e desce devagar
+            mudou = mudou || std::abs (visto[b] - antes) > 0.3f;
+        }
+        if (procura && cheia)
+        {
+            ultimaProcura = p;
+            acha.junta (novo);
+            if (acha.feito() >= 1.0f)
+            {
+                procura = false;
+                const auto r = acha.resultado();
+                if (r.ha)
+                    proc.poeCorteDeAspereza (r);
+                recado = r.ha ? T ("Corte posto a {n} Hz").replace ("{n}", juce::String (juce::roundToInt (r.hz / 10.0f) * 10)) : T ("Nada a tirar: os agudos estão lisos");
+                recadoAte = juce::Time::getMillisecondCounter() + 5000;
+            }
+            mudou = true;
+        }
+    }
+    if (recadoAte != 0 && juce::Time::getMillisecondCounter() > recadoAte)
+    {
+        recadoAte = 0;
+        mudou = true;
+    }
+    if (mudou)
+        repaint();
+}
+
+void CurvaViva::paint (juce::Graphics& g)
+{
+    const auto a = area();
+    const double sr = proc.getSampleRate() > 0.0 ? proc.getSampleRate() : 48000.0;
+    g.setColour (fundo2);
+    g.fillRoundedRectangle (a, 6.0f * k);
+    juce::Graphics::ScopedSaveState guarda (g);
+    juce::Path molde;
+    molde.addRoundedRectangle (a, 6.0f * k);
+    g.reduceClipRegion (molde);
+    // As linhas: 100 Hz, 1 e 10 kHz e os 0 dB.
+    g.setColour (trk.withAlpha (0.8f));
+    for (const double hz : { 100.0, 1000.0, 10000.0 })
+        g.fillRect (juce::Rectangle<float> (xDe (hz), a.getY(), 1.0f, a.getHeight()));
+    g.fillRect (juce::Rectangle<float> (a.getX(), yDe (0.0), a.getWidth(), 1.0f));
+
+    g.setFont (letra (juce::jmax (8.5f, 9.5f * k), 500));
+    g.setColour (mut.withAlpha (0.8f));
+    for (const auto& [hz, nome] : { std::pair<double, const char*> { 100.0, "100" }, { 1000.0, "1k" }, { 10000.0, "10k" } })
+        g.drawText (nome, juce::Rectangle<float> (xDe (hz) + 3.0f * k, a.getBottom() - 14.0f * k, 30.0f * k, 12.0f * k), juce::Justification::centredLeft, false);
+
+    // Os sinos dinâmicos estão agora onde a guitarra os pôs.
+    auto agora = atual;
+    agora.midDb *= 1.0f - agora.midDin + agora.midDin * atua[0];
+    agora.mid2Db *= 1.0f - agora.mid2Din + agora.mid2Din * atua[1];
+
+    // O som: o que entra (apagado) e o que sai (na cor de destaque). De −84 a −12 dB, com 3 dB por oitava para uma guitarra ficar direita.
+    auto yDoSom = [&] (double db, double hz) { return juce::jmap ((float) juce::jlimit (0.0, 1.0, (db + 3.0 * std::log2 (hz / 1000.0) + 84.0) / 72.0), a.getBottom(), a.getY()); };
+    if (*std::max_element (visto.begin(), visto.end()) > -80.0f)
+        for (const bool sai : { false, true })
+        {
+            if (sai && ! ligado)
+                break;
+            juce::Path p;
+            p.startNewSubPath (a.getX(), a.getBottom());
+            for (int b = 0; b < fx::EspectroEq::bandas; ++b)
+            {
+                const double hz = fx::EspectroEq::hzDe (b);
+                p.lineTo (xDe (hz), yDoSom (visto[(size_t) b] + (sai ? fx::ParametricEq::responseDb (sr, agora, hz) : 0.0), hz));
+            }
+            p.lineTo (a.getRight(), a.getBottom());
+            p.closeSubPath();
+            g.setColour (sai ? colours::ac.withAlpha (0.26f) : mut.withAlpha (0.20f));
+            g.fillPath (p);
+        }
+
+    // A curva: onde pode chegar (fina, só com sinos dinâmicos) e onde está agora.
+    auto curva = [&] (const fx::ParametricEq::Settings& s)
+    {
+        juce::Path p;
+        for (float x = a.getX(); x <= a.getRight(); x += 2.0f)
+        {
+            const float y = yDe (fx::ParametricEq::responseDb (sr, s, hzDe (x)));
+            x == a.getX() ? p.startNewSubPath (x, y) : p.lineTo (x, y);
+        }
+        return p;
+    };
+    if (atual.midDin > 0.0f || atual.mid2Din > 0.0f)
+    {
+        g.setColour (mut.withAlpha (0.7f));
+        g.strokePath (curva (atual), juce::PathStrokeType (1.0f * k));
+    }
+    g.setColour (ligado ? colours::ac : mut);
+    g.strokePath (curva (agora), juce::PathStrokeType (2.0f * k, juce::PathStrokeType::curved));
+
+    const auto f = letra (juce::jmax (9.5f, 11.0f * k), 600);
+    g.setFont (f);
+    for (int i = 0; i < 6; ++i)
+    {
+        const auto c = pontoDe (i);
+        const bool vivo = i == pegado || i == porCima;
+        const float d = (vivo ? 17.0f : 14.0f) * k;
+        const auto r = juce::Rectangle<float> (d, d).withCentre (c);
+        g.setColour (fundo2);
+        g.fillEllipse (r);
+        g.setColour (ligado ? (vivo ? tx2 : colours::ac) : mut);
+        g.drawEllipse (r.reduced (0.75f * k), 1.5f * k);
+        g.setFont (letra (juce::jmax (8.0f, 9.0f * k), 700));
+        g.drawText (juce::String (i + 1), r, juce::Justification::centred, false);
+    }
+    // Em cima: o ponto em que se mexe, a procura, ou o recado.
+    juce::String linha;
+    if (procura)
+        linha = T ("Toca durante uns segundos…") + " " + juce::String (juce::roundToInt (acha.feito() * 100.0f)) + " %";
+    else if (recadoAte != 0)
+        linha = recado;
+    else if (const int i = pegado >= 0 ? pegado : porCima; i >= 0)
+    {
+        const auto& p = pontos()[(size_t) i];
+        const float hz = proc.params.getRawParameterValue (p.freq)->load();
+        linha = hz >= 1000.0f ? juce::String (hz / 1000.0f, 1) + " kHz" : juce::String (juce::roundToInt (hz)) + " Hz";
+        if (p.ganho != nullptr)
+        {
+            const float db = proc.params.getRawParameterValue (p.ganho)->load();
+            linha << "   " << (db > 0.0f ? "+" : "") << juce::String (db, 1) << " dB";
+        }
+        if (p.q != nullptr)
+            linha << "   Q " << juce::String (proc.params.getRawParameterValue (p.q)->load(), 1);
+    }
+    if (linha.isNotEmpty())
+    {
+        g.setFont (f);
+        const float w = juce::GlyphArrangement::getStringWidth (f, linha) + 14.0f * k;
+        const auto r = juce::Rectangle<float> (w, 18.0f * k).withCentre ({ a.getCentreX(), a.getY() + 12.0f * k });
+        g.setColour (fundo2.withAlpha (0.9f));
+        g.fillRoundedRectangle (r, 4.0f * k);
+        g.setColour (tx2);
+        g.drawText (linha, r, juce::Justification::centred, false);
+    }
+}
+
 juce::Rectangle<float> PassosSlicer::caixa (int i) const
 {
     // 16 colunas iguais, com um espaço maior a cada 4 (como no arpejador).
@@ -5447,6 +5750,7 @@ namespace
             s.midHz = v ("peq_mid_freq"); s.midDb = v ("peq_mid_gain"); s.midQ = v ("peq_mid_q");
             s.mid2Hz = v ("peq_mid2_freq"); s.mid2Db = v ("peq_mid2_gain"); s.mid2Q = v ("peq_mid2_q");
             s.highHz = v ("peq_high_freq"); s.highDb = v ("peq_high_gain"); s.lpHz = v ("peq_lp");
+            s.corte24 = v ("peq_24db") > 0.5f ? 1.0f : 0.0f; s.inclinaDb = v ("peq_inclina"); s.nivelDb = v ("peq_level");
             return s;
         }
         bool ligadoAgora() const { return proc.params.getRawParameterValue ("peq_on")->load() > 0.5f; }
@@ -5953,12 +6257,14 @@ namespace
                                                                          { "slicer_ao_tocar", "Recomeça ao tocar" }, { "slicer_meu", "Meu padrão" } } };
     else if (key == "PARAM EQ")
     {
-        e = { "peq_on", { { "peq_hp", "Passa-alto (no mínimo: desligado)" }, { "peq_low_freq", "Graves: frequência" },
-                                          { "peq_low_gain", "Graves" }, { "peq_mid_freq", "Médios: frequência" }, { "peq_mid_gain", "Médios" },
-                                          { "peq_mid_q", "Médios: Q (largura)" },
-                                          { "peq_mid2_freq", "Médios 2: frequência" }, { "peq_mid2_gain", "Médios 2" }, { "peq_mid2_q", "Médios 2: Q (largura)" },
-                                          { "peq_high_freq", "Agudos: frequência" },
-                                          { "peq_high_gain", "Agudos" }, { "peq_lp", "Passa-baixo (no máximo: desligado)" } } };
+        e = { "peq_on", { // (v1.23) Três páginas: os ganhos ao lado da curva; onde fica cada coisa; e o que mexe em tudo.
+                                          { "peq_low_gain", "Graves" }, { "peq_mid_gain", "Médios" }, { "peq_mid2_gain", "Médios 2" }, { "peq_high_gain", "Agudos" },
+                                          { "peq_hp", "Passa-alto (no mínimo: desligado)" }, { "peq_low_freq", "Graves: frequência" },
+                                          { "peq_mid_freq", "Médios: frequência" }, { "peq_mid_q", "Médios: Q (largura)" },
+                                          { "peq_mid2_freq", "Médios 2: frequência" }, { "peq_mid2_q", "Médios 2: Q (largura)" },
+                                          { "peq_high_freq", "Agudos: frequência" }, { "peq_lp", "Passa-baixo (no máximo: desligado)" },
+                                          { "peq_mid_din", "Médios: dinâmica" }, { "peq_mid2_din", "Médios 2: dinâmica" },
+                                          { "peq_inclina", "Inclinação" }, { "peq_level", "Nível" }, { "peq_24db", "Cortes de 24 dB" } } };
     }
     else if (key == "TREMOLO")      e = { "trem_on", { { "trem_modo", "Modo" }, { "trem_wave", "Onda" }, { "trem_sync", "Sincronia" },
                                                                        { "trem_rate", "Velocidade (livre)" }, { "trem_depth", "Profundidade" },
@@ -6317,6 +6623,7 @@ void PainelPropriedades::mostra (const juce::String& novo)
     passosArp.reset();
     passosSlicer.reset();
     barraWah.reset();
+    curvaViva.reset();
     paginaArp.reset();
     visorNam.reset();
     ruido = {};
@@ -6335,16 +6642,21 @@ void PainelPropriedades::mostra (const juce::String& novo)
         barraWah = std::make_unique<BarraWah> (proc);
         addAndMakeVisible (*barraWah);
     }
-    if (id == "ARPEJO" || id == "DELAY" || id == "REVERB" || id == "AUTO-WAH")
+    if (id == "PARAM EQ" && ! compacto)
+    {
+        curvaViva = std::make_unique<CurvaViva> (proc);
+        addAndMakeVisible (*curvaViva);
+    }
+    if (id == "ARPEJO" || id == "DELAY" || id == "REVERB" || id == "AUTO-WAH" || id == "PARAM EQ")
     {
         // (v1.22: também o Delay) Se os botões não chegam aos 44 px, vão a duas páginas e este botão troca de uma para a outra.
         paginaArp = std::make_unique<PilulaTexto> (juce::String::fromUTF8 ("MAIS ›"));
         paginaArp->botao = true;
-        paginaArp->setComponentID (id == "DELAY" ? "delay_pagina:" : id == "REVERB" ? "reverb_pagina:" : id == "AUTO-WAH" ? "awah_pagina:" : "arp_pagina:");
+        paginaArp->setComponentID (id == "DELAY" ? "delay_pagina:" : id == "REVERB" ? "reverb_pagina:" : id == "AUTO-WAH" ? "awah_pagina:" : id == "PARAM EQ" ? "peq_pagina:" : "arp_pagina:");
         paginaArp->onClick = [this]
         {
-            auto& vista = id == "DELAY" ? paginaDelayVista : id == "REVERB" ? paginaReverbVista : id == "AUTO-WAH" ? paginaWahVista : paginaArpVista;
-            vista = 1 - vista;
+            auto& vista = id == "DELAY" ? paginaDelayVista : id == "REVERB" ? paginaReverbVista : id == "AUTO-WAH" ? paginaWahVista : id == "PARAM EQ" ? paginaEqVista : paginaArpVista;
+            vista = (vista + 1) % (id == "PARAM EQ" ? 3 : 2);
             resized();
             repaint();
         };
@@ -6642,6 +6954,23 @@ void PainelPropriedades::mostra (const juce::String& novo)
         addAndMakeVisible (*igualar);
         acoes.push_back (std::move (igualar));
     }
+    if (id == "PARAM EQ" && ! compacto)
+    {
+        auto achar = std::make_unique<PilulaTexto> ("ACHAR ASPEREZA");
+        achar->peso = 800;
+        achar->setComponentID ("peq_achar:");
+        achar->onClick = [this]
+        {
+            if (curvaViva != nullptr && ! locked)
+            {
+                paginaEqVista = 0;
+                resized();
+                curvaViva->procuraAspereza();
+            }
+        };
+        addAndMakeVisible (*achar);
+        acoes.push_back (std::move (achar));
+    }
     if (id == "PEDAL NAM")
     {
         // (v1.06) O modelo numa caixa como a do amp: tocar abre a lista dos pedais, ‹ › passam ao anterior e ao seguinte.
@@ -6754,6 +7083,15 @@ void PainelPropriedades::refazVozes()
         }
     }
     // (v1.23) O Auto-wah: em vez do tipo de filtro, os sons prontos. Os ajustes do filtro estão em «MAIS ›».
+    if (id == "PARAM EQ" && ! compacto)
+    {
+        seletor = std::make_unique<SeletorRotativo>();
+        for (const auto& s : BactoneProcessor::sonsEq())
+            seletor->nomes.add (s.nome);
+        seletor->escolhido = proc.somEqAgora();
+        seletor->onEscolhe = [this] (int i) { proc.aplicaSomEq (i); };
+        addAndMakeVisible (*seletor);
+    }
     if (id == "AUTO-WAH" && ! compacto)
     {
         seletor = std::make_unique<SeletorRotativo>();
@@ -7065,6 +7403,16 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
     {
         passosSlicer->locked = locked;
         passosSlicer->refresh();
+    }
+    if (curvaViva != nullptr)
+    {
+        curvaViva->locked = locked;
+        curvaViva->refresh();
+        if (const int som = proc.somEqAgora(); seletor != nullptr && seletor->escolhido != som)
+        {
+            seletor->escolhido = som;
+            seletor->repaint();
+        }
     }
     if (barraWah != nullptr)
     {
@@ -7552,22 +7900,22 @@ void PainelPropriedades::resized()
             vistos.push_back (kn.get());
         if (paginaArp != nullptr)
         {
-            const bool cabem = id != "AUTO-WAH" && (float) a.getWidth() / (float) knobs.size() - 22.0f >= 44.0f;
+            const bool cabem = id != "AUTO-WAH" && id != "PARAM EQ" && (float) a.getWidth() / (float) knobs.size() - 22.0f >= 44.0f;
             // (v1.22) No Delay a 1.ª página são os nove de sempre; na 2.ª, a Modulação e a 2.ª cabeça.
             const size_t primeiros = id == "DELAY" ? 9 : id == "AUTO-WAH" ? 4 : 8;
-            const int vista = id == "DELAY" ? paginaDelayVista : id == "REVERB" ? paginaReverbVista : id == "AUTO-WAH" ? paginaWahVista : paginaArpVista;
+            const int vista = id == "DELAY" ? paginaDelayVista : id == "REVERB" ? paginaReverbVista : id == "AUTO-WAH" ? paginaWahVista : id == "PARAM EQ" ? paginaEqVista : paginaArpVista;
             paginaArp->setVisible (! cabem);
             if (! cabem && knobs.size() > primeiros)
             {
                 vistos.clear();
                 for (size_t i = 0; i < knobs.size(); ++i)
                 {
-                    const bool nesta = vista == 0 ? i < primeiros : i >= primeiros;
+                    const bool nesta = id == "PARAM EQ" ? (i < 4 ? 0 : i < 12 ? 1 : 2) == vista : vista == 0 ? i < primeiros : i >= primeiros;
                     knobs[i]->setVisible (nesta);
                     if (nesta)
                         vistos.push_back (knobs[i].get());
                 }
-                paginaArp->texto = juce::String::fromUTF8 (vista == 0 ? "MAIS ›" : "‹ VOLTAR");
+                paginaArp->texto = juce::String::fromUTF8 (vista == 0 || (id == "PARAM EQ" && vista == 1) ? "MAIS ›" : "‹ VOLTAR");
                 paginaArp->px = 12.0f * k;
                 const int wP = paginaArp->larguraPara() + juce::roundToInt (12.0f * k);
                 if (passosArp != nullptr)
@@ -7579,6 +7927,19 @@ void PainelPropriedades::resized()
                 }
                 else   // (o Delay: no canto de cima, à direita, por cima dos botões)
                     paginaArp->setBounds (direita.getRight() - wP, juce::roundToInt (5.0f * k), wP, juce::roundToInt (26.0f * k));
+                if (curvaViva != nullptr)
+                {
+                    // A curva ocupa o que os quatro botões não precisam; nas outras páginas são só botões.
+                    curvaViva->k = k;
+                    curvaViva->setVisible (vista == 0);
+                    if (vista == 0)
+                    {
+                        const int wB = juce::roundToInt (juce::jmax (4.0f * 67.0f, 4.0f * 78.0f * k));
+                        curvaViva->setBounds (juce::Rectangle<int>::leftTopRightBottom (direita.getX() - juce::roundToInt (8.0f * k), juce::roundToInt (12.0f * k),
+                                                                                       a.getRight() - wB - juce::roundToInt (8.0f * k), r.getHeight() - juce::roundToInt (12.0f * k)));
+                        a = a.removeFromRight (wB);
+                    }
+                }
                 if (barraWah != nullptr)
                 {
                     barraWah->k = k;

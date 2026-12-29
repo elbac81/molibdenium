@@ -1305,6 +1305,7 @@ namespace
 #include "TesteArtigos.h"
 #include "TesteColunaLuxo.h"
 #include "TesteCompressorModos.h"
+#include "TesteEqLuxo.h"
 #include "TesteCustoNam.h"
 #include "TesteNamRapido.h"
 #include "TesteCaptura.h"
@@ -1696,6 +1697,13 @@ int main (int argc, char** argv)
         medePedais::mede (quais);
         return 0;
     }
+    // BactoneTeste --eq (v1.23).
+    if (argc >= 2 && juce::String (argv[1]) == "--eq")
+    {
+        testaEqLuxo (sr, bloco);
+        return falhas == 0 ? 0 : 1;
+    }
+
     // BactoneTeste --compressor-modos (v1.23).
     if (argc >= 2 && juce::String (argv[1]) == "--compressor-modos")
     {
@@ -10674,6 +10682,7 @@ int main (int argc, char** argv)
             { "auto-wah",    { { "awah_on", 1.0f } } },
             { "pitch",       { { "pitch_on", 1.0f } } },
             { "slicer",      { { "slicer_on", 1.0f } } },
+            { "EQ paramétrico dinâmico", { { "peq_on", 1.0f }, { "peq_mid_gain", -6.0f }, { "peq_mid2_gain", -6.0f }, { "peq_mid_din", 100.0f }, { "peq_mid2_din", 100.0f }, { "peq_24db", 1.0f }, { "peq_hp", 90.0f }, { "peq_inclina", 2.0f } } },
             { "compressor Bandas", { { "comp_on", 1.0f }, { "comp_modo", 4.0f } } },
             { "coluna com cortes, cone, sala e dobra", { { "cab_lowcut", 90.0f }, { "cab_highcut", 7000.0f }, { "cab_cone", 50.0f }, { "cab_sala", 50.0f }, { "cab_dobra", 80.0f } } },
             { "phaser Sobe sem fim, 12 vales", { { "phaser_on", 1.0f }, { "phaser_modo", 3.0f }, { "phaser_andares", 3.0f } } },
@@ -10736,7 +10745,7 @@ int main (int argc, char** argv)
                                      "awah_sens", "awah_freq", "awah_q", "awah_type", "awah_dir", "pitch_semi", "pitch_cents", "pitch_mix",
                                      "slicer_div", "slicer_pattern", "slicer_smooth",
                                      "delay_mod", "delay_modrate", "delay_cabeca2", "delay_cabeca2_nivel", "delay_tipo", "boost_voz", "boost_tight", "boost_cor",
-                                     "chorus_modo", "chorus_lowcut", "trem_simetria", "trem_dinamica", "comp_modo", "awah_mix", "awah_cor", "awah_controlo", "reverb_mod", "reverb_graves",
+                                     "chorus_modo", "chorus_lowcut", "trem_simetria", "trem_dinamica", "comp_modo", "peq_24db", "peq_inclina", "peq_level", "awah_mix", "awah_cor", "awah_controlo", "reverb_mod", "reverb_graves",
                                      "phaser_modo", "phaser_andares", "slicer_meu", "slicer_p3", "synth_wave", "synth_polos", "synth_detune", "oct_ataque", "oct_detune",
                                      "loop_reverse", "loop_desgaste", "loop_saida", "cab_lowcut", "cab_highcut", "cab_cone", "cab_sala", "cab_dobra" };
             for (int b = 0; b < 1500; ++b)
@@ -11856,6 +11865,7 @@ int main (int argc, char** argv)
             testaColunaLuxo (sr, bloco);
             testaSonsWah (sr, bloco);
             testaModosDoCompressor (sr, bloco);
+            testaEqLuxo (sr, bloco);
         }
 
         {

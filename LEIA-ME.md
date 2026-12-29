@@ -13,6 +13,12 @@ histórico do git. Ficam no programa de testes as opções que ele usava (`--map
 
 Pedido: «avança com o chorus e os outros todos» (Chorus, Univibe, Tremolo e Reverb). Os botões novos deixam de origem o som como estava.
 
+- **EQ paramétrico refeito** («vamos fazer o melhor possível, com toda a informação, sem violar IPs»; 29/12): na gaveta, a **curva viva**
+  (`CurvaViva`: seis pontos que se arrastam, a roda muda o Q, dois toques repõem; por trás, o som que entra e o que sai), **seis sons prontos**
+  (`sonsEq`), **médios dinâmicos** (`peq_mid_din`, `peq_mid2_din`: o sino abre quando a zona dele passa a média dos últimos 6 s; sem limiar),
+  **cortes de 24 dB** (`peq_24db`), **Inclinação** (`peq_inclina`, à volta dos 700 Hz), **Nível** (`peq_level`) e **Achar aspereza**
+  (`Source/EqEspectro.h`). Três páginas: ganhos, frequências, o resto. Fontes e medidas em `docs/dsp/11-eq-parametrico-v1.23.md`; testes em
+  `Testes/TesteEqLuxo.h` (`BactoneTeste --eq`).
 - **Compressor: cinco modos** («melhora outro pedal, estuda o panorama e traz o topo da tecnologia»; 29/12; `comp_modo`,
   `Source/CompressorModos.h`): **Limpo** (o `fx::Compressor` de sempre, amostra a amostra), **Ótico**, **FET**, **Clássico** e **Bandas** (três
   faixas, cortes a 220 e 1800 Hz). O seletor fica por baixo do nome; os oito botões valem em todos, à volta do que é natural em cada um (com

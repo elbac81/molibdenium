@@ -10,6 +10,7 @@
 #include "PatchesProntos.h"
 #include "ColunaLuxo.h"
 #include "CompressorModos.h"
+#include "EqEspectro.h"
 #include "Biblioteca.h"
 #include "Arpejador.h"
 #include "Pedais.h"
@@ -205,6 +206,14 @@ public:
     void aplicaSomWah (int indice);
     int somWahAgora() const;        // o que está posto, ou -1
     bool wahDeOrigem() const;       // ninguém mexeu em nenhum botão dele
+    // (v1.23) Os sons prontos do EQ paramétrico (o mesmo molde do Auto-wah).
+    static const std::vector<SomWah>& sonsEq();
+    void aplicaSomEq (int indice);
+    int somEqAgora() const;
+    float getEqAtua (int sino) const { return parametricEq.getAtua (sino); }
+    void poeCorteDeAspereza (const fx::AchaAspereza::Resultado& r);   // no segundo sino, dinâmico
+    fx::EscutaEq escutaEq;
+
     float getWahAbertura() const { return wahAbertura.load(); }   // 0..1, onde vai o filtro; -1 desligado
     float igualarNivelOd (float nivel, float diferencaDb) const   // o Nível novo para tirar diferencaDb
     {

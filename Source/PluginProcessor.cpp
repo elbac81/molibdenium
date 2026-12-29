@@ -1061,6 +1061,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("cab_dobra", "Coluna Dobra", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
     // v1.23: os modos do Compressor (de origem o Limpo, o de sempre).
     layout.add (choice ("comp_modo", "Compressor Modo", StringArray { "Limpo", String::fromUTF8 ("Ótico"), "FET", String::fromUTF8 ("Clássico"), "Bandas" }, 0));
+    // v1.23: o EQ paramétrico. De origem, tudo como antes.
+    layout.add (ranged ("peq_mid_din", juce::String::fromUTF8 ("EQ paramétrico Médios dinâmicos").toRawUTF8(), { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
+    layout.add (ranged ("peq_mid2_din", juce::String::fromUTF8 ("EQ paramétrico Médios 2 dinâmicos").toRawUTF8(), { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
+    layout.add (ranged ("peq_inclina", juce::String::fromUTF8 ("EQ paramétrico Inclinação").toRawUTF8(), { -6.0f, 6.0f, 0.1f }, 0.0f, "dB"));
+    layout.add (ranged ("peq_level", juce::String::fromUTF8 ("EQ paramétrico Nível").toRawUTF8(), { -15.0f, 15.0f, 0.1f }, 0.0f, "dB"));
+    layout.add (toggle ("peq_24db", juce::String::fromUTF8 ("EQ paramétrico Cortes de 24 dB").toRawUTF8(), false));
     layout.add (ranged ("loop_saida", "Loop Desvanecer ao parar", { 0.0f, 10.0f, 0.1f }, 0.0f, "s"));
     layout.add (ranged ("reverb_graves", "Reverb Graves", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     return layout;
@@ -3735,6 +3741,64 @@ int BactoneProcessor::somWahAgora() const
     }
     return -1;
 }
+// (v1.23) Os sons prontos do EQ paramétrico, para depois do amp: põem os botões todos. O nível compensa o que cada um tira ou junta, menos
+// no Solo, que é para sobressair.
+const std::vector<BactoneProcessor::SomWah>& BactoneProcessor::sonsEq()
+{
+    struct B { float hp, gHz, g, mHz, m, mQ, mDin, nHz, n, nQ, nDin, aHz, a, lp, inclina, nivel, c24; };
+    auto som = [] (const char* nome, B b)
+    {
+        return SomWah { juce::String::fromUTF8 (nome), { { "peq_hp", b.hp }, { "peq_low_freq", b.gHz }, { "peq_low_gain", b.g }, { "peq_mid_freq", b.mHz }, { "peq_mid_gain", b.m }, { "peq_mid_q", b.mQ },
+                                                         { "peq_mid_din", b.mDin }, { "peq_mid2_freq", b.nHz }, { "peq_mid2_gain", b.n }, { "peq_mid2_q", b.nQ }, { "peq_mid2_din", b.nDin },
+                                                         { "peq_high_freq", b.aHz }, { "peq_high_gain", b.a }, { "peq_lp", b.lp }, { "peq_inclina", b.inclina }, { "peq_level", b.nivel }, { "peq_24db", b.c24 } } };
+    };
+    //                                              corte  graves       médios              din.   médios 2             din.   agudos        corte     incl. nível 24
+    static const std::vector<SomWah> lista {
+        som ("Plano",        { 20.0f, 100.0f, 0.0f,  800.0f, 0.0f, 1.0f,  0.0f, 2000.0f, 0.0f, 1.0f,  0.0f, 4000.0f, 0.0f, 20000.0f, 0.0f, 0.0f, 0.0f }),
+        som ("Sem lama",     { 90.0f, 100.0f, 0.0f,  300.0f, -4.5f, 1.0f, 40.0f, 2500.0f, 1.5f, 0.8f, 0.0f, 4000.0f, 0.0f, 20000.0f, 0.0f, 0.6f, 0.0f }),
+        som ("Sem aspereza", { 20.0f, 100.0f, 0.0f,  800.0f, 0.0f, 1.0f,  0.0f, 3200.0f, -7.0f, 1.4f, 70.0f, 6000.0f, -1.5f, 9000.0f, 0.0f, 0.4f, 0.0f }),
+        som ("Solo",         { 90.0f, 100.0f, 0.0f,  900.0f, 5.0f, 0.8f,  0.0f, 2600.0f, 2.0f, 1.0f,  0.0f, 4000.0f, 0.0f, 10000.0f, 0.0f, 0.0f, 0.0f }),
+        som ("Cavado",       { 60.0f, 110.0f, 3.0f,  600.0f, -6.0f, 0.8f, 0.0f, 2000.0f, 0.0f, 1.0f,  0.0f, 3500.0f, 2.5f, 20000.0f, 0.0f, 3.0f, 0.0f }),
+        som ("Telefone",     { 400.0f, 100.0f, 0.0f, 1300.0f, 6.0f, 1.0f, 0.0f, 2000.0f, 0.0f, 1.0f,  0.0f, 4000.0f, 0.0f, 3000.0f, 0.0f, -2.0f, 1.0f }) };
+    return lista;
+}
+void BactoneProcessor::aplicaSomEq (int indice)
+{
+    if (indice < 0 || indice >= (int) sonsEq().size())
+        return;
+    for (const auto& [id, v] : sonsEq()[(size_t) indice].valores)
+        if (auto* p = params.getParameter (id))
+        {
+            p->beginChangeGesture();
+            p->setValueNotifyingHost (p->convertTo0to1 (v));
+            p->endChangeGesture();
+        }
+}
+int BactoneProcessor::somEqAgora() const
+{
+    for (int i = 0; i < (int) sonsEq().size(); ++i)
+    {
+        bool este = true;
+        for (const auto& [id, v] : sonsEq()[(size_t) i].valores)
+            if (este && juce::String (id) != "peq_level")
+                este = std::abs (params.getParameter (id)->getValue() - params.getParameter (id)->convertTo0to1 (v)) < 0.004f;
+        if (este)
+            return i;
+    }
+    return -1;
+}
+void BactoneProcessor::poeCorteDeAspereza (const fx::AchaAspereza::Resultado& r)
+{
+    const std::pair<const char*, float> valores[] { { "peq_mid2_freq", r.hz }, { "peq_mid2_gain", r.corteDb }, { "peq_mid2_q", r.q }, { "peq_mid2_din", 50.0f }, { "peq_on", 1.0f } };
+    for (const auto& [id, v] : valores)
+        if (auto* p = params.getParameter (id))
+        {
+            p->beginChangeGesture();
+            p->setValueNotifyingHost (p->convertTo0to1 (v));
+            p->endChangeGesture();
+        }
+}
+
 bool BactoneProcessor::wahDeOrigem() const
 {
     for (const auto& [id, v] : sonsWah().front().valores)
@@ -4684,6 +4748,12 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 peq.highHz = v ("peq_high_freq");
                 peq.highDb = v ("peq_high_gain");
                 peq.lpHz = v ("peq_lp");
+                peq.corte24 = v ("peq_24db") > 0.5f ? 1.0f : 0.0f;
+                peq.midDin = v ("peq_mid_din") * 0.01f;
+                peq.mid2Din = v ("peq_mid2_din") * 0.01f;
+                peq.inclinaDb = v ("peq_inclina");
+                peq.nivelDb = v ("peq_level");
+                escutaEq.junta (mono.getChannelPointer (0), numSamples);
                 parametricEq.process (mono.getChannelPointer (0), numSamples, v ("peq_on") > 0.5f, peq);
             }
         }
