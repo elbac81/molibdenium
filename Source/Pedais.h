@@ -162,6 +162,48 @@ namespace fx
     // silêncio). Cada voz e o corte entram e saem em ~6 ms, para se poderem tocar ao ritmo.
     // Os motores continuam a ouvir a guitarra uns segundos depois de tudo desligado: uma voz que
     // volta logo a seguir não começa do zero.
+    // (v1.23) Uma nota tocada: o nível salta para mais de 1,6 vezes o que vinha a soar (os números do Slicer, acertados com uma DI).
+    class Palhetada
+    {
+    public:
+        void prepare (double sampleRate)
+        {
+            auto coef = [sampleRate] (double s) { return 1.0f - (float) std::exp (-1.0 / (s * sampleRate)); };
+            desce = coef (0.05); lentoSobe = coef (0.03); lentoDesce = coef (0.06);
+            minimo = (int) (0.08 * sampleRate);
+            reset();
+        }
+        void reset() { env = lento = 0.0f; desde = 0; }
+        bool push (float x)
+        {
+            const float a = std::abs (x);
+            env = a > env ? a : env + desce * (a - env);
+            lento += (env > lento ? lentoSobe : lentoDesce) * (env - lento);
+            desde = juce::jmin (desde + 1, 1 << 30);
+            if (env < 0.005f || env < 1.6f * lento || desde < minimo)
+                return false;
+            desde = 0;
+            return true;
+        }
+    private:
+        float env = 0.0f, lento = 0.0f, desce = 0.0f, lentoSobe = 0.0f, lentoDesce = 0.0f;
+        int desde = 0, minimo = 0;
+    };
+
+    // (v1.23) Uma cópia do som desafinada uns cents: duas leituras de um atraso que anda devagar, cada uma a entrar enquanto a outra
+    // salta para trás (30 ms). A tão pouca distância os saltos não se ouvem; o que se ouve são as duas vozes a bater.
+    class Desafinada
+    {
+    public:
+        void prepare (double sampleRate);
+        void reset() { std::fill (som.begin(), som.end(), 0.0f); fase = 0.0; }
+        float process (float x, float cents);
+    private:
+        double rate = 48000.0, fase = 0.0;
+        std::vector<float> som;
+        int pos = 0;
+    };
+
     class Octaver
     {
     public:
@@ -175,6 +217,8 @@ namespace fx
             bool abaixo = false, acima = false, corte = false;
             float nivelAbaixo = 0.6f, nivelAcima = 0.6f, direto = 0.8f;   // 0..1
             Mode modo = Mode::classic;
+            float ataque = 0.0f;        // (v1.23) segundos: as oitavas entram devagar a cada nota (0: logo, como sempre)
+            float desafina = 0.0f;      // (v1.23) cents: uma cópia das oitavas ligeiramente ao lado, a engrossar (0: nada)
         };
 
         void prepare (double sampleRate);
@@ -224,6 +268,11 @@ namespace fx
         float out1 = 0.0f, out2 = 0.0f, outCoef = 0.0f;   // os dois passa-baixos do Clássico
         juce::SmoothedValue<float> octaveLevel, upLevel, dryLevel;
         juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> gateDown, gateUp, gateCut;
+        Palhetada palheta;
+        Desafinada copia;
+        float cresce = 1.0f;        // o Ataque: 0 a 1
+        int aFechar = 0;            // a nota nova: as oitavas saem em 4 ms e só depois crescem
+        juce::SmoothedValue<float> desafinaNow;
         juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> modoFade;   // (v1.03) mudar de modo: as oitavas saem e voltam
     };
 
@@ -818,6 +867,18 @@ namespace fx
     public:
         static constexpr int stages = 12;   // o máximo de andares
         static constexpr std::array<int, 4> opcoesAndares { 4, 6, 8, 12 };
+        // (v1.23) Como varre:
+        //   Moderno   - o de sempre, em oitavas à volta do Centro.
+        //   Clássico  - como um pedal de quatro JFET dos anos 70 medido por Eichas, Fink, Holters e Zölzer (DAFx-14): a frequência dos andares
+        //               segue a condutância dos JFET, que é direita com a tensão do oscilador: anda em hertz, não em oitavas (demora-se em
+        //               cima e passa depressa em baixo), com as pontas curvas e a descida mais longa do que a subida. Com a Profundidade
+        //               toda e o Centro nos 600 Hz, os andares vão de 200 a 1200 Hz (o vale de cima de ~0,5 a 2,9 kHz, como no artigo).
+        //   Vibrato   - só o som dos andares, sem o direto: em vez de vales, a altura a mexer.
+        //   Sobe/Desce sem fim - o «barberpole» de Esqueda, Välimäki e Parker (DAFx-15): vales espalhados por igual ao longo de sete oitavas e
+        //               meia que andam sempre para o mesmo lado; nascem e morrem nas pontas com um cosseno levantado, e nunca se ouve o
+        //               recomeço. Uma volta é um vale chegar ao lugar do seguinte. Andares: quantos vales; Ressonância: picos entre eles.
+        enum Modo { moderno = 0, classico, vibrato, sobeSemFim, desceSemFim };
+        static float voltaClassica (float fase);   // 0 a 1 ao longo de uma volta (pública para os testes)
         // (v1.03) O acerto de volume (+3,8 dB): a soma do direto com os passa-tudo cava vales e baixava o som
         // 2,3 a 4,4 dB, conforme os botões (mais com os de origem); medido com uma DI e a guitarra sintética num amp.
         static constexpr float ganho = 1.55f;
@@ -828,7 +889,7 @@ namespace fx
                       int andares = 4, float centroHz = 600.0f) { process (data, nullptr, numSamples, on, rateHz, depth, feedback, andares, centroHz, 0.0f); }
         // (v1.11) Em estéreo: mid e side (L = mid + side, R = mid - side; side pode ser nullptr). Cada lado passa pelos seus andares; a Largura (0 a
         // 1) desencontra-lhes as voltas, até meia volta. Com 0 e sem nada no side, é o de sempre, amostra a amostra.
-        void process (float* mid, float* side, int numSamples, bool on, float rateHz, float depth, float feedback, int andares, float centroHz, float largura, float cor = 0.0f);
+        void process (float* mid, float* side, int numSamples, bool on, float rateHz, float depth, float feedback, int andares, float centroHz, float largura, float cor = 0.0f, int modo = moderno);
         // (v1.11) A Cor (0 a 1): os FET dos andares dobram, o varrimento vai mais longe e anda por igual (triangular), e a Ressonância chega
         // mais acima sem rebentar (a realimentação também dobra). A 0 é o de sempre.
         bool isActive() const { return bypass.isActive(); }   // ligado ou a sair (a rampa)
@@ -837,6 +898,14 @@ namespace fx
         double rate = 48000.0, phase = 0.0;
         Bypass bypass;
         juce::SmoothedValue<float> rateNow, depthNow, fbNow, centroNow;
+        // Sem fim: vales (0) e picos (1), cada um um filtro de estado variável cujo ganho no centro vai de 1 (nada) ao pedido.
+        struct Banda { float ic1 = 0.0f, ic2 = 0.0f, g = 0.1f, menos = 0.0f; };
+        struct Escada { std::array<std::array<Banda, stages>, 2> bandas {}; std::array<double, 2> onde { -1.0, -1.0 }; };
+        std::array<Escada, 2> escadas;
+        void afinaEscada (Escada&, double fase, bool sobe, float centro, float prof, float fb) const;
+        float passaEscada (Escada&, float x, float cor) const;
+        int modoSoa = moderno;
+        float modoPeso = 1.0f;       // trocar de modo: o efeito sai em 10 ms, troca, e volta a entrar
         struct Lado
         {
             std::array<float, stages> x1 {}, y1 {};
@@ -848,6 +917,7 @@ namespace fx
         bool aDois = false, afastados = false;   // afastados: os dois lados ainda não estão a dar o mesmo (só então se volta ao mono, senão estala)
         juce::SmoothedValue<float> larguraNow, corNow;
         float coefDe (float centro, float prof, double fase, float cor) const;
+        float kDaEscada = 1.0f;
         float passa (Lado&, float x, float a, float fb, float w, int corre, float cor) const;
         static float fbDaCor (float fb, float cor) { return juce::jmin (0.9f, fb * (1.0f + 0.2f * cor) + 0.3f * cor); }
         float volumeCor = 1.0f;   // a ressonância da Cor sobe o volume: o que se lhe tira
@@ -1154,6 +1224,11 @@ namespace fx
     {
     public:
         static constexpr int numPadroes = 12;   // (v1.12; antes 6)
+        // (v1.23) O padrão desenhado por quem toca: 16 passos, cada um com o seu volume (0 a 1). Pede-se com o número 'meu'.
+        static constexpr int meu = numPadroes;
+        using Niveis = std::array<float, 16>;
+        void setMeu (const Niveis& n) { niveisMeu = n; }
+        static Niveis niveisDe (int padraoN);    // os dos padrões feitos: 0 ou 1
         enum Forma { corte = 0, decaimento = 1, crescendo = 2 };
         static constexpr float fundoForma = 0.15f;   // onde acaba o Decaimento (e começa o Crescendo)
         static const char* padrao (int p);          // os passos ("x" soa, "." cala)
@@ -1166,6 +1241,7 @@ namespace fx
         // (v1.12) duracao: a parte de cada passo que soa (0,1 a 1; 1 = o passo todo, o de sempre). Com menos, cada passo fecha antes
         // do fim, mesmo com outro que soa a seguir: notas mais curtas e secas.
         static float ganhoMedio (int padraoN, float depth, int forma = corte, float duracao = 1.0f);   // o acerto de volume (linear)
+        static float ganhoMedio (const Niveis&, float depth, int forma);
         static float envolvente (int forma, float dentro);   // a forma num passo que soa (dentro: 0 a 1)
         int getPasso() const { return (int) passoPos; }
         // (v1.08) Antes do process() de cada bloco. A guitarra à entrada da fila; 'forca': o nível a que se costuma tocar.
@@ -1175,6 +1251,7 @@ namespace fx
         bool isActive() const { return bypass.isActive(); }
 
     private:
+        Niveis niveisMeu {};
         double rate = 48000.0, passoPos = 0.0;
         double preso = -1.0;
         float env = 0.0f, envDesce = 0.0f;

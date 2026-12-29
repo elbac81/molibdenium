@@ -31,9 +31,44 @@ void Octaver::prepare (double sampleRate)
     grave.prepare (sampleRate);
     naturalUp.prepare (sampleRate, 2.0);
     portaCoef = onePoleCoef (100.0, sampleRate);
+    palheta.prepare (sampleRate);
+    copia.prepare (sampleRate);
+    desafinaNow.reset (sampleRate, 0.05);
+    desafinaNow.setCurrentAndTargetValue (0.0f);
     running = false;
     idleSamples = 0;
     reset();
+}
+
+void Desafinada::prepare (double sampleRate)
+{
+    rate = sampleRate;
+    som.assign ((size_t) juce::nextPowerOfTwo ((int) (0.04 * sampleRate) + 4), 0.0f);
+    pos = 0;
+    fase = 0.0;
+}
+
+float Desafinada::process (float x, float cents)
+{
+    const int mascara = (int) som.size() - 1;
+    som[(size_t) pos] = x;
+    const double janela = 0.03 * rate;
+    // Ler mais depressa do que se escreve: o atraso encolhe 'razão - 1' amostras por amostra.
+    fase -= (std::exp2 ((double) cents / 1200.0) - 1.0) / janela;
+    fase -= std::floor (fase);
+    auto le = [&] (double f)
+    {
+        const double atraso = 1.0 + f * janela;
+        const int a = (int) atraso;
+        const float t = (float) (atraso - a);
+        const float s0 = som[(size_t) ((pos - a) & mascara)], s1 = som[(size_t) ((pos - a - 1) & mascara)];
+        return s0 + t * (s1 - s0);
+    };
+    const double outra = fase < 0.5 ? fase + 0.5 : fase - 0.5;
+    const float s = std::sin (juce::MathConstants<float>::pi * (float) fase);
+    const float y = s * s * le (fase) + (1.0f - s * s) * le (outra);
+    pos = (pos + 1) & mascara;
+    return y;
 }
 
 void Octaver::reset()
@@ -74,6 +109,10 @@ void Octaver::resetEngines()
     out1 = out2 = 0.0f;
     grave.reset();
     naturalUp.reset();
+    palheta.reset();
+    copia.reset();
+    cresce = 1.0f;
+    aFechar = 0;
 }
 
 void Octaver::process (float* d, int n, const Vozes& v)
@@ -116,6 +155,10 @@ void Octaver::process (float* d, int n, const Vozes& v)
     upLevel.setTargetValue (v.nivelAcima);
     dryLevel.setTargetValue (v.direto);
     const bool classico = modo == Mode::classic;
+    desafinaNow.setTargetValue (juce::jlimit (0.0f, 30.0f, v.desafina));
+    // O Ataque: a cada nota as oitavas saem em 4 ms e voltam a crescer (com a curva de um seno ao quadrado) no tempo pedido.
+    const bool devagar = v.ataque > 0.005f;
+    const float passoCresce = 1.0f / ((devagar ? v.ataque : 0.02f) * (float) rate), passoFecha = 1.0f / (0.004f * (float) rate);
 
     for (int i = 0; i < n; ++i)
     {
@@ -156,13 +199,39 @@ void Octaver::process (float* d, int n, const Vozes& v)
         // e ligar o pedal não deve mexer no quanto o modelo distorce. O corte tira o som direto:
         // ficam só as oitavas, ao mesmo volume; sem nenhuma, o silêncio.
         const float dryNow = dryLevel.getNextValue() * (1.0f - gateCut.getNextValue());
+        if (palheta.push (x) && devagar)
+            aFechar = 1;
+        if (aFechar > 0)
+        {
+            cresce -= passoFecha;
+            if (cresce <= 0.0f)
+            {
+                cresce = 0.0f;
+                aFechar = 0;
+            }
+        }
+        else if (cresce < 1.0f)
+            cresce = juce::jmin (1.0f, cresce + passoCresce);
         const float mf = modoFade.getNextValue();
         const float gd = gateDown.getNextValue() * mf;
         const float downNow = octaveLevel.getNextValue() * gd;
         const float upNow = upLevel.getNextValue() * gateUp.getNextValue() * mf;
         const float energy = dryNow * dryNow + octaveWeight * octaveWeight * (downNow * downNow + upNow * upNow);
         const float mixGain = 1.0f / std::sqrt (juce::jmax (0.01f, energy));
-        const float wet = mixGain * (dryNow * x + downNow * down + upNow * up);
+        float oitavas = downNow * down + upNow * up;
+        const float cents = desafinaNow.getNextValue(), outra = copia.process (oitavas, cents);
+        if (cents > 0.0f)
+        {
+            // A cópia entra toda até aos 3 cents; as duas vozes somam-se com a mesma potência que uma.
+            const float quanto = juce::jmin (1.0f, cents / 3.0f);
+            oitavas = (oitavas + quanto * outra) / std::sqrt (1.0f + quanto * quanto);
+        }
+        if (cresce < 1.0f)
+        {
+            const float s = std::sin (juce::MathConstants<float>::halfPi * cresce);
+            oitavas *= s * s;
+        }
+        const float wet = mixGain * (dryNow * x + oitavas);
         const float m = bypass.next();
         d[i] = x + m * (wet - x);
     }
@@ -2181,14 +2250,82 @@ void Phaser::prepare (double sampleRate)
 void Phaser::reset()
 {
     lados = {};
+    escadas = {};
     aDois = false;
     phase = 0.0;
+}
+
+float Phaser::voltaClassica (float f)
+{
+    // Lido das figuras 7 e 8 do artigo: sobe em 45 % da volta e desce nos outros 55 %, com as pontas curvas de um condensador a carregar.
+    f -= std::floor (f);
+    constexpr float subida = 0.45f, curva = 0.8f;
+    const float u = f < subida ? f / subida : (f - subida) / (1.0f - subida);
+    const float v = (1.0f - std::exp (-curva * u)) / (1.0f - std::exp (-curva));
+    return f < subida ? v : 1.0f - v;
+}
+
+void Phaser::afinaEscada (Escada& e, double fase, bool sobe, float centro, float prof, float fb) const
+{
+    const int quantos = opcoesAndares[(size_t) andaresNow];
+    const float base = std::exp2 (centro) * 0.1f;   // 60 Hz com o Centro nos 600
+    for (int tipo = 0; tipo < 2; ++tipo)
+    {
+        double f = (sobe ? fase : -fase) + 0.5 * tipo;   // os picos a meio caminho entre os vales
+        f -= std::floor (f);
+        auto& bandas = e.bandas[(size_t) tipo];
+        // Deu a volta: cada filtro passa o que tem ao seguinte (o da ponta, sem ganho, sai; o que nasce entra vazio).
+        if (auto& antes = e.onde[(size_t) tipo]; antes >= 0.0 && std::abs (f - antes) > 0.5)
+        {
+            if (sobe) { for (int m = stages - 1; m > 0; --m) bandas[(size_t) m] = bandas[(size_t) m - 1]; bandas[0] = {}; }
+            else      { for (int m = 0; m + 1 < stages; ++m) bandas[(size_t) m] = bandas[(size_t) m + 1]; bandas[(size_t) quantos - 1] = {}; }
+        }
+        e.onde[(size_t) tipo] = f;
+        for (int m = 0; m < stages; ++m)
+        {
+            auto& b = bandas[(size_t) m];
+            if (m >= quantos)
+            {
+                b.menos = 0.0f;
+                continue;
+            }
+            const float p = (float) (((double) m + f) / quantos);
+            const float cos2 = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * p);   // o cosseno levantado
+            const float hz = juce::jmin (base * std::exp2 (7.5f * p), 0.42f * (float) rate);
+            b.g = std::tan (juce::MathConstants<float>::pi * hz / (float) rate);
+            const float db = tipo == 0 ? -30.0f * std::sqrt (prof) * cos2 : 13.0f * fb * cos2;
+            b.menos = 1.0f - std::pow (10.0f, 0.05f * db);
+        }
+    }
+}
+
+float Phaser::passaEscada (Escada& e, float x, float cor) const
+{
+    if (cor > 0.0f)
+        x = dobraBranda (x, cor, 4.0f);
+    for (auto& bandas : e.bandas)
+        for (auto& b : bandas)
+        {
+            if (b.menos == 0.0f)
+                continue;
+            const float v1 = (b.ic1 + b.g * (x - b.ic2)) / (1.0f + b.g * (b.g + kDaEscada)), v2 = b.ic2 + b.g * v1;
+            b.ic1 = 2.0f * v1 - b.ic1;
+            b.ic2 = 2.0f * v2 - b.ic2;
+            x -= b.menos * kDaEscada * v1;   // a banda, com ganho 1 no centro: tira-se (vale) ou soma-se (pico)
+        }
+    return x;
 }
 
 float Phaser::coefDe (float centro, float prof, double fase, float cor) const
 {
     // Até onde vai para cada lado (1,6 oitavas com a profundidade toda) à volta do Centro.
     constexpr float meiaLargura = 1.6f;
+    if (modoSoa == classico)
+    {
+        const float c = std::exp2 (centro), hzC = c * (1.0f - prof * 2.0f / 3.0f + prof * (5.0f / 3.0f) * voltaClassica ((float) fase));
+        const float tc = std::tan (juce::MathConstants<float>::pi * juce::jmin (hzC, (float) rate * 0.45f) / (float) rate);
+        return (tc - 1.0f) / (tc + 1.0f);
+    }
     float lfo = std::sin (juce::MathConstants<float>::twoPi * (float) fase);   // seno: -1 a 1
     if (cor > 0.0f)   // com a Cor, o triângulo (anda por igual, sem parar nas pontas) e mais longe
         lfo = (1.0f + 0.45f * cor) * (lfo + cor * (2.0f / juce::MathConstants<float>::pi * std::asin (0.98f * lfo) - lfo));
@@ -2222,6 +2359,8 @@ float Phaser::passa (Lado& l, float x, float a, float fb, float w, int corre, fl
     }
     l.ultimos[(size_t) andaresNow] = saidaNow;
     l.ultimos[(size_t) andaresDe] = saidaDe;
+    if (modoSoa == vibrato)
+        return volumeCor * (w * saidaNow + (1.0f - w) * saidaDe);
     return 0.5f * ganho * volumeCor * (direto + w * saidaNow + (1.0f - w) * saidaDe);
 }
 
@@ -2231,11 +2370,13 @@ static bool temLado (const float* side, int n)
     return side != nullptr && (juce::FloatVectorOperations::findMaximum (side, n) > 0.0f || juce::FloatVectorOperations::findMinimum (side, n) < 0.0f);
 }
 
-void Phaser::process (float* d, float* side, int n, bool on, float rateHz, float depth, float feedback, int andares, float centroHz, float largura, float cor)
+void Phaser::process (float* d, float* side, int n, bool on, float rateHz, float depth, float feedback, int andares, float centroHz, float largura, float cor, int modo)
 {
     bypass.setOn (on);
     if (! bypass.isActive())
     {
+        modoSoa = modo;
+        modoPeso = 1.0f;
         aDois = false;
         corNow.setCurrentAndTargetValue (juce::jlimit (0.0f, 1.0f, cor));
         return;
@@ -2269,13 +2410,28 @@ void Phaser::process (float* d, float* side, int n, bool on, float rateHz, float
     // A direita só trabalha quando pode ser diferente da esquerda; ao começar, parte de onde a esquerda está.
     const bool estereo = side != nullptr && (larguraNow.getCurrentValue() > 0.0f || larguraNow.isSmoothing() || (aDois && afastados) || temLado (side, n));
     if (estereo && ! aDois)
+    {
         lados[1] = lados[0];
+        escadas[1] = escadas[0];
+    }
     aDois = estereo;
     float distancia = 0.0f;
 
     float a = 0.0f, aDir = 0.0f;
+    const float passoModo = 1.0f / (0.01f * (float) rate);
+    kDaEscada = 4.0f / (1.4f * (float) opcoesAndares[(size_t) andaresNow]);   // (mais vales, mais estreitos)
     for (int i = 0; i < n; ++i)
     {
+        if (modo != modoSoa || modoPeso < 1.0f)
+        {
+            modoPeso = juce::jlimit (0.0f, 1.0f, modoPeso + (modo == modoSoa ? passoModo : -passoModo));
+            if (modoPeso <= 0.0f && modo != modoSoa)
+            {
+                modoSoa = modo;
+                escadas = {};
+            }
+        }
+        const bool semFim = modoSoa >= sobeSemFim;
         const float r = rateNow.getNextValue(), prof = depthNow.getNextValue(), fb = fbNow.getNextValue();
         const float centro = centroNow.getNextValue(), larg = larguraNow.getNextValue(), co = corNow.getNextValue();
         phase += (double) r / rate;
@@ -2284,19 +2440,29 @@ void Phaser::process (float* d, float* side, int n, bool on, float rateHz, float
         if ((i & 7) == 0)   // o filtro acerta-se de 8 em 8 amostras
         {
             volumeCor = co > 0.0f ? 1.0f + co * (1.08f * std::pow (1.0f - fbDaCor (fb, co), 0.3f) - 1.0f) : 1.0f;
+            if (semFim)
+            {
+                // Com a mudança de andares a meio, os vales trocam quando o efeito está em baixo da passagem (ver w).
+                afinaEscada (escadas[0], phase, modoSoa == sobeSemFim, centro, prof, fb);
+                if (estereo)
+                    afinaEscada (escadas[1], phase + 0.5 * larg, modoSoa == sobeSemFim, centro, prof, fb);
+            }
             a = coefDe (centro, prof, phase, co);
             if (estereo)
                 aDir = coefDe (centro, prof, phase + 0.5 * larg * std::sqrt (larg), co);   // (a curva: já abria quase tudo a meio do botão)
         }
-        const float w = andaresFade.getNextValue(), b = bypass.next();
+        const float w = andaresFade.getNextValue(), b = bypass.next() * modoPeso;
+        // (os do sem fim deixam um som mais baixo do que o direto: os vales tiram)
+        const float volEscada = semFim ? 1.0f + 0.35f * prof - 0.35f * fb : 1.0f;
+        auto efeito = [&] (size_t l, float x, float coef) { return semFim ? volEscada * passaEscada (escadas[l], x, co) : passa (lados[l], x, coef, fb, w, corre, co); };
         if (! estereo)
         {
             const float x = d[i];
-            d[i] = x + b * (passa (lados[0], x, a, fb, w, corre, co) - x);
+            d[i] = x + b * (efeito (0, x, a) - x);
             continue;
         }
         const float e = d[i] + side[i], dir = d[i] - side[i];
-        const float se = e + b * (passa (lados[0], e, a, fb, w, corre, co) - e), sd = dir + b * (passa (lados[1], dir, aDir, fb, w, corre, co) - dir);
+        const float se = e + b * (efeito (0, e, a) - e), sd = dir + b * (efeito (1, dir, aDir) - dir);
         d[i] = 0.5f * (se + sd);
         side[i] = 0.5f * (se - sd);
         distancia = juce::jmax (distancia, std::abs (side[i]));
@@ -4312,18 +4478,27 @@ float Slicer::envolvente (int forma, float dentro)
     return 1.0f;
 }
 
-float Slicer::ganhoMedio (int p, float depth, int forma, float duracao)
+Slicer::Niveis Slicer::niveisDe (int p)
 {
     const char* passos = padrao (p);
-    const int total = (int) std::strlen (passos);
-    int soam = 0;
-    for (int i = 0; i < total; ++i)
-        soam += passos[i] == 'x' ? 1 : 0;
-    const float d = juce::jlimit (0.0f, 1.0f, depth);
+    Niveis n {};
+    for (size_t i = 0; i < n.size(); ++i)
+        n[i] = passos[i] == 'x' ? 1.0f : 0.0f;
+    return n;
+}
+
+float Slicer::ganhoMedio (int p, float depth, int forma, float duracao)
+{
     // (A Duração não sobe o volume: passos mais curtos soam mais curtos, não mais fortes. A primeira versão compensava e os cortes
     // curtos batiam no limitador de saída.)
     juce::ignoreUnused (duracao);
-    const float fracao = (float) soam / (float) total, fundo = 1.0f - d;
+    return ganhoMedio (niveisDe (p), depth, forma);
+}
+
+float Slicer::ganhoMedio (const Niveis& niveis, float depth, int forma)
+{
+    const float d = juce::jlimit (0.0f, 1.0f, depth);
+    const float fundo = 1.0f - d;
     // A potência média de um passo que soa (com a forma; no Corte, 1).
     float soando = 1.0f;
     if (forma != corte)
@@ -4336,7 +4511,12 @@ float Slicer::ganhoMedio (int p, float depth, int forma, float duracao)
             soando += g * g / pontos;
         }
     }
-    const float potencia = fracao * soando + (1.0f - fracao) * fundo * fundo;
+    float potencia = 0.0f;
+    for (float nv : niveis)
+    {
+        const float g = 1.0f - d * (1.0f - nv);
+        potencia += (nv > 0.0f ? soando * g * g : fundo * fundo) / (float) niveis.size();
+    }
     // (Um pouco menos do que a potência toda: nos padrões com poucos passos, a frase de teste
     // ficava acima do direto.)
     // (v0.96: o chão e o teto desceram e subiram para as formas, que tiram mais som; o Corte nunca
@@ -4405,22 +4585,27 @@ void Slicer::process (float* mid, float* side, int n, bool on, double passoHz, i
     if (! bypass.isActive())
         return;
     forma = juce::jlimit (0, 2, forma);
-    const char* passos = padrao (padraoN);
-    const int total = (int) std::strlen (passos);
+    const Niveis niveis = padraoN == meu ? niveisMeu : niveisDe (padraoN);
+    constexpr int total = 16;
+    const float ganhoDoPadrao = ganhoMedio (niveis, depth, forma);
+    // O volume de um passo desenhado, na escala da rampa (que passa por um cosseno).
+    Niveis alvos;
+    for (size_t i = 0; i < alvos.size(); ++i)
+        alvos[i] = niveis[i] >= 1.0f ? 1.0f : niveis[i] <= 0.0f ? 0.0f : std::acos (1.0f - 2.0f * niveis[i]) / juce::MathConstants<float>::pi;
     // O lado de cada passo que soa: alternam, a começar na direita (os calados não mexem na panorâmica).
     std::array<float, 32> lado {};
     for (int i = 0, k = 0; i < juce::jmin (total, (int) lado.size()); ++i)
-        if (passos[i] == 'x')
+        if (niveis[(size_t) i] > 0.0f)
             lado[(size_t) i] = (k++ % 2 == 0) ? 1.0f : -1.0f;
     if (! estava)
     {
         // A ligar: o padrão começa no primeiro passo (ligar no tempo forte acerta-o com a música).
         passoPos = 0.0;
-        nivel = passos[0] == 'x' ? 1.0f : 0.0f;
+        nivel = alvos[0];
         formaNivel = envolvente (forma, 0.0f);
         pan = 0.0f;
         depthNow.setCurrentAndTargetValue (juce::jlimit (0.0f, 1.0f, depth));
-        ganhoNow.setCurrentAndTargetValue (ganhoMedio (padraoN, depth, forma, duracao));
+        ganhoNow.setCurrentAndTargetValue (ganhoDoPadrao);
         estereoNow.setCurrentAndTargetValue (juce::jlimit (0.0f, 1.0f, estereo));
     }
     if (preso >= 0.0)
@@ -4434,7 +4619,7 @@ void Slicer::process (float* mid, float* side, int n, bool on, double passoHz, i
     recomeca = false;
     preso = -1.0;
     depthNow.setTargetValue (juce::jlimit (0.0f, 1.0f, depth));
-    ganhoNow.setTargetValue (ganhoMedio (padraoN, depth, forma, duracao));
+    ganhoNow.setTargetValue (ganhoDoPadrao);
     estereoNow.setTargetValue (side != nullptr ? juce::jlimit (0.0f, 1.0f, estereo) : 0.0f);
     const double avanco = juce::jlimit (0.1, 100.0, passoHz) / rate;
     const float passoNivel = 1.0f / juce::jmax (1.0f, juce::jlimit (0.5f, 30.0f, suavidadeMs) * 0.001f * (float) rate);
@@ -4442,8 +4627,8 @@ void Slicer::process (float* mid, float* side, int n, bool on, double passoHz, i
     for (int i = 0; i < n; ++i)
     {
         const int passo = (int) passoPos;
-        const bool soa = passos[passo % total] == 'x' && (! curto || passoPos - (double) passo < dura);
-        const float alvo = soa ? 1.0f : 0.0f;
+        const bool soa = niveis[(size_t) (passo % total)] > 0.0f && (! curto || passoPos - (double) passo < dura);
+        const float alvo = soa ? alvos[(size_t) (passo % total)] : 0.0f;
         const float sobe = entrada > 0 ? juce::jmax (passoNivel, 1.0f / (0.001f * (float) rate)) : passoNivel;
         entrada -= entrada > 0 ? 1 : 0;
         nivel = alvo > nivel ? juce::jmin (alvo, nivel + sobe) : juce::jmax (alvo, nivel - passoNivel);
