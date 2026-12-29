@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_audio_basics/juce_audio_basics.h>
+#include <array>
 #include <atomic>
 #include <vector>
 #include <memory>
@@ -22,9 +23,10 @@ namespace loop
         void press() { pending.fetch_or (pressCmd); }
         void stop()  { pending.fetch_or (stopCmd); }
         void clear() { pending.fetch_or (clearCmd); }
-        // Desfaz a última camada sobreposta (só a última, como nos pedais de loop).
-        // (v1.12) Carregar outra vez refaz a camada desfeita, enquanto não se sobrepuser outra.
+        // Desfaz a última camada sobreposta; (v1.23) outra vez, a que está antes dela, até à primeira gravação (as que couberem na memória
+        // de desfazer: 2 minutos de som sobreposto ao todo). Sem mais nada para desfazer, refaz (v1.12), enquanto não se sobrepuser outra.
         void undo()  { pending.fetch_or (undoCmd); }
+        void redo()  { pending.fetch_or (redoCmd); }   // (v1.23) volta uma camada desfeita
         bool canUndo() const { return uiCanUndo.load(); }
         bool canRedo() const { return uiCanRedo.load(); }
         // (v1.12) O andamento, para o fecho do loop cair no compasso (0: fecha onde se carregou). Com ele, a primeira gravação fica com um
@@ -36,6 +38,20 @@ namespace loop
         // sobrepuser a meia velocidade fica uma oitava acima quando voltar à velocidade normal.
         void setHalfSpeed (bool half) { halfSpeed = half; }
         bool isHalfSpeed() const { return halfSpeed.load(); }
+
+        // (v1.23) Ao contrário: o loop toca (e grava) de trás para a frente. A sobrepor, a volta só muda quando a camada acaba.
+        void setAoContrario (bool c) { aoContrario = c; }
+        // (v1.23) Quanto perdem as camadas antigas a cada volta a sobrepor (0: nada, como sempre; 1: ficam só as novas).
+        void setDesgaste (float d) { desgastePedido = juce::jlimit (0.0f, 1.0f, d); }
+        // (v1.23) Parar em quantos segundos (0: logo). A desvanecer, parar outra vez pára logo; o botão volta a subir o loop.
+        void setSaida (float segundos) { saidaSeg = juce::jmax (0.0f, segundos); }
+        bool aDesvanecer() const { return uiASair.load(); }
+
+        // (v1.23) O loop num ficheiro. Fora da thread de áudio. guarda: uma cópia do loop (esquerda e direita); falso se não há loop.
+        // carrega: o loop novo entra no próximo bloco, parado (ou a tocar, se um já tocava), sem nada para desfazer; à taxa da placa.
+        bool guarda (juce::AudioBuffer<float>& saida) const;
+        bool carrega (const juce::AudioBuffer<float>& som);
+        double getSampleRate() const { return rate; }
 
         // io: o som que entra no looper; o loop é SOMADO aqui. level: volume do loop (ganho).
         void process (float* io, int numSamples, float level) { process (io, nullptr, numSamples, level); }
@@ -52,9 +68,8 @@ namespace loop
         void picos (float* saida, int n) const;
 
     private:
-        static constexpr int pressCmd = 1, stopCmd = 2, clearCmd = 4, undoCmd = 8;
+        static constexpr int pressCmd = 1, stopCmd = 2, clearCmd = 4, undoCmd = 8, redoCmd = 16;
         void handleCommands();
-        void restoreUndo();
         float boundaryGain (int index) const;
         void notaPico (int index, float valor);   // o pico do bocado onde cai a amostra
         void refazPicos();                         // todos de novo (depois de desfazer)
@@ -62,13 +77,40 @@ namespace loop
 
         double rate = 48000.0;
         std::vector<float> buffer, undoBuffer, lado, undoLado;
+        // (v1.23) As camadas que se podem desfazer: cada uma guarda, seguidas na memória de desfazer (circular), só as amostras por onde
+        // passou, tal como estavam antes. Quando não cabe mais, a mais antiga deixa de se poder desfazer.
+        struct Camada { int inicio = 0, sentido = 1, quantas = 0, onde = 0; };
+        static constexpr int maxCamadas = 64;
+        std::array<Camada, (size_t) maxCamadas> pilha {};
+        int numPilha = 0, feitas = 0, usado = 0;     // as de 'feitas' para cima estão desfeitas
+        void abreCamada (int inicio);
+        void esqueceAMaisAntiga();
+        void trocaCamada (const Camada&);            // o que está no loop com o que se guardou: desfaz, e outra vez refaz
+        void esqueceCamadas() { numPilha = feitas = usado = 0; }
+        std::atomic<bool> aoContrario { false }, uiASair { false };
+        int sentido = 1;
+        float desgastePedido = 0.0f, saidaSeg = 0.0f, saidaGanho = 1.0f;
+        bool aSair = false;
+        juce::SmoothedValue<float> escrita, desgaste;   // a camada entra e sai em 5 ms (sem estalos no loop)
+        // (v1.23) A emenda: os 5 ms que se tocaram a seguir ao fim do loop passam para o princípio dele, e a volta não tem buraco.
+        bool emendado = false, primeiraVolta = false;
+        int emendaPos = 0, emendaFim = 0;
+        void emenda (float m, float s);
+        // Desfazer e refazer trocam o som de repente: a diferença para onde ele ia desaparece em ~20 ms.
+        bool trocou = false;
+        float tapaM = 0.0f, tapaS = 0.0f, ultimoM = 0.0f, ultimoS = 0.0f, antesM = 0.0f, antesS = 0.0f, tapaDesce = 0.99f;
+        void acabou();                               // parou de vez: volta ao princípio
+        struct Entrada { std::vector<float> meio, lado, picos; int comprimento = 0; };
+        Entrada entrada;
+        std::atomic<int> entradaEstado { 0 };        // 0 livre, 1 à espera do áudio, 2 a trocar
+        juce::CriticalSection trinco;                // só entre as threads de fora do áudio
+        void recebeEntrada();
         double bpmAcerto = 0.0;
         int fechaEm = 0;          // a gravar para lá do toque, até ao compasso (0: não)
-        bool desfeito = false;    // a última camada está desfeita (pode refazer-se)
         void fechaGravacao (int comprimento);
         int length = 0, position = 0, fade = 240;   // position: onde se grava a primeira passagem
         double playPos = 0.0;                        // onde se toca (fracionário a meia velocidade)
-        int undoStart = 0, undoCovered = 0, lastUndoIndex = -1;
+        int lastUndoIndex = -1;
         std::atomic<bool> halfSpeed { false }, uiCanUndo { false }, uiCanRedo { false };
         State state = State::empty;
         int layers = 0;
