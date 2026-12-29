@@ -13,7 +13,7 @@ sessão com guitarra (feito a 22/12). Vender ainda vem longe: não pedir já aut
 
 **Rumo de 25/12/2026** (pedido dele: «procura a informação do material topo de gama e põe igual», em todos os pedais e no leitor de NAM):
 o levantamento está em `docs/dsp/07-estado-da-arte-2026-12.md`, com a ordem proposta (Univibe com os valores medidos, Looper, Delay,
-os modos que faltam ao Tremolo, Auto-wah e Slicer, Chorus BBD, Reverb, NAM). Nada disso está feito; falta ele dizer por onde começar.
+os modos que faltam ao Tremolo, Auto-wah e Slicer, Chorus BBD, Reverb, NAM). Feitos: Univibe, Tremolo, Delay, Chorus e Reverb (v1.12 a v1.23).
 
 O plano de 17/12/2026 (ecrãs no Grafite, esquema claro, Live mode, overdrive com as fases 2 a 4 e a captura NAM) está todo
 feito e lançado. Nada decidido por fazer, a não ser:
@@ -28,6 +28,14 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - Saídas: pedir ao Tone3000 e aos autores (`danielnguyen` fez 500 dos 655 ficheiros; são 26), tirar os modelos do instalador, ou capturas próprias.
   O «RAT Emissary» parece feito com um simulador de amp. **Não mexer sem ele dizer; não vender antes de resolver.**
 - A lista dos amps com uma linha por aparelho (mesma pasta + mesmo aparelho nos metadados: 634 → 74 linhas) ficou adiada por ele.
+
+## v1.23: Chorus, Univibe, Tremolo e Reverb (29/12/2026; por lançar, à espera de ele dizer)
+
+- O que entrou está no LEIA-ME. **Por ouvir com guitarra**: o Ensemble, o Analógico com os filtros novos (é o único som guardado que muda a
+  sério), a Dinâmica do Tremolo (toda recolhida até 3 dB abaixo da palhetada mais forte, de volta 15 dB abaixo) e a força do corte do Univibe
+  (`forcaAndar`, `desvioAndar`: números nossos).
+- O Univibe já tinha o circuito medido e o Tremolo já tinha Harmónico, Válvulas e Fotocélula (v1.12): o levantamento de 25/12 está gasto nisso.
+- O site só passa a dizer «New in 1.23» depois de a versão estar em /download/.
 
 ## Linux: ele perguntou se dá para exportar (28/12/2026). Dá; por fazer, à espera de ele dizer
 

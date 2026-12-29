@@ -980,7 +980,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { "tap_btn", 1 }, nome ("tap_btn", "Tap"), false, AudioParameterBoolAttributes().withAutomatable (false)));
     // v1.11: o Chorus largo, e o Phaser e o Univibe em estéreo. Um estado de antes com o pedal ligado fica com o Clássico e com a
     // Largura a 0 (soa igual; ver PresetManager::sanitise); com ele desligado, com os de origem.
-    layout.add (choice ("chorus_modo", "Chorus Modo", StringArray { String::fromUTF8 ("Clássico"), "Largo", String::fromUTF8 ("Analógico") }, 1));   // (v1.12: o Analógico)
+    layout.add (choice ("chorus_modo", "Chorus Modo", StringArray { String::fromUTF8 ("Clássico"), "Largo", String::fromUTF8 ("Analógico"), "Ensemble" }, 1));   // (v1.12: o Analógico; v1.23: o Ensemble)
     layout.add (ranged ("chorus_cor", "Chorus Cor", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));   // a dos três: a 0, limpo
     layout.add (ranged ("phaser_cor", "Phaser Cor", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     layout.add (ranged ("univibe_cor", "Univibe Cor", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
@@ -1028,6 +1028,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (choice ("boost_voz", "Boost Voz", boostVozNames, (int) vozMedios));
     layout.add (knob ("boost_tight", "Boost Tight", 0.0f));
     layout.add (knob ("boost_cor", "Boost Cor", 0.0f));
+    // v1.23 («avança com o chorus e os outros todos»): de origem, todos deixam o som como estava.
+    layout.add (ranged ("chorus_lowcut", "Chorus Corte de graves", hz (40.0f, 800.0f, 200.0f), fx::ChorusLargo::corteDeOrigem, "Hz"));
+    layout.add (ranged ("trem_simetria", "Tremolo Simetria", { 20.0f, 80.0f, 0.1f }, 50.0f, "%"));
+    layout.add (ranged ("trem_dinamica", juce::String::fromUTF8 ("Tremolo Dinâmica").toRawUTF8(), { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
+    layout.add (ranged ("reverb_mod", juce::String::fromUTF8 ("Reverb Modulação").toRawUTF8(), { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
+    layout.add (ranged ("reverb_graves", "Reverb Graves", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     return layout;
 }
 
@@ -1081,7 +1087,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     dcPasso = (float) (1.0 / (0.020 * sampleRate));
     dcX1 = dcY1 = dcMistura = 0.0f;
     boostGain.prepare (mono);
-    boostGain.setRampDurationSeconds (0.02);
+    boostGain.setRampDurationSeconds (0.035);   // (v1.23: eram 20 ms, e de 6 para 24 dB com blocos curtos ouvia-se um estalo)
     boostSat.reset (sampleRate, 0.05);
     boostSat.setCurrentAndTargetValue (0.0f);
     boostAdaa.reset (boostResiduoAntiderivada2);
@@ -1495,6 +1501,8 @@ void BactoneProcessor::updateReverb (bool force)
     reverbAjustes.modo = (int) rawParam ("reverb_mode")->load();
     reverbAjustes.tensao = rawParam ("reverb_tensao")->load() * 0.01f;
     reverbAjustes.oitava = rawParam ("reverb_oitava")->load() * 0.01f;
+    reverbAjustes.modulacao = rawParam ("reverb_mod")->load() * 0.01f;
+    reverbAjustes.graves = rawParam ("reverb_graves")->load() * 0.01f;
     if (! force && on == lastRevOn && size == lastRevSize && mix == lastRevMix && pre == lastRevPre)
         return;
 
@@ -4508,7 +4516,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 if (haLargo)
                     chorusLargo.process (chorusDry.getReadPointer (0), chorusEsq.getWritePointer (0), chorusEsq.getWritePointer (1), numSamples, chorusHz,
                                          pChorusDepth->load() * 0.01f, chorusATempo, rawParam ("chorus_cor")->load() * 0.01f,
-                                         (int) rawParam ("chorus_modo")->load() == 2);
+                                         (int) rawParam ("chorus_modo")->load(), rawParam ("chorus_lowcut")->load());
                 chorusSide.copyFrom (0, 0, buffer, 0, 0, numSamples);
                 if (haClassico)
                 {
@@ -4588,7 +4596,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                              rawParam ("trem_on")->load() > 0.5f, currentTremoloHz.load(),
                              rawParam ("trem_depth")->load() * 0.01f,
                              (int) rawParam ("trem_wave")->load(),
-                             (int) rawParam ("trem_modo")->load());
+                             (int) rawParam ("trem_modo")->load(),
+                             rawParam ("trem_simetria")->load() * 0.01f, rawParam ("trem_dinamica")->load() * 0.01f);
         }
     };
     auto correPedal = [&] (int qual)

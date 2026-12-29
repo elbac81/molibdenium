@@ -101,7 +101,13 @@ namespace fx
             int modo = modoHall;
             float tensao = 0.5f;           // a Tensão da Mola (0 a 1)
             float oitava = 0.65f;          // o botão Shimmer (0 a 1): quanto da cauda sobe uma oitava
+            // (v1.23) A meio, os dois são o de sempre.
+            float modulacao = 0.5f;        // quanto a cauda ondula: 0 parada, 1 duas vezes e meia a de sempre
+            float graves = 0.5f;           // quanto os graves da cauda duram (nos modos todos menos a Mola): 0 metade, 1 o dobro
         };
+        static float quantoOndula (float botao) { const float b = juce::jlimit (0.0f, 1.0f, botao); return b <= 0.5f ? 2.0f * b : 1.0f + 3.0f * (b - 0.5f); }
+        static constexpr float ondulaMax = 2.5f;
+        static float quantoGraves (float botao) { return std::exp2 (2.0f * juce::jlimit (0.0f, 1.0f, botao) - 1.0f); }
 
         // O tempo de decaimento (T60, s) pelo botão Tamanho: o mesmo do reverb antigo (o de Jezar,
         // de domínio público), cujo laço tinha ganho 0,7 + 0,28 * sala em pentes de 31,3 ms em média.
@@ -183,13 +189,16 @@ namespace fx
         {
             LinhaReverb ap1, atraso1, ap2, atraso2;
             int nAp1 = 1, nAtraso1 = 1, nAp2 = 1, nAtraso2 = 1;
-            float lp = 0.0f, saida = 0.0f;
+            float lp = 0.0f, saida = 0.0f, grave = 0.0f;
         };
         std::array<RamoPlate, 2> tanque;
         float plateDecay = 0.8f, plateDecayEf = 0.8f, plateAmort = 0.3f, plateAmortEf = 0.3f, plateExc = 0.0f;
         std::array<int, 7> plateTapL {}, plateTapR {};
         Lfo plateLfo[2];
         float plateT60 = -1.0f;
+        float plateGrave = 1.0f, plateGraveEf = 1.0f, plateKGrave = 0.0f;   // (v1.23) o que os graves ganham ou perdem em cada ramo
+        juce::SmoothedValue<float> ondula;
+        float gravesFeito = 0.5f;
         // O Shimmer (v0.95): o Hall com a cauda a voltar à entrada uma oitava acima (transpositor de dois
         // grãos com janelas de Hann, passa-alto 200 Hz e passa-baixo 8 kHz no ramo, limitador).
         LinhaReverb shimLinha;

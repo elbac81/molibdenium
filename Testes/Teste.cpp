@@ -1301,6 +1301,7 @@ namespace
 #include "TesteOverdrive.h"
 #include "TesteBoost.h"
 #include "TesteLuxo.h"
+#include "TesteModulacao.h"
 #include "TesteCustoNam.h"
 #include "TesteNamRapido.h"
 #include "TesteCaptura.h"
@@ -1815,6 +1816,13 @@ int main (int argc, char** argv)
     if (argc >= 2 && juce::String (argv[1]) == "--boost")
     {
         testaBoostMais (sr, bloco);
+        return falhas == 0 ? 0 : 1;
+    }
+
+    // BactoneTeste --modulacao: só o que entrou no Chorus, Univibe, Tremolo e Reverb na v1.23.
+    if (argc >= 2 && juce::String (argv[1]) == "--modulacao")
+    {
+        testaModulacao (sr, bloco);
         return falhas == 0 ? 0 : 1;
     }
 
@@ -10625,6 +10633,7 @@ int main (int argc, char** argv)
             // v1.22: o delay e o booster de luxo.
             { "delay Analógico com modulação e 2.ª cabeça", { { "delay_on", 1.0f }, { "delay_tipo", 1.0f }, { "delay_mod", 50.0f }, { "delay_cabeca2", 1.0f } } },
             { "delay Fita em Hold", { { "delay_on", 1.0f }, { "delay_hold", 1.0f } } },
+            { "chorus Ensemble", { { "chorus_on", 1.0f }, { "chorus_modo", 3.0f } } },
             { "boost Gordo com Tight e Cor", { { "boost_on", 1.0f }, { "boost_voz", 3.0f }, { "boost_tight", 6.0f }, { "boost_cor", 7.0f } } },
             // v0.34: os pedais novos.
             { "flanger",     { { "flanger_on", 1.0f } } },
@@ -10687,7 +10696,8 @@ int main (int argc, char** argv)
                                      "delay_duck", "delay_fb", "flanger_rate", "flanger_fb", "flanger_delay", "flanger_sync", "phaser_sync", "univibe_sync",
                                      "awah_sens", "awah_freq", "awah_q", "awah_type", "awah_dir", "pitch_semi", "pitch_cents", "pitch_mix",
                                      "slicer_div", "slicer_pattern", "slicer_smooth",
-                                     "delay_mod", "delay_modrate", "delay_cabeca2", "delay_cabeca2_nivel", "delay_tipo", "boost_voz", "boost_tight", "boost_cor" };
+                                     "delay_mod", "delay_modrate", "delay_cabeca2", "delay_cabeca2_nivel", "delay_tipo", "boost_voz", "boost_tight", "boost_cor",
+                                     "chorus_modo", "chorus_lowcut", "trem_simetria", "trem_dinamica", "reverb_mod", "reverb_graves" };
             for (int b = 0; b < 1500; ++b)
             {
                 if (b % 7 == 0)
@@ -11800,6 +11810,7 @@ int main (int argc, char** argv)
             testaBoostMais (sr, bloco);
             testaDelayDeLuxo (sr, bloco);
             testaBoostDeLuxo (sr, bloco);
+            testaModulacao (sr, bloco);
         }
 
         {

@@ -19,6 +19,16 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "1.23", {
+                { "Chorus: modo Ensemble (três vozes com duas voltas cada, como as máquinas de cordas) e Corte de graves, para o som grave ficar firme no meio. O Analógico ganhou os filtros dos pedais a sério.",
+                  "Chorus: Ensemble mode (three voices with two sweeps each, like the string machines) and Low cut, to keep the low end solid in the middle. Analog now has the filters of the real pedals." },
+                { "Tremolo: Simetria (cai depressa e volta devagar, ou o contrário) e Dinâmica (recolhe quando tocas com força e volta quando a nota se apaga).",
+                  "Tremolo: Symmetry (drops fast and comes back slowly, or the opposite) and Dynamics (backs off when you dig in and comes back as the note fades)." },
+                { "Reverb: Modulação (da cauda parada à cauda a ondular) e Graves (quanto tempo dura o fundo da cauda).",
+                  "Reverb: Modulation (from a still tail to a moving one) and Bass (how long the low end of the tail lasts)." },
+                { "Univibe: com a Cor, cada andar satura como no pedal medido, mais de um lado do que do outro.",
+                  "Univibe: with Color, each stage saturates like the measured pedal, more on one side than the other." },
+            } },
             { "1.22", {
                 { "Delay: Modulação (as repetições ondulam, como numa fita), 2.ª cabeça (uma repetição a 3/4, 2/3, 1/2 ou 0,62 do Tempo, para padrões rítmicos) e Hold (segura o que está a soar e tocas por cima).",
                   "Delay: Modulation (the repeats drift, like a tape), 2nd head (a repeat at 3/4, 2/3, 1/2 or 0.62 of the Time, for rhythmic patterns) and Hold (holds what is ringing while you play on top)." },
