@@ -9,6 +9,23 @@ mandou tirar primeiro o som («Não quero lá isso») e depois a página toda (�
 `distribuir/site/try/`, o botão e a ligação da página inicial, a entrada do sitemap e o gerador `distribuir/try/gerar.py`. Está tudo no
 histórico do git. Ficam no programa de testes as opções que ele usava (`--mapa`, `--faixas`, `--beta`). **Não voltar a propor.**
 
+## Novidades da v1.23 (por lançar; feita a 29/12/2026)
+
+Pedido: «avança com o chorus e os outros todos» (Chorus, Univibe, Tremolo e Reverb). Os botões novos deixam de origem o som como estava.
+
+- **Chorus**: modo **Ensemble** (três vozes a um terço de volta, cada uma com uma volta devagar e outra depressa, 3 a 7 Hz) e **Corte de
+  graves** (40 a 800 Hz; 120 de origem; não mexe no Clássico). O **Analógico** muda de som: filtros de 24 dB/oitava em vez de um polo
+  (12 kHz fica 28 dB abaixo dos 2 kHz). O relógio do chip não se imita aqui: com 3 ms de atraso anda acima dos 100 kHz e não se ouve.
+- **Univibe**: no circuito Original, com a Cor, cada andar corta mais de um lado do que do outro (DAFx 2019, secção 3.3). O artigo não dá
+  a força nem o desvio do corte: os valores são nossos, por medida. Com a Cor a 0 é igual à 1.22.
+- **Tremolo**: **Simetria** (20 a 80: desce depressa e volta devagar, ou o contrário; na quadrada, o tempo em cima, com o volume
+  compensado) e **Dinâmica** (recolhe na palhetada forte e volta quando a nota se apaga; mede contra a palhetada mais forte dos últimos
+  segundos, por isso não depende do volume do amp).
+- **Reverb**: **Modulação** (0 parada, 50 a de sempre, 100 duas vezes e meia) e **Graves** (a duração do fundo da cauda: metade, a de
+  sempre, o dobro; não mexe na Mola). Mediu-se a densidade de ecos dos oito modos: já estava boa (≈1 aos 100 ms), menos na Mola, que é
+  assim por ser mola. No Shimmer, ou com 2.º modo, a 1100 px os botões passam a duas páginas («MAIS ›»).
+- Testes: `Testes/TesteModulacao.h` (`BactoneTeste --modulacao`, 2 s).
+
 ## Novidades da v1.22 (28/12/2026)
 
 - **Delay de luxo** (pedido do utilizador; estudou-se o que os ecos de chip e de fita fazem e trouxe-se para cá):
