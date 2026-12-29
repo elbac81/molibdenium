@@ -28,6 +28,19 @@ Pedido: «avança com o chorus e os outros todos» (Chorus, Univibe, Tremolo e R
   1952; a Frequência base sobe ou desce a voz), **Mistura**, **Cor** (a ressonância satura, à medida da força com que se toca) e Controlo
   **Fotocélula** (fecha depressa ao princípio e devagar no fim). **Corrigido**: no loop, depois de um Chorus, só filtrava o meio e a parte
   estéreo passava sem filtro; agora leva o mesmo. Com os botões na origem e em mono é igual à 1.22, amostra a amostra.
+- **Phaser, Sintetizador, Octaver, Slicer e Looper** («melhora tudo», com o que há nos artigos; 29/12). As fontes, o que se tirou de cada
+  uma e o que é nosso: `docs/dsp/08-artigos-v1.23.md`. Nos quatro primeiros, com os botões na origem, a saída é igual à da 1.22, amostra a amostra.
+  - **Phaser**, `phaser_modo`: Moderno (o de sempre), **Clássico** (o varrimento medido num Phase 90, em hertz; o vale de cima vai de ~0,55 a
+    ~2,85 kHz), **Vibrato** (só o som filtrado), **Sobe** e **Desce sem fim** (vales igualmente espaçados em oitavas que entram e saem sem se
+    ouvir; melhor abaixo de 0,3 Hz).
+  - **Sintetizador**: **Supersaw**, **Desafinação** (até 25 cents) e **24 dB** (filtro em escada com saturação).
+  - **Slicer**: **Meu padrão**, 16 passos com quatro volumes (0, −6, −14 dB, mudo). A faixa mostra também os padrões feitos; tocar num passo
+    copia-os para o Meu padrão.
+  - **Octaver**: **Ataque** (0 a 1 s, recomeça a cada nota) e **Desafinação** (até 20 cents).
+  - **Looper**: desfaz e refaz até 64 camadas (as que couberem em 2 minutos de memória; sem lugar, esquece a mais antiga), **Ao contrário**, e em
+    «MAIS ▾» o desgaste das camadas, desvanecer ao parar, guardar (WAV de 32 bits) e abrir um loop (até 2 minutos, passa para a taxa da placa).
+    A volta grava mais 5 ms depois de fechar e emenda-os com o princípio: antes baixava a zero em cada volta. Parar, apagar e desfazer não estalam.
+  - Testes: `Testes/TesteArtigos.h` (`BactoneTeste --artigos`, 1 s).
 - **Boost**: o Nível anda em 35 ms (eram 20): de 6 para 24 dB com blocos de 64 e 128 estalava, já na 1.22.
 - Testes: `Testes/TesteModulacao.h` (`BactoneTeste --modulacao`, 2 s).
 
