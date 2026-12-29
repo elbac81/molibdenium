@@ -1284,13 +1284,18 @@ namespace fx
                   highHz = 4000.0f, highDb = 0.0f, lpHz = 20000.0f;
             // (v1.13) Um segundo sino de médios (médios-agudos); a 0 dB não mexe em nada (o som de antes, amostra a amostra).
             float mid2Hz = 2000.0f, mid2Db = 0.0f, mid2Q = 1.0f;
+            // (v1.23) Tudo neutro de origem (o som de antes, amostra a amostra): os cortes de 12 (0) a 24 dB por oitava (1), quanto cada sino
+            // de médios espera pela guitarra (0 = sempre lá; 1 = só quando a zona dele salta para fora), a inclinação e o nível.
+            float corte24 = 0.0f, midDin = 0.0f, mid2Din = 0.0f, inclinaDb = 0.0f, nivelDb = 0.0f;
         };
         static constexpr float hpOff = 20.0f, lpOff = 20000.0f;
-        static constexpr int numFilters = 6;   // (v1.13) o 6.º é o segundo sino
+        static constexpr int numFilters = 8;   // (v1.13) o 6.º é o segundo sino; (v1.23) o 7.º e o 8.º, a segunda metade dos cortes de 24 dB
+        static constexpr float eixoInclina = 700.0f;
 
         void prepare (double sampleRate);
         void reset();
         void process (float* data, int numSamples, bool on, const Settings& s);
+        float getAtua (int sino) const { return atua[(size_t) sino].load (std::memory_order_relaxed); }   // 0..1, quanto cada sino dinâmico está a trabalhar
         // Resposta (dB) numa frequência, para os testes e para desenhar a curva.
         static double responseDb (double sampleRate, const Settings& s, double hz);
 
@@ -1304,7 +1309,7 @@ namespace fx
 
         double rate = 48000.0;
         Bypass bypass;
-        std::array<juce::SmoothedValue<float>, 14> now;   // os 9 botões, quanto o passa-alto e o passa-baixo estão ligados e os 3 do 2.º sino
+        std::array<juce::SmoothedValue<float>, 17> now;   // os 9 botões, quanto o passa-alto e o passa-baixo estão ligados e os 3 do 2.º sino
         std::array<std::array<float, 5>, numFilters> c {};   // g k m0 m1 m2 (ver desenhaTpt)
         std::array<std::array<float, 3>, numFilters> a {};   // os três coeficientes que saem de g e k
         void contas();
@@ -1313,6 +1318,25 @@ namespace fx
         int faltaC = 0;
         std::array<std::array<float, 2>, numFilters> z {};
         bool primeiro = true;
+
+        // (v1.23) O ouvido de um sino dinâmico: a força da zona dele contra a média dos últimos segundos. Não tem limiar: segue o volume.
+        struct Ouvido
+        {
+            float s1 = 0.0f, s2 = 0.0f, a1 = 1.0f, a2 = 0.0f, a3 = 0.0f, k = 1.0f, forca = 0.0f, mediaDb = 0.0f, conta = 0.0f, abre = 0.0f;
+            void poe (float g, float q) { k = 1.0f / q; a1 = 1.0f / (1.0f + g * (g + k)); a2 = g * a1; a3 = g * a2; }
+            void ouve (float x, float sobe, float desce)
+            {
+                const float v3 = x - s2, v1 = a1 * s1 + a2 * v3, v2 = s2 + a2 * s1 + a3 * v3, b = k * v1, p = b * b;
+                s1 = 2.0f * v1 - s1;
+                s2 = 2.0f * v2 - s2;
+                forca += (p > forca ? sobe : desce) * (p - forca);
+            }
+            float decide (float dt);   // de 16 em 16 amostras
+        };
+        std::array<Ouvido, 2> ouvidos;
+        std::array<std::atomic<float>, 2> atua {};
+        juce::SmoothedValue<float> ganhoBaixo { 1.0f }, ganhoAlto { 1.0f };
+        float inclinaZ = 0.0f, inclinaG = 0.0f, sobeOuvido = 0.0f, desceOuvido = 0.0f;
     };
 
     // EQ gráfico de 5 ou 10 bandas, ±12 dB cada. As 5 nas frequências clássicas dos EQ gráficos para guitarra

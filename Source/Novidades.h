@@ -20,6 +20,10 @@ namespace novidades
     {
         static const std::vector<Versao> l {
             { "1.23", {
+                { "Mais leve em qualquer PC: o Tonedraw mede o processador ao carregar os modelos e começa logo na melhor qualidade que ele aguenta. Baixa se o processador ficar ocupado e volta a subir, com a guitarra calada, quando há folga.",
+                  "Lighter on any PC: Tonedraw measures the processor when it loads the models and starts straight at the best quality it can take. It steps down if the processor gets busy and climbs back, while the guitar is silent, when there is room." },
+                { "EQ paramétrico refeito: uma curva grande com pontos que se arrastam e o som a mexer por trás, seis sons prontos, médios dinâmicos (só cortam quando essa zona salta), cortes de 24 dB, Inclinação e Nível. «Achar aspereza» ouve-te tocar uns segundos e põe o corte sozinho.",
+                  "Param EQ rebuilt: a large curve with points you drag and the sound moving behind it, six ready-made sounds, dynamic mids (they only cut when that range jumps out), 24 dB cuts, Tilt and Level. \"Find harshness\" listens to you for a few seconds and sets the cut by itself." },
                 { "Compressor com cinco modos: Limpo (o de sempre), Ótico (macio, larga em dois tempos), FET (agarra o ataque e ganha corpo), Clássico (o aperto dos pedais de sempre, com o estalo da palheta à frente) e Bandas (graves, médios e agudos cada um por si).",
                   "Compressor with five modes: Clean (as before), Optical (smooth, two-stage release), FET (grabs the attack and adds body), Classic (the squeeze of the well-known pedals, with the pick snap up front) and Bands (lows, mids and highs each on their own)." },
                 { "Auto-wah mais simples: seis sons prontos (Funk, Quá-quá, Gordo, Ao contrário, Fala e Vaivém), quatro botões à vista e uma barra que mostra o filtro a abrir com a tua palhetada. O resto está em «Mais». Ao juntar o pedal, entra logo o Funk.",

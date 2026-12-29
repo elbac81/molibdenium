@@ -29,7 +29,7 @@ feito e lançado. Nada decidido por fazer, a não ser:
   O «RAT Emissary» parece feito com um simulador de amp. **Não mexer sem ele dizer; não vender antes de resolver.**
 - A lista dos amps com uma linha por aparelho (mesma pasta + mesmo aparelho nos metadados: 634 → 74 linhas) ficou adiada por ele.
 
-## v1.23: onze pedais e a coluna melhorados (29/12/2026; por lançar, à espera de ele dizer)
+## v1.23: doze pedais e a coluna melhorados (29/12/2026; por lançar, à espera de ele dizer)
 
 - O que entrou está no LEIA-ME. **Por ouvir com guitarra**: o Ensemble, o Analógico com os filtros novos (é o único som guardado que muda a
   sério), a Dinâmica do Tremolo (toda recolhida até 3 dB abaixo da palhetada mais forte, de volta 15 dB abaixo) e a força do corte do Univibe
@@ -37,6 +37,11 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - O Univibe já tinha o circuito medido e o Tremolo já tinha Harmónico, Válvulas e Fotocélula (v1.12): o levantamento de 25/12 está gasto nisso.
 - Auto-wah, por ouvir: a Vogal (com que Q e Alcance fala melhor), a Cor e a Fotocélula. O volume do Passa-alto com o Sentido a descer fica 6 dB
   acima (em repouso deixa passar quase tudo).
+- **A qualidade adapta-se ao processador** (29/12; `docs/dsp/12-peso-no-cpu.md`). **Por ver num PC**: a percentagem do DSP antes e depois no
+  PC de secretária e no de palco (sem AVX2), em que degrau arranca (Opções › Qualidade dos modelos) e se a subida se ouve. Dividir por
+  núcleos ficou de fora: com o PC ocupado dava estalos.
+- **EQ paramétrico** (29/12): curva viva, sons prontos, médios dinâmicos e «Achar aspereza». **Por ver com guitarra**: se o corte posto
+  sozinho cai mesmo no que incomoda, e se 50 % de dinâmica chega.
 - **Compressor** (29/12, «melhora outro pedal, estuda o panorama»): cinco modos. **Por ouvir com guitarra**: a cor do FET e do Clássico (3.º
   harmónico a −38 dB) e os agudos macios do Clássico.
 - **Auto-wah** (29/12, «é complicado de obter um bom som. dá para simplificar o layout?»): seis sons prontos, quatro botões, barra do filtro, o

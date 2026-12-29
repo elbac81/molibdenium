@@ -355,7 +355,13 @@ namespace
 
         // --- v0.34: Flanger, Auto-wah, Pitch e Slicer ---
         { "Sentido", "Direction" }, { "Sensibilidade", "Sensitivity" }, { "Frequência", "Frequency" },
-        { "Funk", "Funk" }, { "Ótico", "Optical" }, { "FET", "FET" }, { "Quá-quá", "Quack" }, { "Ao contrário", "Reverse" }, { "Fala", "Talk" }, { "Vaivém", "Rocking" },
+        { "Funk", "Funk" }, { "Ótico", "Optical" },
+        { "Plano", "Flat" }, { "Sem lama", "No mud" }, { "Sem aspereza", "Smooth" }, { "Cavado", "Scooped" }, { "Telefone", "Telephone" },
+        { "Médios: dinâmica", "Mid dyn" }, { "Médios 2: dinâmica", "Mid 2 dyn" }, { "Cortes de 24 dB", "24 dB cuts" },
+        { "ACHAR ASPEREZA", "FIND HARSHNESS" }, { "Toca durante uns segundos…", "Play for a few seconds…" }, { "Corte posto a {n} Hz", "Cut set at {n} Hz" },
+        { "Nada a tirar: os agudos estão lisos", "Nothing to cut: the highs are smooth" },
+        { "Arrasta um ponto: para os lados muda a frequência, para cima e para baixo o ganho. A roda do rato muda a largura dos médios. Dois toques repõem o ponto. Por trás, o som que entra no EQ e o que sai.",
+          "Drag a point: sideways for frequency, up and down for gain. The mouse wheel sets the width of the mids. Double-click resets the point. Behind it, the sound going into the EQ and the one coming out." }, { "FET", "FET" }, { "Quá-quá", "Quack" }, { "Ao contrário", "Reverse" }, { "Fala", "Talk" }, { "Vaivém", "Rocking" },
         { "Passa-banda", "Band-pass" }, { "Passa-baixo", "Low-pass" }, { "PB", "LP" },
         { "Semitons", "Semitones" }, { "Afinação fina (cents)", "Fine tune (cents)" }, { "2.ª voz", "2nd voice" }, { "Semitons (2.ª voz)", "Semitones (2nd voice)" },
         { "Sincronia (lento: jato)", "Sync (slow: jet)" }, { "Realimentação", "Feedback" }, { "Atraso", "Delay" },
@@ -792,7 +798,7 @@ namespace
     const Par parametros[] = {
         { "Gate", "Gate" }, { "Gate Limiar", "Gate Threshold" }, { "Gate Fecho", "Gate Release" },
         { "Gate Redução de chiado", "Gate Hiss Reduction" }, { "Filtro de zumbido", "Hum Filter" },
-        { "Gate Range", "Gate Range" }, { "Gate Razão", "Gate Ratio" }, { "Compressor Razão", "Compressor Ratio" }, { "Compressor Tom", "Compressor Tone" }, { "Compressor Modo", "Compressor Mode" }, { "Outboard 1", "Outboard 1" }, { "Outboard 1 Drive", "Outboard 1 Drive" }, { "Outboard 2", "Outboard 2" }, { "Outboard 2 Drive", "Outboard 2 Drive" },
+        { "Gate Range", "Gate Range" }, { "Gate Razão", "Gate Ratio" }, { "Compressor Razão", "Compressor Ratio" }, { "Compressor Tom", "Compressor Tone" }, { "Compressor Modo", "Compressor Mode" }, { "EQ paramétrico Médios dinâmicos", "Param EQ Mid dynamics" }, { "EQ paramétrico Médios 2 dinâmicos", "Param EQ Mid 2 dynamics" }, { "EQ paramétrico Inclinação", "Param EQ Tilt" }, { "EQ paramétrico Nível", "Param EQ Level" }, { "EQ paramétrico Cortes de 24 dB", "Param EQ 24 dB cuts" }, { "Outboard 1", "Outboard 1" }, { "Outboard 1 Drive", "Outboard 1 Drive" }, { "Outboard 2", "Outboard 2" }, { "Outboard 2 Drive", "Outboard 2 Drive" },
         { "Outboard 1 Mistura", "Outboard 1 Mix" }, { "Outboard 1 Nível", "Outboard 1 Level" },
         { "Outboard 2 Mistura", "Outboard 2 Mix" }, { "Outboard 2 Nível", "Outboard 2 Level" }, { "Gate Retenção", "Gate Hold" }, { "Gate Auto", "Gate Auto" },
         { "Modelo NAM seguinte", "Next NAM Model" }, { "Modelo NAM anterior", "Previous NAM Model" },

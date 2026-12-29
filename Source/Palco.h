@@ -529,6 +529,52 @@ namespace stage
         juce::uint32 marcaDesde = 0;
     };
 
+    // (v1.23) O EQ paramétrico ao vivo: o som a mexer por trás, a curva por cima e seis pontos que se arrastam (para os lados a frequência,
+    // para cima e para baixo o ganho; a roda muda a largura; dois toques repõem).
+    class CurvaViva : public juce::Component,
+                      public juce::SettableTooltipClient
+    {
+    public:
+        explicit CurvaViva (BactoneProcessor&);
+        ~CurvaViva() override;
+        float k = 1.0f;
+        bool locked = false;
+        void refresh();
+        void paint (juce::Graphics&) override;
+        void mouseDown (const juce::MouseEvent&) override;
+        void mouseDrag (const juce::MouseEvent&) override;
+        void mouseUp (const juce::MouseEvent&) override;
+        void mouseMove (const juce::MouseEvent&) override;
+        void mouseExit (const juce::MouseEvent&) override;
+        void mouseDoubleClick (const juce::MouseEvent&) override;
+        void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+        void procuraAspereza();               // ouve uns segundos e põe o corte no segundo sino
+        bool aProcurar() const { return procura; }
+        juce::Point<float> pontoDe (int i) const;
+    private:
+        struct Ponto { const char *freq, *ganho, *q; };
+        static const std::array<Ponto, 6>& pontos();
+        fx::ParametricEq::Settings leitura() const;
+        int qualPonto (juce::Point<float>) const;
+        void escreve (const char* id, float valor);
+        juce::Rectangle<float> area() const;
+        float xDe (double hz) const;
+        double hzDe (float x) const;
+        float yDe (double db) const;
+        BactoneProcessor& proc;
+        fx::ParametricEq::Settings atual;
+        fx::EspectroEq espectro;
+        fx::AchaAspereza acha;
+        std::array<float, fx::EspectroEq::bandas> visto {}, novo {};
+        std::array<float, 2> atua {};
+        std::vector<float> som;
+        juce::uint32 lido = 0, ultimaProcura = 0;
+        juce::String recado;
+        juce::uint32 recadoAte = 0;
+        int pegado = -1, porCima = -1;
+        bool ligado = false, procura = false;
+    };
+
     // Uma pílula pequena de texto (as vozes, «Tirar da cadeia», LIGADO/DESLIGADO, as bandas do EQ).
     class PilulaTexto : public juce::Component
     {
@@ -1192,6 +1238,7 @@ namespace stage
         bool reverbComDois() const { return proc.params.getRawParameterValue ("reverb_mode2")->load() > 0.5f; }   // (v1.12)
         bool chorusLargo() const { return proc.params.getRawParameterValue ("chorus_modo")->load() > 0.5f; }   // a Cor do Chorus só mexe no Largo
         bool reverbNoModo (int modo) const { return (int) proc.params.getRawParameterValue ("reverb_mode")->load() == modo; }
+        std::unique_ptr<CurvaViva> curvaViva;         // (v1.23) só no EQ paramétrico
         std::unique_ptr<BarraWah> barraWah;           // (v1.23) só no Auto-wah
         std::unique_ptr<PassosSlicer> passosSlicer;   // (v1.23) só no Slicer
         std::unique_ptr<juce::FileChooser> escolheLoop;
@@ -1201,7 +1248,7 @@ namespace stage
         // (v0.85) Com o ecrã estreito os botões do arpejador não cabem todos: duas páginas e esta pílula.
         std::unique_ptr<PilulaTexto> paginaArp;
         inline static int paginaArpVista = 0;
-        inline static int paginaReverbVista = 0, paginaWahVista = 0;
+        inline static int paginaReverbVista = 0, paginaWahVista = 0, paginaEqVista = 0;
         inline static int paginaDelayVista = 0;   // (v1.22) o Delay passou a treze botões: numa janela estreita também vai a duas páginas
         std::vector<std::unique_ptr<AmpKnob>> knobs;
         std::vector<std::unique_ptr<FaderEq>> faders;
