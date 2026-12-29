@@ -1787,6 +1787,14 @@ void Tremolo::prepare (double sampleRate)
     kFecha = 1.0f - std::exp (-1.0f / (0.005f * (float) sampleRate));   // a fotocélula: 5 ms a fechar, 50 ms a abrir
     kAbre = 1.0f - std::exp (-1.0f / (0.05f * (float) sampleRate));
     fotoLuz = 0.0f;
+    simetriaNow.reset (sampleRate, 0.05);
+    simetriaNow.setCurrentAndTargetValue (0.5f);
+    dinamicaNow.reset (sampleRate, 0.05);
+    dinamicaNow.setCurrentAndTargetValue (0.0f);
+    const auto k = [&] (double s) { return (float) (1.0 - std::exp (-1.0 / (s * sampleRate))); };
+    kSobe = k (0.004); kDesce = k (0.12); kRef = k (5.0); kRecolhe = k (0.03);
+    contaDin = 0;
+    alvoRecolhe = 0.0f;
     reset();
 }
 
@@ -1808,8 +1816,10 @@ float Tremolo::shape (int wave, double p, double rampa)
     return (float) (0.5 - 0.5 * std::cos (juce::MathConstants<double>::twoPi * p));
 }
 
-void Tremolo::process (float* mid, float* side, int n, bool on, float rateHz, float depth, int wave, int modo)
+void Tremolo::process (float* mid, float* side, int n, bool on, float rateHz, float depth, int wave, int modo, float simetria, float dinamica)
 {
+    simetriaNow.setTargetValue (juce::jlimit (0.2f, 0.8f, simetria));
+    dinamicaNow.setTargetValue (juce::jlimit (0.0f, 1.0f, dinamica));
     bypass.setOn (on);
     if (! bypass.isActive())
         return;
@@ -1835,17 +1845,38 @@ void Tremolo::process (float* mid, float* side, int n, bool on, float rateHz, fl
     for (int i = 0; i < n; ++i)
     {
         const float hz = rateNow.getNextValue();
-        const double rampa = juce::jlimit (0.002, 0.25, 0.004 * hz);   // 4 ms de cada rampa
-        float lfo = shape (waveNow, phase, rampa);
+        double rampa = juce::jlimit (0.002, 0.25, 0.004 * hz);   // 4 ms de cada rampa
+        double fase = phase;
+        if (const float sim = simetriaNow.getNextValue(); sim != 0.5f)
+        {
+            fase = torce (phase, sim);
+            rampa = juce::jmin (0.25, rampa * 0.5 / juce::jmin (sim, 1.0f - sim));   // (do lado mais curto a volta anda mais depressa: 4 ms na mesma)
+        }
+        float lfo = shape (waveNow, fase, rampa);
         if (waveFade.isSmoothing())
         {
             const float f = waveFade.getNextValue();
-            lfo = f * lfo + (1.0f - f) * shape (waveFrom, phase, rampa);
+            lfo = f * lfo + (1.0f - f) * shape (waveFrom, fase, rampa);
         }
         phase += hz / rate;
         if (phase >= 1.0)
             phase -= 1.0;
-        const float d = bypass.next() * depthNow.getNextValue();
+        float d = bypass.next() * depthNow.getNextValue();
+        if (const float din = dinamicaNow.getNextValue(); din > 0.0f)
+        {
+            const float a = juce::jmax (std::abs (mid[i]), side != nullptr ? std::abs (side[i]) : 0.0f);
+            envRapida += (a > envRapida ? kSobe : kDesce) * (a - envRapida);
+            envRef = juce::jmax (envRapida, envRef - kRef * envRef);
+            if (--contaDin <= 0)
+            {
+                // Todo recolhido até 3 dB abaixo da palhetada mais forte; de volta por inteiro 15 dB abaixo dela.
+                contaDin = 16;
+                const float db = 20.0f * std::log10 (juce::jmax (1.0e-6f, envRapida) / juce::jmax (0.003f, envRef));
+                alvoRecolhe = juce::jlimit (0.0f, 1.0f, (db + 15.0f) / 12.0f);
+            }
+            recolhe += kRecolhe * (alvoRecolhe - recolhe);
+            d *= 1.0f - din * recolhe;
+        }
         const float g = 1.0f - d * lfo, gOposto = 1.0f - d * (1.0f - lfo);
         // A fotocélula: a lâmpada só acende a partir de certa tensão (de 55 a 95 % da onda) e a fotorresistência fecha depressa (o volume
         // desce) e abre devagar. (v1.13: acendia de 30 a 70 % e abria em 90 ms; ficava fechada tempo a mais e era preciso subir o som
@@ -1904,7 +1935,13 @@ void Tremolo::process (float* mid, float* side, int n, bool on, float rateHz, fl
             mo = f * mo + (1.0f - f) * m2;
             so = f * so + (1.0f - f) * s2;
         }
-        const float sobe = compensacao (d);
+        float sobe = compensacao (d);
+        if (waveNow == quadrada)
+            if (const float sim = simetriaNow.getCurrentValue(); sim != 0.5f)   // (v1.23) mais ou menos tempo em cima: o volume médio fica
+            {
+                const float baixo = (1.0f - d) * (1.0f - d);
+                sobe *= std::pow (0.5f * (1.0f + baixo) / (sim + (1.0f - sim) * baixo), 0.42f);
+            }
         mid[i] = mo * sobe;
         if (side != nullptr)
             side[i] = so * sobe;
@@ -2278,6 +2315,10 @@ void ChorusLargo::prepare (double sampleRate)
         v->reset (sampleRate, 0.05);
     analogNow.reset (sampleRate, 0.03);
     analogNow.setCurrentAndTargetValue (0.0f);
+    ensNow.reset (sampleRate, 0.03);
+    ensNow.setCurrentAndTargetValue (0.0f);
+    igCor = -1.0f;
+    corteFeito = corteDeOrigem;
     balancoNow.setCurrentAndTargetValue (balancoMs (0.35f));
     corNow.setCurrentAndTargetValue (0.0f);
     rateNow.setCurrentAndTargetValue (0.8f);
@@ -2297,6 +2338,33 @@ void ChorusLargo::reset()
     agudo.fill (0.0f);
     vagarA = vagarB = 0.0;
     voltaEsq = voltaDir = 0.0f;
+    faseC = 0.0;
+    ingreme = {};
+}
+
+void ChorusLargo::acertaIngreme (float cor)
+{
+    static constexpr float qs[2] { 0.54120f, 1.30656f };
+    igG = std::tan (juce::MathConstants<float>::pi * juce::jmin (filtroHz * (1.0f - 0.35f * cor), 0.45f * (float) rate) / (float) rate);
+    for (int a = 0; a < 2; ++a)
+    {
+        igA1[a] = 1.0f / (1.0f + igG * (igG + 1.0f / qs[a]));
+        igA2[a] = igG * igA1[a];
+    }
+    igCor = cor;
+}
+
+float ChorusLargo::passaIngreme (Ingreme& f, float x) const
+{
+    for (int a = 0; a < 2; ++a)
+    {
+        float &s1 = f.s[2 * a], &s2 = f.s[2 * a + 1];
+        const float v3 = x - s2, v1 = igA1[a] * s1 + igA2[a] * v3, v2 = s2 + igA2[a] * s1 + igG * igA2[a] * v3;
+        s1 = 2.0f * v1 - s1;
+        s2 = 2.0f * v2 - s2;
+        x = v2;
+    }
+    return x;
 }
 
 float ChorusLargo::ampMs (float rateHz, float profundidade)
@@ -2317,9 +2385,18 @@ float ChorusLargo::le (double atrasado) const
     return a1 + 0.5f * f * (a2 - a0 + f * (2.0f * a0 - 5.0f * a1 + 4.0f * a2 - a3 + f * (3.0f * (a1 - a2) + a3 - a0)));
 }
 
-void ChorusLargo::process (const float* entra, float* esq, float* dir, int n, float rateHz, float profundidade, bool aTempo, float cor, bool analogico)
+void ChorusLargo::process (const float* entra, float* esq, float* dir, int n, float rateHz, float profundidade, bool aTempo, float cor, int modo, float corteHz)
 {
-    analogNow.setTargetValue (analogico ? 1.0f : 0.0f);
+    analogNow.setTargetValue (modo == analogico ? 1.0f : 0.0f);
+    ensNow.setTargetValue (modo == ensemble ? 1.0f : 0.0f);
+    if (corteHz != corteFeito)
+    {
+        corteFeito = corteHz;
+        kGrave = (float) (1.0 - std::exp (-juce::MathConstants<double>::twoPi * juce::jlimit (20.0, 2000.0, (double) corteHz) / rate));
+    }
+    // A 2.ª volta do Ensemble: 3 a 8 cents, a 3 a 7 Hz.
+    const float rapida = rapidaHz (rateHz);
+    const double ampRapida = 1000.0 * (std::exp2 ((3.0 + 5.0 * juce::jlimit (0.0f, 1.0f, profundidade)) / 1200.0) - 1.0) / (juce::MathConstants<double>::twoPi * rapida);
     balancoNow.setTargetValue (balancoMs (profundidade));
     corNow.setTargetValue (juce::jlimit (0.0f, 1.0f, cor));
     rateNow.setTargetValue (juce::jlimit (0.02f, 16.0f, rateHz));
@@ -2352,11 +2429,12 @@ void ChorusLargo::process (const float* entra, float* esq, float* dir, int n, fl
             b += 0.5 * co * std::sin (volta * vagarB);
         }
         const float qual = analogNow.getNextValue(), balanco = balancoNow.getNextValue();
-        const float kA = kAgudo * (1.0f - 0.45f * co) * (1.0f - 0.4f * qual);   // e as vozes escurecem (as do Analógico já são mais escuras)
-        float l = 0.0f, d = 0.0f;
-        if (qual < 1.0f)
+        const float ens = ensNow.getNextValue(), doLargo = juce::jmax (0.0f, 1.0f - qual - ens);
+        const float kA = kAgudo * (1.0f - 0.45f * co);   // e as vozes escurecem
+        float l = 0.0f, d = 0.0f, il = 0.0f, id = 0.0f;   // as do Largo, e as das linhas de baldes (com os filtros delas)
+        if (doLargo > 0.0f)
         {
-            const float g = (1.0f - qual) * ganho * juce::MathConstants<float>::sqrt2 * 0.5f;
+            const float g = doLargo * ganho * juce::MathConstants<float>::sqrt2 * 0.5f;
             l = g * (le ((base[0] + a) * ms) + le ((base[2] + b) * ms));
             d = g * (le ((base[1] - a) * ms) + le ((base[3] - b) * ms));
         }
@@ -2365,19 +2443,44 @@ void ChorusLargo::process (const float* entra, float* esq, float* dir, int n, fl
             // O Analógico: o atraso anda em triângulo (o relógio da linha de baldes), um lado ao contrário do outro.
             const double tri = 4.0 * std::abs (faseA - 0.5) - 1.0, anda = (double) balanco * tri * (1.0 + 0.3 * co);
             const float g = qual * ganhoAnalogico;
-            l += g * le ((centroAnalogico + anda) * ms);
-            d += g * le ((centroAnalogico - anda) * ms);
+            il += g * le ((centroAnalogico + anda) * ms);
+            id += g * le ((centroAnalogico - anda) * ms);
+        }
+        faseC += rapida / rate;
+        faseC -= std::floor (faseC);
+        if (ens > 0.0f)
+        {
+            float v[3];
+            for (int q = 0; q < 3; ++q)
+            {
+                double anda = amp * std::sin (volta * (faseA + q / 3.0)) + ampRapida * std::sin (volta * (faseC + q / 3.0));
+                if (co > 0.0f)
+                    anda += 0.3 * co * std::sin (volta * (vagarA + q / 3.0));
+                v[q] = le ((centroEnsemble + anda) * ms);
+            }
+            const float g = ens * ganhoEnsemble;
+            il += g * (v[0] + 0.7071f * v[1]);
+            id += g * (v[2] + 0.7071f * v[1]);
+        }
+        if (qual + ens > 0.0f)
+        {
+            if (std::abs (co - igCor) > 0.004f)
+                acertaIngreme (co);
+            il = passaIngreme (ingreme[0], il);
+            id = passaIngreme (ingreme[1], id);
         }
         float* const vozes[2] { &l, &d };
+        const float baldes[2] { il, id };
         for (size_t c = 0; c < 2; ++c)
         {
             agudo[c] += kA * (*vozes[c] - agudo[c]);
-            grave[c] += kGrave * (agudo[c] - grave[c]);
-            *vozes[c] = agudo[c] - grave[c];
+            const float tudo = agudo[c] + baldes[c];
+            grave[c] += kGrave * (tudo - grave[c]);
+            *vozes[c] = tudo - grave[c];
         }
         voltaEsq = l;
         voltaDir = d;
-        const float meio = 0.5f * (l + d), lado = 0.5f * (abre + qual * (abreAnalogico - abre)) * (l - d);
+        const float meio = 0.5f * (l + d), lado = 0.5f * (abre + (qual + ens) * (abreAnalogico - abre)) * (l - d);
         esq[i] = meio + lado;
         dir[i] = meio - lado;
     }
@@ -3386,6 +3489,13 @@ float Univibe::passaOriginal (Lado& l, float x, double fase, float prof, bool ac
         l.xo[(size_t) s] = y;
         l.yo[(size_t) s] = saida;
         y = saida;
+        if (cor > 0.0f)
+        {
+            // (v1.23) O corte do andar; a tensão contínua que ele deixa sai (com a lâmpada a andar ouvia-se como um baque).
+            const float dif = cortaAndar (saida) - saida;
+            l.dc[(size_t) s] += kContinua * (dif - l.dc[(size_t) s]);
+            y += cor * (dif - l.dc[(size_t) s]);
+        }
     }
     return y;
 }

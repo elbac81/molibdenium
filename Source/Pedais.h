@@ -713,10 +713,14 @@ namespace fx
         static constexpr float corteHarmonico = 700.0f;
 
         void prepare (double sampleRate);
-        void reset() { phase = 0.0; graveMeio = graveLado = 0.0f; }
+        void reset() { phase = 0.0; graveMeio = graveLado = 0.0f; envRapida = envRef = recolhe = 0.0f; }
         // rateHz de 0,1 a 20 (o botão vai de 0,5 a 12; a tempo pode sair disso); depth de 0 a 1.
+        // (v1.23) simetria (0,2 a 0,8): que parte da volta o volume leva a descer (0,5 = a onda de sempre, amostra a amostra; na quadrada, a
+        // parte da volta com o som em cima). dinamica (0 a 1): o tremer recolhe quando se toca com força e volta quando a nota se apaga.
         void process (float* mid, float* side, int numSamples, bool on, float rateHz, float depth, int wave = suave,
-                      int modo = normal);
+                      int modo = normal, float simetria = 0.5f, float dinamica = 0.0f);
+        // A fase torcida pela simetria: o meio da volta (o ponto mais baixo) cai em 'simetria'.
+        static double torce (double fase, double simetria) { return fase < simetria ? 0.5 * fase / simetria : 0.5 + 0.5 * (fase - simetria) / (1.0 - simetria); }
 
         // A onda (0 = volume todo, 1 = o máximo da descida) numa fase de 0 a 1. rampa: a largura
         // de cada rampa da quadrada, em fração do ciclo.
@@ -734,6 +738,12 @@ namespace fx
         int modoNow = normal, modoFrom = normal;
         juce::SmoothedValue<float> modoFade;   // 0 = o modo antigo, 1 = o novo
         float fotoLuz = 0.0f, kFecha = 0.0f, kAbre = 0.0f;   // a fotocélula
+        // (v1.23) A dinâmica mede a força contra a palhetada mais forte dos últimos segundos, e não contra um volume fixo: o tremolo está
+        // depois do amp, e assim responde igual com um amp baixo ou alto.
+        juce::SmoothedValue<float> simetriaNow, dinamicaNow;
+        float envRapida = 0.0f, envRef = 0.0f, recolhe = 0.0f, alvoRecolhe = 0.0f;
+        float kSobe = 0.0f, kDesce = 0.0f, kRef = 0.0f, kRecolhe = 0.0f;
+        int contaDin = 0;
         float graveMeio = 0.0f, graveLado = 0.0f, coefGrave = 0.0f;   // os graves do Harmónico (passa-baixo de 1.ª ordem)
     };
 
@@ -758,8 +768,16 @@ namespace fx
         // cor (0 a 1): as vozes como as de uma linha analógica: dobram, escurecem, voltam um pouco para trás (cruzadas) e vagueiam.
         // (v1.12) analogico: em vez das quatro vozes, uma por lado como nos pedais de linha de baldes — atrasos curtos (cerca de 1,5 a 4,5 ms)
         // que andam em triângulo, um lado ao contrário do outro, mais escuras. Trocar a tocar cruza os dois em 30 ms.
+        // (v1.23) ensemble: três vozes a um terço de volta umas das outras (esquerda, meio e direita), cada uma com duas voltas somadas, uma
+        // devagar (a Velocidade) e outra depressa e curta: o efeito das máquinas de cordas dos anos 70. Como as três se desencontram por
+        // igual, o que uma sobe as outras descem, e em mono a nota não anda. O Analógico e o Ensemble passam pelos filtros íngremes das
+        // linhas de baldes (24 dB/oitava, fixos), em vez do polo suave do Largo. corteHz: os graves que ficam fora das vozes.
+        enum Modo { largo = 1, analogico = 2, ensemble = 3 };
+        static constexpr float corteDeOrigem = 120.0f;
         void process (const float* entra, float* esq, float* dir, int numSamples, float rateHz, float profundidade, bool aTempo, float cor = 0.0f,
-                      bool analogico = false);
+                      int modo = largo, float corteHz = corteDeOrigem);
+        static constexpr float centroEnsemble = 10.0f, ganhoEnsemble = 0.80f, filtroHz = 6500.0f;
+        static float rapidaHz (float rateHz) { return juce::jlimit (3.0f, 7.0f, 7.5f * rateHz); }
         static float balancoMs (float profundidade) { return 0.5f + 1.1f * juce::jlimit (0.0f, 1.0f, profundidade); }   // quanto anda o atraso do Analógico (com a Cor, 1,3 vezes: de 0,8 a 5 ms)
         static constexpr float centroAnalogico = 2.9f, ganhoAnalogico = 1.0f, abreAnalogico = 1.3f;
         static float ampMs (float rateHz, float profundidade);   // quanto anda cada voz para cada lado (pública para os testes)
@@ -775,7 +793,14 @@ namespace fx
         double vagarA = 0.0, vagarB = 0.0;
         float voltaEsq = 0.0f, voltaDir = 0.0f;
         std::array<float, 2> grave {}, agudo {};
-        float kGrave = 0.0f, kAgudo = 0.0f;
+        float kGrave = 0.0f, kAgudo = 0.0f, corteFeito = 0.0f;
+        juce::SmoothedValue<float> ensNow;
+        double faseC = 0.0;
+        struct Ingreme { float s[4] {}; };   // dois andares de 2.ª ordem (Butterworth de 4.ª)
+        std::array<Ingreme, 2> ingreme {};
+        float igG = 0.0f, igA1[2] {}, igA2[2] {}, igCor = -1.0f;
+        void acertaIngreme (float cor);
+        float passaIngreme (Ingreme&, float x) const;
     };
 
     // Phaser de 4 andares (o desenho clássico dos phasers de pedal dos anos 70, de domínio público):
@@ -873,6 +898,14 @@ namespace fx
         // O volume ao do som direto (medido com uma DI): em repouso os vales caem em cheio na guitarra, por isso com pouca Intensidade tira mais.
         static float ganhoOriginal (float intensidade) { return 1.55f - 0.3f * intensidade; }
         static constexpr float ganhoOriginalVibrato = 0.78f;
+        // (v1.23) O corte assimétrico de cada andar (o mesmo artigo, secção 3.3: os dois transístores de cada andar cortam mais de um lado; o
+        // artigo diz que é pouco e não dá os números). Entra com a Cor; a força e o desvio foram postos aqui por medida (ver o teste).
+        static constexpr float forcaAndar = 1.8f, desvioAndar = 0.15f;
+        static float cortaAndar (float x)
+        {
+            const float v = forcaAndar * desvioAndar, declive = 1.0f / ((1.0f + v * v) * std::sqrt (1.0f + v * v));
+            return (dobraBranda (x + desvioAndar, 1.0f, forcaAndar) - dobraBranda (desvioAndar, 1.0f, forcaAndar)) / declive;
+        }
         // A fotorresistência do andar 'n' com a condutância que a lâmpada dá (ver Lampada): passa pelos três valores medidos.
         static float resistencia (int n, float condutancia);
         static float centroHz (int n, float condutancia);   // a frequência do andar (pública para os testes)
@@ -922,6 +955,7 @@ namespace fx
             Lampada lampada;
             float pulso = 1.0f, continua = 0.0f;   // o volume que a lâmpada dá, e a tensão contínua que a dobra deixa
             std::array<float, stages> x1 {}, y1 {}, coef {};
+            std::array<float, stages> dc {};   // (v1.23) a tensão contínua que o corte de cada andar deixa
             std::array<float, stages> xo {}, yo {}, a1 {}, b0 {}, b1 {};   // o circuito medido tem os seus (os dois cruzam-se numa troca)
         };
         std::array<Lado, 2> lados;   // a esquerda (ou o mono) e a direita

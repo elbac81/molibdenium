@@ -162,11 +162,11 @@ void ReverbAlgoritmico::prepare (double sampleRate, int maxBloco)
     excursaoBase = (float) (0.40 * 0.001 * rate);
     // As linhas com lugar para o modo mais comprido (o Ambiente, com o triplo da modulação).
     for (int i = 0; i < N; ++i)
-        linhas[(size_t) i].prepare ((int) (linhasHall[(size_t) i] * 0.001 * rate * escalaLinhas[2] + 3.0f * excursaoBase) + 4);
+        linhas[(size_t) i].prepare ((int) (linhasHall[(size_t) i] * 0.001 * rate * escalaLinhas[2] + 3.0f * ondulaMax * excursaoBase) + 4);
     primeiras.prepare ((int) (0.001 * rate * refMsDir.back() * 1.4) + 4);
     {
         // O tanque do Plate à taxa de agora (os comprimentos do artigo a 29 761 Hz).
-        const int exc = (int) std::ceil (0.00027 * rate * 2.0) + 4;
+        const int exc = (int) std::ceil (0.00027 * rate * 2.0 * ondulaMax) + 4;
         for (size_t r = 0; r < 2; ++r)
         {
             auto& t = tanque[r];
@@ -189,6 +189,9 @@ void ReverbAlgoritmico::prepare (double sampleRate, int maxBloco)
         shimLpA = (float) (1.0 - std::exp (-juce::MathConstants<double>::twoPi * juce::jmin (8000.0, 0.4 * rate) / rate));
     }
     nuvem.prepare ((int) (0.7 * rate) + 4);
+    ondula.reset (rate, 0.1);
+    ondula.setCurrentAndTargetValue (1.0f);
+    plateKGrave = (float) (1.0 - std::exp (-juce::MathConstants<double>::twoPi * cortePrateleira / rate));
     troca.reset (rate, 0.05);
     troca.setCurrentAndTargetValue (1.0f);
     aplicaModo (modoPedido, true);
@@ -224,6 +227,7 @@ void ReverbAlgoritmico::limpa()
         t.ap1.reset(); t.atraso1.reset(); t.ap2.reset(); t.atraso2.reset();
         t.lp = 0.0f;
         t.saida = 0.0f;
+        t.grave = 0.0f;
     }
     shimLinha.reset();
     shimFase = shimHp = shimLp = 0.0f;
@@ -280,7 +284,7 @@ void ReverbAlgoritmico::coeficientes (float t60)
         g[i] = (float) std::pow (10.0, -3.0 * atraso / t60);
         b[i] = poloPara (std::pow (10.0, -3.0 * atraso / t60 * (1.0 / razaoModo - 1.0)), w8k);
         // A prateleira: ganho kB nos graves (os graves com razaoGraves x o T60) e 1 nos agudos.
-        const double kB = std::pow (10.0, -3.0 * atraso / t60 * (1.0 / razaoGraves - 1.0));
+        const double kB = std::pow (10.0, -3.0 * atraso / t60 * (1.0 / (razaoGraves * quantoGraves (gravesFeito)) - 1.0));
         const double K = std::tan (juce::MathConstants<double>::pi * cortePrateleira / rate);
         prB0[i] = (float) ((1.0 + kB * K) / (1.0 + K));
         prB1[i] = (float) ((kB * K - 1.0) / (1.0 + K));
@@ -303,6 +307,7 @@ void ReverbAlgoritmico::misturaHold (float h)
     }
     plateDecayEf = todo ? 1.0f : plateDecay + h * (1.0f - plateDecay);
     plateAmortEf = todo ? 0.0f : plateAmort * (1.0f - h);
+    plateGraveEf = todo ? 1.0f : plateGrave + h * (1.0f - plateGrave);
     molaGEf = todo ? 1.0f : molaG + h * (1.0f - molaG);
     molaBEf = todo ? 0.0f : molaB * (1.0f - h);
     holdFeito = h;
@@ -315,6 +320,7 @@ void ReverbAlgoritmico::coeficientesPlate (float t60)
                                    + tanque[1].nAp1 + tanque[1].nAtraso1 + tanque[1].nAp2 + tanque[1].nAtraso2) / rate;
     plateDecay = (float) std::pow (10.0, -1.5 * volta / t60);
     plateAmort = plateAmortecimento;
+    plateGrave = gravesFeito == 0.5f ? 1.0f : (float) std::pow (10.0, -1.5 * volta / t60 * (1.0 / quantoGraves (gravesFeito) - 1.0));
     plateT60 = t60;
     holdFeito = -1.0f;
 }
@@ -341,7 +347,7 @@ void ReverbAlgoritmico::processaBloco (const float* inL, const float* inR, float
     for (int i = 0; i < n; ++i)
     {
         const float ent = entrada.getNextValue();
-        const float h = hold.getNextValue();
+        const float h = hold.getNextValue(), onda = ondula.getNextValue();
         if (h != holdFeito)
             misturaHold (h);
 
@@ -362,7 +368,7 @@ void ReverbAlgoritmico::processaBloco (const float* inL, const float* inR, float
                 mo.semente = mo.semente * 1664525u + 1013904223u;
                 const float r = (float) (mo.semente >> 8) * (1.0f / 8388608.0f) - 1.0f;
                 mo.ruido += molaKRuido * lento * (r - mo.ruido);
-                const float y = mo.linha.lerPassaTudo (mo.viagem + molaExc * 4.0f * mo.ruido * lento);
+                const float y = mo.linha.lerPassaTudo (mo.viagem + molaExc * 4.0f * mo.ruido * lento * onda);
                 sai[m] = y;
                 mo.lp = (1.0f - molaBEf) * y + molaBEf * mo.lp;
                 float v = (m == 0 ? xL : xR) + molaGEf * mo.lp;
@@ -410,14 +416,19 @@ void ReverbAlgoritmico::processaBloco (const float* inL, const float* inR, float
             {
                 auto& t = tanque[r];
                 const float u = x + tanque[1 - r].saida;
-                const float v = t.ap1.lerLinear ((float) t.nAp1 + plateExc * lento * plateLfo[r].next (lento));
+                const float v = t.ap1.lerLinear ((float) t.nAp1 + plateExc * lento * onda * plateLfo[r].next (lento));
                 const float w = u + plateG1 * v;
                 t.ap1.escreve (limiteSuave (w, 8.0f, 16.0f));
                 const float y1 = v - plateG1 * w;
                 const float d1 = t.atraso1.ler (t.nAtraso1);
                 t.atraso1.escreve (y1);
                 t.lp = (1.0f - plateAmortEf) * d1 + plateAmortEf * t.lp;
-                const float z = plateDecayEf * t.lp;
+                float z = plateDecayEf * t.lp;
+                if (plateGraveEf != 1.0f)
+                {
+                    t.grave += plateKGrave * (z - t.grave);
+                    z += (plateGraveEf - 1.0f) * t.grave;
+                }
                 const float v2 = t.ap2.ler (t.nAp2);
                 const float w2 = z + plateG2 * v2;
                 t.ap2.escreve (limiteSuave (w2, 8.0f, 16.0f));
@@ -468,7 +479,7 @@ void ReverbAlgoritmico::processaBloco (const float* inL, const float* inR, float
         for (size_t j = 0; j < linhasModuladas.size(); ++j)
         {
             const auto k = (size_t) linhasModuladas[j];
-            v[k] = linhas[k].lerPassaTudo (comprimento[k] + excursao * lfos[j].next (1.0f - h));
+            v[k] = linhas[k].lerPassaTudo (comprimento[k] + excursao * onda * lfos[j].next (1.0f - h));
         }
         float l = 0.0f, r = 0.0f;
         for (size_t k = 0; k < (size_t) N; ++k)
@@ -533,6 +544,15 @@ void ReverbAlgoritmico::process (const float* inL, const float* inR, float* outL
         shimQuanto.setTargetValue (juce::jlimit (0.0f, 1.0f, a.oitava));
     else
         shimQuanto.setCurrentAndTargetValue (juce::jlimit (0.0f, 1.0f, a.oitava));
+    if (ativo)
+        ondula.setTargetValue (quantoOndula (a.modulacao));
+    else
+        ondula.setCurrentAndTargetValue (quantoOndula (a.modulacao));
+    if (a.graves != gravesFeito)
+    {
+        gravesFeito = juce::jlimit (0.0f, 1.0f, a.graves);
+        t60Atual = plateT60 = -1.0f;   // (refazem-se os coeficientes já a seguir)
+    }
     if (! ativo)
     {
         limpa();   // volta a tocar sem restos de quando tocou antes
