@@ -9,6 +9,7 @@
 #include "PresetManager.h"
 #include "PatchesProntos.h"
 #include "ColunaLuxo.h"
+#include "CompressorModos.h"
 #include "Biblioteca.h"
 #include "Arpejador.h"
 #include "Pedais.h"
@@ -721,7 +722,7 @@ private:
     std::atomic<float> *pExpr, *pExprMode, *pExprInvert, *pTunerOn, *pPerChannel;
     std::atomic<float> *pCompOn, *pCompSustain, *pCompLevel, *pLoopLevel, *pMetOn, *pMetLevel, *pMetBpm;
     std::atomic<float>* pLoop1Btn = nullptr;
-    fx::Compressor compressor;
+    fx::CompressorComModos compressor;   // (v1.23) o Limpo é o fx::Compressor de sempre
     fx::GraphicEq graphicEq, graphicEqR;   // o R: o canal direito quando o EQ está em POST (estéreo)
     int eqPosSoa = 0;   // onde o EQ soa agora (0 loop, 1 frente, 2 post); só muda com o EQ calado
     // A ordem dos pedais: a pedida (pela interface, a qualquer momento) e a que soa. Trocar baixa o

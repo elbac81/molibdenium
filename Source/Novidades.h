@@ -20,6 +20,8 @@ namespace novidades
     {
         static const std::vector<Versao> l {
             { "1.23", {
+                { "Compressor com cinco modos: Limpo (o de sempre), Ótico (macio, larga em dois tempos), FET (agarra o ataque e ganha corpo), Clássico (o aperto dos pedais de sempre, com o estalo da palheta à frente) e Bandas (graves, médios e agudos cada um por si).",
+                  "Compressor with five modes: Clean (as before), Optical (smooth, two-stage release), FET (grabs the attack and adds body), Classic (the squeeze of the well-known pedals, with the pick snap up front) and Bands (lows, mids and highs each on their own)." },
                 { "Auto-wah mais simples: seis sons prontos (Funk, Quá-quá, Gordo, Ao contrário, Fala e Vaivém), quatro botões à vista e uma barra que mostra o filtro a abrir com a tua palhetada. O resto está em «Mais». Ao juntar o pedal, entra logo o Funk.",
                   "Simpler Auto-wah: six ready-made sounds (Funk, Quack, Fat, Reverse, Talk and Rocking), four knobs in view and a bar that shows the filter opening as you pick. The rest is under More. Adding the pedal starts you on Funk." },
                 { "Coluna: segundo microfone (outra IR no mesmo canal, alinhada sozinha com a primeira), cortes de graves e de agudos, Altifalante (o cone cede nas notas graves), Sala (a coluna à tua frente, não dentro da cabeça) e Dobra (uma segunda guitarra do outro lado). Carrega na coluna e depois em «Som».",
