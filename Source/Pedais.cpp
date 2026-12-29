@@ -4243,6 +4243,7 @@ void AutoWah::process (float* d, float* side, int n, bool on, const Ajustes& a)
                 ab += luzMix * (luz - ab);
             if (lm > 0.0f)
                 ab += lm * (0.5f - 0.5f * (float) std::cos (juce::MathConstants<double>::twoPi * fase) - ab);
+            aberturaAgora = ab;
             hzAgora = frequencia (ab, baseNow.isSmoothing() ? baseNow.skip (8) : baseHz, alcance, a.desce);
             gPasso = (gPara (hzAgora) - g) * 0.125f;
             kPasso = (1.0f / (qNow.isSmoothing() ? qNow.getCurrentValue() : q) - k) * 0.125f;

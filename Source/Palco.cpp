@@ -4189,6 +4189,54 @@ void PassosSlicer::refresh()
     }
 }
 
+BarraWah::BarraWah (BactoneProcessor& p) : proc (p)
+{
+    setTooltip (T ("O filtro a mexer-se com a guitarra. Toca com força: se a marca não chega à zona clara, sobe a Sensibilidade; se fica sempre encostada ao fim, desce-a."));
+}
+
+void BarraWah::refresh()
+{
+    const float nova = proc.params.getRawParameterValue ("awah_on")->load() > 0.5f ? proc.getWahAbertura() : -1.0f;
+    const auto t = juce::Time::getMillisecondCounter();
+    float m = nova < 0.0f ? 0.0f : marca;
+    if (nova >= m)
+    {
+        m = juce::jmax (0.0f, nova);
+        marcaDesde = t;
+    }
+    else if (t - marcaDesde > 1200)   // a marca fica 1,2 s e depois desce
+        m = juce::jmax (nova, m - 0.02f);
+    if (std::abs (nova - agora) > 0.004f || std::abs (m - marca) > 0.004f)
+    {
+        agora = nova;
+        marca = m;
+        repaint();
+    }
+}
+
+void BarraWah::paint (juce::Graphics& g)
+{
+    auto r = getLocalBounds().toFloat();
+    const auto f = letra (juce::jmax (10.0f, 12.0f * k), 500);
+    const auto a = T ("Fechado"), b = T ("Aberto");
+    g.setFont (f);
+    g.setColour (mut);
+    g.drawText (a, r.removeFromLeft (juce::GlyphArrangement::getStringWidth (f, a) + 10.0f * k), juce::Justification::centredLeft, false);
+    g.drawText (b, r.removeFromRight (juce::GlyphArrangement::getStringWidth (f, b) + 10.0f * k), juce::Justification::centredRight, false);
+    const auto calha = r.withSizeKeepingCentre (r.getWidth(), 8.0f * k);
+    g.setColour (trk);
+    g.fillRoundedRectangle (calha, 4.0f * k);
+    // A zona boa para as palhetadas fortes: de 70 a 97 % do curso.
+    g.setColour (colours::ac.withAlpha (0.28f));
+    g.fillRect (calha.withX (calha.getX() + calha.getWidth() * 0.70f).withWidth (calha.getWidth() * 0.27f));
+    if (agora < 0.0f)
+        return;
+    g.setColour (colours::ac);
+    g.fillRoundedRectangle (calha.withWidth (juce::jmax (8.0f * k, calha.getWidth() * juce::jlimit (0.0f, 1.0f, agora))), 4.0f * k);
+    g.setColour (tx2);
+    g.fillRect (juce::Rectangle<float> (3.0f * k, 16.0f * k).withCentre ({ calha.getX() + calha.getWidth() * juce::jlimit (0.0f, 1.0f, marca), calha.getCentreY() }));
+}
+
 juce::Rectangle<float> PassosSlicer::caixa (int i) const
 {
     // 16 colunas iguais, com um espaço maior a cada 4 (como no arpejador).
@@ -5888,12 +5936,11 @@ namespace
                                                                          { "phaser_centro", "Centro" }, { "phaser_cor", "Cor" }, { "phaser_largura", "Largura" } } };
     else if (key == "UNIVIBE")      e = { "univibe_on", { { "univibe_mode", "Modo" }, { "univibe_sync", "Sincronia" }, { "univibe_modelo", "Circuito" }, { "univibe_rate", "Velocidade (livre)" },
                                                                           { "univibe_depth", "Intensidade" }, { "univibe_cor", "Cor" }, { "univibe_largura", "Largura" }, { "univibe_level", "Volume" } } };
-    else if (key == "AUTO-WAH")     e = { "awah_on", { { "awah_type", "Tipo" }, { "awah_dir", "Sentido" },
-                                                                       { "awah_sens", "Sensibilidade" }, { "awah_freq", "Frequência base" },
-                                                                       { "awah_range", "Alcance (oitavas)" }, { "awah_q", "Q (ressonância)" },
+    else if (key == "AUTO-WAH")     e = { "awah_on", { { "awah_sens", "Sensibilidade" }, { "awah_freq", "Frequência" },   // (v1.23: a 1.ª página são estes quatro)
+                                                                       { "awah_q", "Ressonância" }, { "awah_level", "Volume" },
+                                                                       { "awah_type", "Tipo" }, { "awah_dir", "Sentido" },
+                                                                       { "awah_controlo", "Controlo" }, { "awah_range", "Alcance" },
                                                                        { "awah_cor", "Cor" }, { "awah_mix", "Mistura" },
-                                                                       { "awah_level", "Volume" },
-                                                                       { "awah_controlo", "Controlo" },
                                                                        { "awah_attack", "Ataque" }, { "awah_release", "Libertação" } } };
     else if (key == "PITCH")        e = { "pitch_on", { { "pitch_semi", "Semitons" }, { "pitch_cents", "Afinação fina (cents)" },
                                                                         { "pitch_mix", "Mistura" }, { "pitch_v2", "2.ª voz" }, { "pitch_semi2", "Semitons (2.ª voz)" } } };
@@ -6269,6 +6316,7 @@ void PainelPropriedades::mostra (const juce::String& novo)
     botoesLooper.clear();
     passosArp.reset();
     passosSlicer.reset();
+    barraWah.reset();
     paginaArp.reset();
     visorNam.reset();
     ruido = {};
@@ -6281,6 +6329,11 @@ void PainelPropriedades::mostra (const juce::String& novo)
     {
         passosSlicer = std::make_unique<PassosSlicer> (proc);
         addAndMakeVisible (*passosSlicer);
+    }
+    if (id == "AUTO-WAH")
+    {
+        barraWah = std::make_unique<BarraWah> (proc);
+        addAndMakeVisible (*barraWah);
     }
     if (id == "ARPEJO" || id == "DELAY" || id == "REVERB" || id == "AUTO-WAH")
     {
@@ -6336,13 +6389,13 @@ void PainelPropriedades::mostra (const juce::String& novo)
         }
         // A primeira lista curta em pílulas (a voz); as outras são seletores rotativos (cabem).
         // (v0.91: o modo e os díodos do Overdrive têm mais posições, mas continuam nos seletores)
-        if ((eVoz (par) || pid == "arp_pattern" || pid == "od_voice") && id != "LOOPER" && vozParam.isEmpty())
+        if ((eVoz (par) || pid == "arp_pattern" || pid == "od_voice") && id != "LOOPER" && id != "AUTO-WAH" && vozParam.isEmpty())
         {
             vozParam = pid;
             return;
         }
         // (13/12/2026, pedido do utilizador) A 2.ª lista curta num seletor como o do modo, e não num botão.
-        if ((eVoz (par) || pid == "od_diode") && id != "LOOPER" && id != "EQ" && id != "ARPEJO" && seletor2Param.isEmpty()
+        if ((eVoz (par) || pid == "od_diode") && id != "LOOPER" && id != "AUTO-WAH" && id != "EQ" && id != "ARPEJO" && seletor2Param.isEmpty()
             && dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (vozParam)) != nullptr)
         {
             seletor2Param = pid;
@@ -6700,6 +6753,16 @@ void PainelPropriedades::refazVozes()
             addAndMakeVisible (*seletor2);
         }
     }
+    // (v1.23) O Auto-wah: em vez do tipo de filtro, os sons prontos. Os ajustes do filtro estão em «MAIS ›».
+    if (id == "AUTO-WAH" && ! compacto)
+    {
+        seletor = std::make_unique<SeletorRotativo>();
+        for (const auto& s : BactoneProcessor::sonsWah())
+            seletor->nomes.add (s.nome);
+        seletor->escolhido = proc.somWahAgora();
+        seletor->onEscolhe = [this] (int i) { proc.aplicaSomWah (i); };
+        addAndMakeVisible (*seletor);
+    }
     for (int grupo = 0; grupo < 2; ++grupo)
     {
         const auto pid = grupo == 0 ? vozParam : vozParam2;
@@ -7002,6 +7065,15 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
     {
         passosSlicer->locked = locked;
         passosSlicer->refresh();
+    }
+    if (barraWah != nullptr)
+    {
+        barraWah->refresh();
+        if (const int som = proc.somWahAgora(); seletor != nullptr && seletor->escolhido != som)
+        {
+            seletor->escolhido = som;
+            seletor->repaint();
+        }
     }
     if (id == "LOOPER")
         refrescaLooper (learningId, learnedIds);
@@ -7469,9 +7541,9 @@ void PainelPropriedades::resized()
             vistos.push_back (kn.get());
         if (paginaArp != nullptr)
         {
-            const bool cabem = (float) a.getWidth() / (float) knobs.size() - 22.0f >= 44.0f;
+            const bool cabem = id != "AUTO-WAH" && (float) a.getWidth() / (float) knobs.size() - 22.0f >= 44.0f;
             // (v1.22) No Delay a 1.ª página são os nove de sempre; na 2.ª, a Modulação e a 2.ª cabeça.
-            const size_t primeiros = id == "DELAY" ? 9 : 8;
+            const size_t primeiros = id == "DELAY" ? 9 : id == "AUTO-WAH" ? 4 : 8;
             const int vista = id == "DELAY" ? paginaDelayVista : id == "REVERB" ? paginaReverbVista : id == "AUTO-WAH" ? paginaWahVista : paginaArpVista;
             paginaArp->setVisible (! cabem);
             if (! cabem && knobs.size() > primeiros)
@@ -7496,6 +7568,12 @@ void PainelPropriedades::resized()
                 }
                 else   // (o Delay: no canto de cima, à direita, por cima dos botões)
                     paginaArp->setBounds (direita.getRight() - wP, juce::roundToInt (5.0f * k), wP, juce::roundToInt (26.0f * k));
+                if (barraWah != nullptr)
+                {
+                    barraWah->k = k;
+                    barraWah->setBounds (juce::Rectangle<int>::leftTopRightBottom (direita.getX() + juce::roundToInt (12.0f * k), paginaArp->getY(),
+                                                                                   paginaArp->getX() - juce::roundToInt (16.0f * k), paginaArp->getBottom()));
+                }
             }
             else
                 for (auto& kn : knobs)
@@ -7743,7 +7821,16 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     painelColuna.onLigar = [this] { trocaColuna (canalDaColuna()); };
     painelColuna.onEscolherIr = [this] { openIrPanel (canalDaColuna()); };
     painelColuna.onImportarIr = [this] { chooseIrFiles (canalDaColuna()); };
-    painelColuna.onSemIr = [this] { proc.clearImpulseResponse (canalDaColuna()); sincronizaColunas(); };
+    painelColuna.onSemIr = [this] { proc.clearSegundaIr (canalDaColuna()); proc.clearImpulseResponse (canalDaColuna()); sincronizaColunas(); };
+    painelColuna.criaBotoes (proc.params);
+    for (auto& b : painelColuna.getKnobs())
+    {
+        b->onRightClick = [this] (const juce::String& id, juce::Component* c) { midiMenu (id, c); };
+        b->setTooltip (ajuda::parametro (b->getParamId()));
+    }
+    painelColuna.onEscolherSegunda = [this] { openIrPanel (canalDaColuna(), true); };
+    painelColuna.onTirarSegunda = [this] { proc.clearSegundaIr (canalDaColuna()); sincronizaColunas(); atualizaPainelColuna(); };
+    painelColuna.onPassoSegunda = [this] (int dir) { passoSegundaIr (canalDaColuna(), dir); };
     painelColuna.onMesma = [this] { poeColunaMesma (! colunaMesma()); };
     painelColuna.onPassoIr = [this] (int dir) { passoIr (canalDaColuna(), dir); };
     // (v0.73) A fila «My patches».
@@ -9783,14 +9870,21 @@ void StageView::poeColunaMesma (bool sim)
 juce::String StageView::assinaturaColuna (int canal) const
 {
     // O que define a coluna de um canal: a IR (o ficheiro).
-    return "I:" + proc.getImpulseResponseFile (canal).getFullPathName();
+    return "I:" + proc.getImpulseResponseFile (canal).getFullPathName() + "|" + proc.getSegundaIrFile (canal).getFullPathName();
 }
 
 void StageView::copiaColuna (int de, int para)
 {
     if (de == para || de < 0 || para < 0 || de > 2 || para > 2 || assinaturaColuna (de) == assinaturaColuna (para))
         return;
+    if (const auto b = proc.getSegundaIrFile (de); b != proc.getSegundaIrFile (para))
+    {
+        if (b == juce::File() || ! proc.loadSegundaIr (para, b))
+            proc.clearSegundaIr (para);
+    }
     const auto ir = proc.getImpulseResponseFile (de);
+    if (ir == proc.getImpulseResponseFile (para))
+        return;
     if (ir == juce::File())
         proc.clearImpulseResponse (para);
     else if (! proc.loadImpulseResponse (para, ir))
@@ -9889,8 +9983,29 @@ void StageView::passoIr (int canal, int dir)
     updateAmpAndCab();
 }
 
+void StageView::passoSegundaIr (int canal, int dir)
+{
+    const auto& lista = listaIrs (true);
+    if (lista.empty())
+        return;
+    const int n = (int) lista.size();
+    const auto pos = std::find (lista.begin(), lista.end(), proc.getSegundaIrFile (canal));
+    const int i = pos == lista.end() ? (dir > 0 ? -1 : n) : (int) (pos - lista.begin());
+    const auto& f = lista[(size_t) (((i + dir) % n + n) % n)];
+    if (! proc.loadSegundaIr (canal, f))
+        showErrors (juce::StringArray (f.getFileName() + ": " + T ("não deu para ler a IR")));
+    sincronizaColunas();
+    atualizaPainelColuna();
+}
+
 void StageView::atualizaPainelColuna()
 {
+    {
+        const auto b = proc.getSegundaIrFile (canalDaColuna());
+        const bool primeira = proc.getImpulseResponseFile (canalDaColuna()) != juce::File();
+        painelColuna.setSegunda (b != juce::File() ? biblioteca::nomeParaMostrar (irFolder, b) : T (primeira ? "Junta outra IR" : "Escolhe primeiro a IR do canal"), b != juce::File() && primeira);
+        painelColuna.refreshBotoes();
+    }
     const int active = juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load());
     const bool cabOn = proc.params.getRawParameterValue ("cab")->load() > 0.5f;
     std::array<PainelColuna::Canal, 3> canais;
@@ -9994,6 +10109,8 @@ bool StageView::poePedal (const juce::String& id)
         quantos += proc.estaNaFila (outro) ? 1 : 0;
     if (quantos >= BactoneProcessor::lugaresDaFila (fila))
         return false;
+    if (id == "AUTO-WAH" && proc.wahDeOrigem())   // (v1.23) entra logo com um som que se use
+        proc.aplicaSomWah (0);
     proc.setNaFila (id, true);
     arrumaFilas();
     abrePropriedades (id);
@@ -13583,7 +13700,7 @@ bool StageView::escolheIr (int canal, const juce::File& f)
     return leu;
 }
 
-void StageView::openIrPanel (int qual)
+void StageView::openIrPanel (int qual, bool segunda)
 {
     if (concert)
         return;
@@ -13594,7 +13711,16 @@ void StageView::openIrPanel (int qual)
     juce::Component::SafePointer<StageView> safe (this);
     irPanel->onClose = [safe] { juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->closePanel(); }); };
     irPanel->onMoreOptions = [this, canal] (juce::Component* alvo) { showMenu (cabMenu (canal, true), alvo); };
-    irPanel->onIr = [this, canal] (const juce::File& f) { return escolheIr (canal, f); };
+    irPanel->onIr = [this, canal, segunda] (const juce::File& f)
+    {
+        if (! segunda)
+            return escolheIr (canal, f);
+        const bool leu = proc.loadSegundaIr (canal, f);
+        if (! leu)
+            showErrors (juce::StringArray (f.getFileName() + ": " + T ("não deu para ler a IR")));
+        updateAmpAndCab();
+        return leu;
+    };
     addAndMakeVisible (*irPanel);
     irPanel->setBounds (getLocalBounds());
     irPanel->toFront (true);

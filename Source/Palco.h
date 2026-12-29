@@ -513,6 +513,22 @@ namespace stage
         int visto = -1, atualVisto = -2;
     };
 
+    // (v1.23) O filtro do Auto-wah a mexer-se: uma barra do fechado ao aberto, com a marca da palhetada mais forte. Diz se a Sensibilidade
+    // está certa sem ser preciso perceber de filtros: a tocar com força, a marca deve chegar à zona clara.
+    class BarraWah : public juce::Component,
+                     public juce::SettableTooltipClient
+    {
+    public:
+        explicit BarraWah (BactoneProcessor&);
+        float k = 1.0f;
+        void refresh();
+        void paint (juce::Graphics&) override;
+    private:
+        BactoneProcessor& proc;
+        float agora = -1.0f, marca = 0.0f;
+        juce::uint32 marcaDesde = 0;
+    };
+
     // Uma pílula pequena de texto (as vozes, «Tirar da cadeia», LIGADO/DESLIGADO, as bandas do EQ).
     class PilulaTexto : public juce::Component
     {
@@ -629,6 +645,17 @@ namespace stage
         void set (const std::array<Canal, 3>&, int aTocar, int escolhido, bool ligada, bool mesma);
         int getEscolhido() const { return escolhido; }
         bool locked = false;   // o Live mode: só o LIGADO responde
+        // (v1.23) A 2.ª página da gaveta, «Som»: o segundo microfone do canal escolhido e os seis botões da coluna.
+        void criaBotoes (juce::AudioProcessorValueTreeState&);
+        void setSegunda (const juce::String& nome, bool tem);
+        void refreshBotoes();
+        void mostraPagina (int);
+        int getPagina() const { return pagina; }
+        std::function<void()> onEscolherSegunda, onTirarSegunda;
+        std::function<void (int)> onPassoSegunda;
+        std::vector<std::unique_ptr<AmpKnob>>& getKnobs() { return botoes; }
+        PilulaTexto& getAba (int i) { return abas[(size_t) juce::jlimit (0, 1, i)]; }
+        PilulaTexto& getSegunda (int i) { return segundaBotoes[(size_t) juce::jlimit (0, 3, i)]; }   // escolher, tirar, ‹, ›
         bool caixa = false;    // (22/12/2026) deitado na gaveta, no aspeto do Grafite (antes, a caixa ao lado das filas)
 
         std::function<void (int)> onEscolheCanal;
@@ -652,6 +679,13 @@ namespace stage
         const Canal& getCanal (int c) const { return canais[(size_t) juce::jlimit (0, 2, c)]; }
 
     private:
+        std::vector<std::unique_ptr<AmpKnob>> botoes;
+        std::array<PilulaTexto, 2> abas;
+        std::array<PilulaTexto, 4> segundaBotoes;
+        juce::Rectangle<float> segundaArea, segundaTexto;
+        juce::String segundaNome;
+        bool temSegunda = false;
+        int pagina = 0;
         std::array<Canal, 3> canais;
         int aTocar = 0, escolhido = 0;
         bool ligada = true, mesma = false;
@@ -1158,6 +1192,7 @@ namespace stage
         bool reverbComDois() const { return proc.params.getRawParameterValue ("reverb_mode2")->load() > 0.5f; }   // (v1.12)
         bool chorusLargo() const { return proc.params.getRawParameterValue ("chorus_modo")->load() > 0.5f; }   // a Cor do Chorus só mexe no Largo
         bool reverbNoModo (int modo) const { return (int) proc.params.getRawParameterValue ("reverb_mode")->load() == modo; }
+        std::unique_ptr<BarraWah> barraWah;           // (v1.23) só no Auto-wah
         std::unique_ptr<PassosSlicer> passosSlicer;   // (v1.23) só no Slicer
         std::unique_ptr<juce::FileChooser> escolheLoop;
         void menuDoLooper (juce::Component* alvo);
@@ -1952,7 +1987,8 @@ namespace stage
         NamPanel* getNamPanel() const { return namPanel.get(); }
         IrPanel* getIrPanel() const { return irPanel.get(); }
         // A lista das IR do canal em ecrã inteiro (-1: o canal do painel da coluna).
-        void openIrPanel (int canal = -1);
+        void openIrPanel (int canal = -1, bool segunda = false);
+        void passoSegundaIr (int canal, int dir);   // (v1.23) o segundo microfone
         // Põe esta IR no canal, como escolhê-la na lista: o modelo marcado com cabine passa a «sem
         // cabine» e a cabine liga-se. false se não deu para ler a IR.
         bool escolheIr (int canal, const juce::File&);

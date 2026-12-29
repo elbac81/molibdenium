@@ -20,6 +20,10 @@ namespace novidades
     {
         static const std::vector<Versao> l {
             { "1.23", {
+                { "Auto-wah mais simples: seis sons prontos (Funk, Quá-quá, Gordo, Ao contrário, Fala e Vaivém), quatro botões à vista e uma barra que mostra o filtro a abrir com a tua palhetada. O resto está em «Mais». Ao juntar o pedal, entra logo o Funk.",
+                  "Simpler Auto-wah: six ready-made sounds (Funk, Quack, Fat, Reverse, Talk and Rocking), four knobs in view and a bar that shows the filter opening as you pick. The rest is under More. Adding the pedal starts you on Funk." },
+                { "Coluna: segundo microfone (outra IR no mesmo canal, alinhada sozinha com a primeira), cortes de graves e de agudos, Altifalante (o cone cede nas notas graves), Sala (a coluna à tua frente, não dentro da cabeça) e Dobra (uma segunda guitarra do outro lado). Carrega na coluna e depois em «Som».",
+                  "Cabinet: second mic (another IR on the same channel, aligned with the first by itself), low and high cut, Speaker (the cone gives way on low notes), Room (the cabinet in front of you, not inside your head) and Doubler (a second guitar on the other side). Tap the cabinet, then Sound." },
                 { "Chorus: modo Ensemble (três vozes com duas voltas cada, como as máquinas de cordas) e Corte de graves, para o som grave ficar firme no meio. O Analógico ganhou os filtros dos pedais a sério.",
                   "Chorus: Ensemble mode (three voices with two sweeps each, like the string machines) and Low cut, to keep the low end solid in the middle. Analog now has the filters of the real pedals." },
                 { "Tremolo: Simetria (cai depressa e volta devagar, ou o contrário) e Dinâmica (recolhe quando tocas com força e volta quando a nota se apaga).",

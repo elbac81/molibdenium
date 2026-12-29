@@ -1303,6 +1303,7 @@ namespace
 #include "TesteLuxo.h"
 #include "TesteModulacao.h"
 #include "TesteArtigos.h"
+#include "TesteColunaLuxo.h"
 #include "TesteCustoNam.h"
 #include "TesteNamRapido.h"
 #include "TesteCaptura.h"
@@ -1831,6 +1832,14 @@ int main (int argc, char** argv)
     if (argc >= 2 && juce::String (argv[1]) == "--artigos")
     {
         testaArtigos (sr, bloco);
+        return falhas == 0 ? 0 : 1;
+    }
+
+    // BactoneTeste --coluna: só o que a coluna ganhou na v1.23.
+    if (argc >= 2 && juce::String (argv[1]) == "--coluna")
+    {
+        testaColunaLuxo (sr, bloco);
+        testaSonsWah (sr, bloco);
         return falhas == 0 ? 0 : 1;
     }
 
@@ -2784,6 +2793,11 @@ int main (int argc, char** argv)
                 // propriedades (em baixo); --gravar: a caixa de gravar o patch.
                 if ((juce::String (argv[a]) == "--ambiente" || juce::String (argv[a]) == "--tema") && a + 1 < argc)
                     e->getStageView()->setAmbiente (argv[a + 1]);
+                // --mais: a 2.ª página da gaveta aberta (v1.23).
+                if (juce::String (argv[a]) == "--mais")
+                    for (auto* c : e->getStageView()->getPainelPropriedades().getChildren())
+                        if (auto* b = dynamic_cast<stage::PilulaTexto*> (c); b != nullptr && b->isVisible() && b->getComponentID().endsWith ("_pagina:"))
+                            b->onClick();
                 // --fundo liso|madeira|metal (v0.83).
                 if (juce::String (argv[a]) == "--fundo" && a + 1 < argc)
                     e->getStageView()->setFundo (argv[a + 1]);
@@ -2839,8 +2853,11 @@ int main (int argc, char** argv)
                 if (juce::String (argv[a]) == "--abre" && a + 1 < argc)
                 {
                     // (--abre COLUNA: o painel da coluna, v0.53)
-                    if (juce::String (argv[a + 1]) == "COLUNA")
+                    if (juce::String (argv[a + 1]).startsWith ("COLUNA"))   // (COLUNA2: a página «Som»)
+                    {
                         e->getStageView()->abreColuna (true);
+                        e->getStageView()->getPainelColuna().mostraPagina (juce::String (argv[a + 1]) == "COLUNA2" ? 1 : 0);
+                    }
                     else
                         e->getStageView()->abrePropriedades (juce::String::fromUTF8 (argv[a + 1]));
                 }
@@ -10649,6 +10666,7 @@ int main (int argc, char** argv)
             { "auto-wah",    { { "awah_on", 1.0f } } },
             { "pitch",       { { "pitch_on", 1.0f } } },
             { "slicer",      { { "slicer_on", 1.0f } } },
+            { "coluna com cortes, cone, sala e dobra", { { "cab_lowcut", 90.0f }, { "cab_highcut", 7000.0f }, { "cab_cone", 50.0f }, { "cab_sala", 50.0f }, { "cab_dobra", 80.0f } } },
             { "phaser Sobe sem fim, 12 vales", { { "phaser_on", 1.0f }, { "phaser_modo", 3.0f }, { "phaser_andares", 3.0f } } },
             { "synth Supersaw a 24 dB", { { "synth_on", 1.0f }, { "synth_wave", 4.0f }, { "synth_polos", 1.0f }, { "synth_detune", 50.0f } } },
             { "octaver com Ataque e Desafinação", { { "oct_on", 1.0f }, { "oct_ataque", 300.0f }, { "oct_detune", 8.0f } } },
@@ -10711,7 +10729,7 @@ int main (int argc, char** argv)
                                      "delay_mod", "delay_modrate", "delay_cabeca2", "delay_cabeca2_nivel", "delay_tipo", "boost_voz", "boost_tight", "boost_cor",
                                      "chorus_modo", "chorus_lowcut", "trem_simetria", "trem_dinamica", "awah_mix", "awah_cor", "awah_controlo", "reverb_mod", "reverb_graves",
                                      "phaser_modo", "phaser_andares", "slicer_meu", "slicer_p3", "synth_wave", "synth_polos", "synth_detune", "oct_ataque", "oct_detune",
-                                     "loop_reverse", "loop_desgaste", "loop_saida" };
+                                     "loop_reverse", "loop_desgaste", "loop_saida", "cab_lowcut", "cab_highcut", "cab_cone", "cab_sala", "cab_dobra" };
             for (int b = 0; b < 1500; ++b)
             {
                 if (b % 7 == 0)
@@ -11826,6 +11844,8 @@ int main (int argc, char** argv)
             testaBoostDeLuxo (sr, bloco);
             testaModulacao (sr, bloco);
             testaArtigos (sr, bloco);
+            testaColunaLuxo (sr, bloco);
+            testaSonsWah (sr, bloco);
         }
 
         {

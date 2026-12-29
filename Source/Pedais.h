@@ -1138,12 +1138,13 @@ namespace fx
         // (v1.08) A guitarra à entrada da fila, a cada bloco e antes do process(), com o pedal ligado ou não. Sem isto (os testes
         // do pedal sozinho), o que entra no pedal é a guitarra.
         void ouveGuitarra (const float* data, int numSamples);
+        float getAberturaAgora() const { return bypass.isActive() ? aberturaAgora : -1.0f; }   // (v1.23) 0..1; -1 desligado
         float getFrequenciaAgora() const { return hzAgora; }   // para os testes e o mosaico
 
     private:
         double rate = 48000.0;
         Bypass bypass;
-        float env = 0.0f, hzAgora = 350.0f;
+        float env = 0.0f, hzAgora = 350.0f, aberturaAgora = 0.0f;
         // (v1.08) A força com que se costuma tocar (a envolvente das notas fortes), ouvida à entrada da fila, sempre, com o pedal
         // ligado ou não: sobe quando se toca mais forte e desce 0,5 dB por segundo de som, para tocar baixinho uma parte continuar
         // a abrir pouco; nos primeiros 4 s de som, seis vezes mais depressa. O silêncio não conta. Até ±18 dB da de referência.

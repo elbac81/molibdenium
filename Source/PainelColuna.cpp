@@ -57,6 +57,68 @@ PainelColuna::PainelColuna()
         addAndMakeVisible (p);
     for (auto& a : acoes)
         addAndMakeVisible (a);
+    // (v1.23) As duas páginas, e o segundo microfone.
+    abas[0].texto = "Canais";
+    abas[1].texto = "Som";
+    segundaBotoes[0].texto = "Escolher IR";
+    segundaBotoes[1].texto = "Tirar";
+    for (int i = 0; i < 2; ++i)
+        abas[(size_t) i].onClick = [this, i] { mostraPagina (i); };
+    segundaBotoes[0].onClick = [this] { if (! locked && onEscolherSegunda != nullptr) onEscolherSegunda(); };
+    segundaBotoes[1].onClick = [this] { if (! locked && onTirarSegunda != nullptr) onTirarSegunda(); };
+    segundaBotoes[2].onClick = [this] { if (! locked && onPassoSegunda != nullptr) onPassoSegunda (-1); };
+    segundaBotoes[3].onClick = [this] { if (! locked && onPassoSegunda != nullptr) onPassoSegunda (1); };
+    segundaBotoes[2].soToque = segundaBotoes[3].soToque = true;
+    for (auto& b : abas)
+        addChildComponent (b);
+    for (auto& b : segundaBotoes)
+        addChildComponent (b);
+}
+
+void PainelColuna::criaBotoes (juce::AudioProcessorValueTreeState& params)
+{
+    const std::pair<const char*, const char*> lista[] { { "cab_mix", "Microfones" }, { "cab_lowcut", "Corte de graves" }, { "cab_highcut", "Corte de agudos" },
+                                                        { "cab_cone", "Altifalante" }, { "cab_sala", "Sala" }, { "cab_dobra", "Dobra" } };
+    for (const auto& [id, nome] : lista)
+    {
+        botoes.push_back (std::make_unique<AmpKnob> (*params.getParameter (id), lingua::N (nome)));
+        addChildComponent (*botoes.back());
+    }
+    botoes[0]->apagado = true;   // (até haver um segundo microfone)
+}
+
+void PainelColuna::setSegunda (const juce::String& nome, bool tem)
+{
+    if (nome == segundaNome && tem == temSegunda)
+        return;
+    segundaNome = nome;
+    temSegunda = tem;
+    if (! botoes.empty())
+    {
+        botoes[0]->apagado = ! tem;
+        botoes[0]->repaint();
+    }
+    resized();
+    repaint();
+}
+
+void PainelColuna::refreshBotoes()
+{
+    if (pagina == 1)
+        for (auto& b : botoes)
+        {
+            b->locked = locked;
+            b->refresh();
+        }
+}
+
+void PainelColuna::mostraPagina (int p)
+{
+    if (p == pagina)
+        return;
+    pagina = p;
+    resized();
+    repaint();
 }
 
 void PainelColuna::set (const std::array<Canal, 3>& novos, int tocar, int esc, bool lig, bool mes)
@@ -438,7 +500,22 @@ void PainelColuna::arrumaCaixa()
         const float w = juce::jmin ((float) ligar.larguraPara(), titulo.getWidth() * 0.6f);
         ligar.setBounds (titulo.withTrimmedLeft (titulo.getWidth() - w).withSizeKeepingCentre (w, juce::jmax (24.0f, 30.0f * k)).toNearestInt());
     }
-    esq.removeFromTop (gap);
+    {
+        // (v1.23) As duas páginas, por baixo do título.
+        esq.removeFromTop (6.0f * k);
+        auto linha = esq.removeFromTop (juce::jmax (24.0f, 30.0f * k));
+        const float w = (linha.getWidth() - gap) * 0.5f;
+        for (int i = 0; i < 2; ++i)
+        {
+            auto& b = abas[(size_t) i];
+            b.px = juce::jmax (11.0f, 13.0f * k);
+            b.escolhida = i == pagina;
+            b.setBounds (linha.withX (linha.getX() + (float) i * (w + gap)).withWidth (w).toNearestInt());
+            b.setVisible (true);
+            b.repaint();
+        }
+        esq.removeFromTop (6.0f * k);
+    }
     separadasBotao.texto = juce::String::fromUTF8 ("Por canal");
     const float hBotao = juce::jmin (40.0f * k, (esq.getHeight() - gap) * 0.5f), w2 = (esq.getWidth() - gap) * 0.5f;
     auto fundoBotoes = esq.removeFromBottom (2.0f * hBotao + gap);
@@ -453,6 +530,46 @@ void PainelColuna::arrumaCaixa()
     }
     mesmaBotao.setVisible (false);
 
+    for (auto& b : botoes)
+        b->setVisible (pagina == 1);
+    for (auto& b : segundaBotoes)
+        b.setVisible (pagina == 1);
+    if (pagina == 1)
+    {
+        for (auto& c : cartoes)
+            c = {};
+        irAnterior.setVisible (false);
+        irSeguinte.setVisible (false);
+        visor = nomeIrArea = escolhidoArea = dica = {};
+        auto lado = dentro;
+        segundaArea = lado.removeFromLeft (dentro.getWidth() * 0.27f);
+        lado.removeFromLeft (gap);
+        auto a = segundaArea.reduced (12.0f * k, 10.0f * k);
+        auto baixo = a.removeFromBottom (juce::jmax (26.0f, 36.0f * k));
+        segundaTexto = a;
+        const float w = (baixo.getWidth() - gap) * 0.5f;
+        segundaBotoes[1].setVisible (temSegunda);
+        for (int i = 0; i < 2; ++i)
+        {
+            segundaBotoes[(size_t) i].px = juce::jmax (10.5f, 13.0f * k);
+            segundaBotoes[(size_t) i].peso = 500;
+            segundaBotoes[(size_t) i].setBounds (baixo.withX (baixo.getX() + (float) i * (w + gap)).withWidth (temSegunda || i == 1 ? w : baixo.getWidth()).toNearestInt());
+        }
+        auto cima = a.removeFromTop (juce::jmax (24.0f, 30.0f * k));
+        const float ws = juce::jmax (30.0f, 34.0f * k);
+        segundaBotoes[3].setBounds (cima.removeFromRight (ws).toNearestInt());
+        cima.removeFromRight (4.0f * k);
+        segundaBotoes[2].setBounds (cima.removeFromRight (ws).toNearestInt());
+        const float wb = lado.getWidth() / (float) juce::jmax ((size_t) 1, botoes.size());
+        for (auto& b : botoes)
+        {
+            b->letraNome = juce::jmax (10.5f, 15.0f * k);
+            b->letraValor = juce::jmax (9.5f, 12.0f * k);
+            b->diametroMax = 80.0f * k;
+            b->setBounds (lado.removeFromLeft (wb).toNearestInt());
+        }
+        return;
+    }
     const float w3 = (dentro.getWidth() - 2.0f * gap) / 3.0f;
     for (auto& c : cartoes)
     {
@@ -492,6 +609,25 @@ void PainelColuna::pintaCaixa (juce::Graphics& g)
     g.setColour (tx2);
     g.setFont (letra (juce::jmax (16.0f, 26.0f * k), 600));
     g.drawText (misto (lingua::N ("COLUNA")), titulo.withRight ((float) ligar.getX() - 6.0f), juce::Justification::centredLeft, false);
+    if (pagina == 1)
+    {
+        // (v1.23) O segundo microfone do canal escolhido; os botões desenham-se a si próprios.
+        g.setColour (up);
+        g.fillRoundedRectangle (segundaArea, 6.0f * k);
+        g.setColour (borda2);
+        g.drawRoundedRectangle (segundaArea.reduced (0.5f), 6.0f * k, 1.0f);
+        auto t = segundaTexto;
+        auto cima = t.removeFromTop (juce::jmax (24.0f, 30.0f * k));
+        g.setColour (ac);
+        g.setFont (letra (juce::jmax (9.5f, 12.0f * k), 600).withExtraKerningFactor (0.06f));
+        g.drawFittedText (T ("2.º MICROFONE") + juce::String::fromUTF8 (" · ") + nomesCanais[escolhido], cima.withRight ((float) segundaBotoes[2].getX() - 4.0f).toNearestInt(),
+                          juce::Justification::centredLeft, 2, 0.8f);
+        g.setColour (temSegunda ? tx2 : mut);
+        desenhaNomeIr (g, segundaNome, t.withTrimmedTop (2.0f * k).withTrimmedBottom (2.0f * k), juce::jmax (11.5f, 16.0f * k));
+        desenhaPasso (g, segundaBotoes[2], false, juce::jmax (0.7f, k * 0.82f), ! locked);
+        desenhaPasso (g, segundaBotoes[3], true, juce::jmax (0.7f, k * 0.82f), ! locked);
+        return;
+    }
     // Os três canais: o escolhido um tom acima, com a risca da cor de destaque à esquerda; um ponto verde no que
     // está a tocar.
     for (int c = 0; c < 3; ++c)
