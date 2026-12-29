@@ -9160,9 +9160,6 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
                     t << T ("poupança") << ponto;
             }
             notaCarga (juce::jmax (c.media, c.pico));
-            // A Qualidade e os A2 automáticos (v0.79): descem um degrau se o CPU não chegar.
-            if (audioStatsTick % 20 == 1)
-                proc.verificaCarga (c.media);
             t << juce::String (c.taxa / 1000.0, c.taxa == std::floor (c.taxa / 1000.0) * 1000.0 ? 0 : 1) << " kHz";
             // v0.79: os modelos são quase todos de 48 kHz; a 44,1 (ou 88,2) kHz reamostra-se com um
             // filtro bom, mas a 48 kHz poupa-se CPU e latência (e o modelo ouve tudo até aos 24 kHz).

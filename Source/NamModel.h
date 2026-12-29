@@ -40,6 +40,12 @@ public:
 
     // A partir de que distorção a Qualidade automática usa 4x (ver medeDistorcao).
     static constexpr double distorcaoMuitoGanho = 0.5;
+    // (v1.23) O que o modelo gasta neste PC, medido ao carregar: a parte de um núcleo (0 a 1) a 1x, com o tamanho pedido.
+    double getCusto() const { return custo; }
+    // Quantas vezes o Full de um A2 gasta mais do que o Lite (medido com o nosso motor: 4,5 % contra 0,87 %).
+    static constexpr double fullSobreLite = 5.2;
+    // Para os testes: >= 0 usa este custo (o do Full a 1x) em vez de medir o PC, que muda de máquina para máquina.
+    static std::atomic<double> custoDeTeste;
     // A distorção medida ao carregar (0 a 1; 0 nos "Linear"). Ver medeDistorcao.
     double getDistorcao() const { return distorcao; }
 
@@ -73,6 +79,8 @@ private:
     NamModel() = default;
     void runModel (float* data, int numSamples);
     static double medeDistorcao (nam_motor::Modelo& m);
+    static double medeCusto (nam_motor::Modelo& m, int bloco);
+    double custo = 0.0;
     static double medeVolume (nam_motor::Modelo& m);   // dB, ou -200 se não der
     double distorcao = 0.0;   // à taxa interna (a do modelo vezes 'fases')
 

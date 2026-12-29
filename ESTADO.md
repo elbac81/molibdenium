@@ -37,6 +37,9 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - O Univibe já tinha o circuito medido e o Tremolo já tinha Harmónico, Válvulas e Fotocélula (v1.12): o levantamento de 25/12 está gasto nisso.
 - Auto-wah, por ouvir: a Vogal (com que Q e Alcance fala melhor), a Cor e a Fotocélula. O volume do Passa-alto com o Sentido a descer fica 6 dB
   acima (em repouso deixa passar quase tudo).
+- **A qualidade adapta-se ao processador** (29/12; `docs/dsp/12-peso-no-cpu.md`). **Por ver num PC**: a percentagem do DSP antes e depois no
+  PC de secretária e no de palco (sem AVX2), em que degrau arranca (Opções › Qualidade dos modelos) e se a subida se ouve. Dividir por
+  núcleos ficou de fora: com o PC ocupado dava estalos.
 - **EQ paramétrico** (29/12): curva viva, sons prontos, médios dinâmicos e «Achar aspereza». **Por ver com guitarra**: se o corte posto
   sozinho cai mesmo no que incomoda, e se 50 % de dinâmica chega.
 - **Compressor** (29/12, «melhora outro pedal, estuda o panorama»): cinco modos. **Por ouvir com guitarra**: a cor do FET e do Clássico (3.º

@@ -13,6 +13,13 @@ histórico do git. Ficam no programa de testes as opções que ele usava (`--map
 
 Pedido: «avança com o chorus e os outros todos» (Chorus, Univibe, Tremolo e Reverb). Os botões novos deixam de origem o som como estava.
 
+- **A qualidade dos modelos adapta-se ao processador** («convém correr na maioria dos processadores… ir adaptando consoante a
+  disponibilidade»; 29/12): ao carregar, cada modelo NAM é medido neste PC (`NamModel::getCusto`, ~10 ms num PC lento) e o automático começa
+  no melhor degrau em que amp + pedal NAM + outboard cabem em metade de um núcleo (`ajustaAoPc`), em vez de esperar que o som falhe. Os
+  degraus passaram a ser 4x › 2x › Lite › 1x (antes ia ao Lite primeiro: de 4x para 2x poupa metade e ouve-se menos). **Agora também sobe**:
+  20 s com folga e a guitarra calada; se a subida não servir, a próxima espera 5 vezes mais. Anda por um relógio do processador, por isso
+  funciona no VST3 com a janela fechada. As escolhas à mão mandam. Porquê e medidas em `docs/dsp/12-peso-no-cpu.md`; testes em
+  `Testes/TesteAutomatico.h` (`BactoneTeste --automatico`).
 - **EQ paramétrico refeito** («vamos fazer o melhor possível, com toda a informação, sem violar IPs»; 29/12): na gaveta, a **curva viva**
   (`CurvaViva`: seis pontos que se arrastam, a roda muda o Q, dois toques repõem; por trás, o som que entra e o que sai), **seis sons prontos**
   (`sonsEq`), **médios dinâmicos** (`peq_mid_din`, `peq_mid2_din`: o sino abre quando a zona dele passa a média dos últimos 6 s; sem limiar),

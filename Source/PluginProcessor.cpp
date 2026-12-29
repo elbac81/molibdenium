@@ -252,6 +252,7 @@ BactoneProcessor::BactoneProcessor()
     pLoop1Btn    = raw ("loop_1btn");
     indiceBotaoLooper = paramIndex ("loop_btn");
     indiceTap = paramIndex ("tap_btn");
+    startTimer (1000);   // o automático da Qualidade (v1.23)
     // Rodar o BPM à mão vale como um Tap: senão, depois de um Tap não fazia nada.
     rodaBpm.rodou = [this]
     {
@@ -362,6 +363,7 @@ void BactoneProcessor::poeModelosPorOmissao (const juce::File& pasta)
 
 BactoneProcessor::~BactoneProcessor()
 {
+    stopTimer();
     for (int i = 0; i < numEfeitosATempo; ++i)
         if (auto* p = params.getParameter (efeitosATempo[i].velocidade))
             p->removeListener (&rodaVelocidade[(size_t) i]);
@@ -2145,6 +2147,7 @@ bool BactoneProcessor::loadNamModel (int amp, const juce::File& file, juce::Stri
     }
     namCabinets[(size_t) amp] = (int) biblioteca::cabineDe (file);
     params.state.setProperty (namProperty (amp), file.getFullPathName(), nullptr);
+    ajustaAoPc();
     return true;
 }
 
@@ -2384,11 +2387,13 @@ bool BactoneProcessor::loadCapturaOd (const juce::File& file, juce::String& erro
     capturaNivel = model->getInputLevel();
     capturaA2 = a2;
     capturaLite = lite;
+    capturaCusto = model->getCusto() * (a2 && lite ? NamModel::fullSobreLite : 1.0);
     capturaOd.entrega (std::move (model));
     capturaOdFile = file;
     params.state.setProperty ("odCaptura", file.getFullPathName(), nullptr);
     pedalLatency = latenciaPedais();
     updateLatency();
+    ajustaAoPc();
     return true;
 }
 
@@ -2401,6 +2406,7 @@ void BactoneProcessor::clearCapturaOd()
     capturaOd.entrega (nullptr);
     capturaOdFile = juce::File();
     capturaA2 = false;
+    capturaCusto = 0.0;
     capturaNivel = std::numeric_limits<double>::quiet_NaN();
     pedalLatency = latenciaPedais();
     updateLatency();
@@ -2430,11 +2436,13 @@ bool BactoneProcessor::loadOutboard (int unidade, const juce::File& file, juce::
     const juce::ScopedLock lock (capturaLock);
     o.a2 = a2;
     o.lite = lite;
+    o.custo = model->getCusto() * (a2 && lite ? NamModel::fullSobreLite : 1.0);
     o.captura.entrega (std::move (model));
     o.ficheiro = file;
     params.state.setProperty (outboardProperty (unidade), file.getFullPathName(), nullptr);
     pedalLatency = latenciaPedais();
     updateLatency();
+    ajustaAoPc();
     return true;
 }
 
@@ -2450,6 +2458,7 @@ void BactoneProcessor::clearOutboard (int unidade)
     o.captura.entrega (nullptr);
     o.ficheiro = juce::File();
     o.a2 = false;
+    o.custo = 0.0;
     pedalLatency = latenciaPedais();
     updateLatency();
 }
@@ -2539,6 +2548,7 @@ void BactoneProcessor::storeNamInfo (int amp, const NamModel* model)
     namFases[(size_t) amp] = model != nullptr ? model->getOversampling() : 1;
     namDistorcoes[(size_t) amp] = model != nullptr ? model->getDistorcao() : 0.0;
     namTem[(size_t) amp] = model != nullptr;
+    const bool comLite = namA2Lite.load();
     bool a2 = false;
     if (model != nullptr)
     {
@@ -2547,6 +2557,7 @@ void BactoneProcessor::storeNamInfo (int amp, const NamModel* model)
         a2 = biblioteca::leNam (model->getFile(), info, erro) && info.a2;
     }
     namA2s[(size_t) amp] = a2;
+    namCustos[(size_t) amp] = model != nullptr ? model->getCusto() * (a2 && comLite ? NamModel::fullSobreLite : 1.0) : 0.0;
 }
 
 int BactoneProcessor::getNamOversampling (int amp) const
@@ -2647,40 +2658,156 @@ void BactoneProcessor::setNamA2Modo (int modo)
         recarregaModelos();
 }
 
-bool BactoneProcessor::verificaCarga (float carga)
+bool BactoneProcessor::tocaA2() const
 {
-    // Só desce com um modelo em algum canal e com algum automático ligado.
-    // Acima de 100 % o som já está a falhar: conta a dobrar (desce em 2 s, não em 3).
-    cargaAltaSegundos = carga > cargaAlta ? cargaAltaSegundos + (carga > 1.0f ? 2 : 1) : 0;
-    if (cargaAltaSegundos < 3)
-        return false;
-    cargaAltaSegundos = 0;
-    bool temA2Full = false;
-    int maisFases = 1;   // as do canal com mais
+    bool a2 = false;
     for (int a = 0; a < numAmps; ++a)
-    {
-        temA2Full = temA2Full || (namTem[(size_t) a].load() && namA2s[(size_t) a].load() && ! namA2Lite.load());
-        if (namTem[(size_t) a].load())
-            maisFases = juce::jmax (maisFases, namFases[(size_t) a].load());
-    }
-    // O pedal NAM também conta, se está a tocar (v1.02).
-    const bool capturaToca = rawParam ("nam_on")->load() > 0.5f && getCapturaOdFile() != juce::File();
-    temA2Full = temA2Full || (capturaToca && capturaA2.load() && ! namA2Lite.load());
-    for (int u = 0; u < numOutboards; ++u)   // (v1.19) e o outboard
-        temA2Full = temA2Full || (outboards[(size_t) u].on->load() > 0.5f && getOutboardFile (u) != juce::File()
-                                  && outboards[(size_t) u].a2.load() && ! namA2Lite.load());
-    if (namA2Modo.load() == 0 && temA2Full)
-        namA2Lite = true;
-    else if (namQualidade.load() == 0 && maisFases > 1)
-        namTetoAuto = juce::jmin (namTetoAuto.load(), maisFases) / 2;
+        a2 = a2 || (namTem[(size_t) a].load() && namA2s[(size_t) a].load());
+    // O pedal NAM também conta, se está a tocar (v1.02), e o outboard (v1.19).
+    a2 = a2 || (rawParam ("nam_on")->load() > 0.5f && capturaCusto.load() > 0.0 && capturaA2.load());
+    for (const auto& o : outboards)
+        a2 = a2 || (o.on->load() > 0.5f && o.custo.load() > 0.0 && o.a2.load());
+    return a2;
+}
+
+int BactoneProcessor::maisFasesPedidas() const
+{
+    int fases = 1;
+    for (int a = 0; a < numAmps; ++a)
+        if (namTem[(size_t) a].load() && namDistorcoes[(size_t) a].load() > 0.0)
+            fases = juce::jmax (fases, namDistorcoes[(size_t) a].load() >= NamModel::distorcaoMuitoGanho ? 4 : 2);
+    return fases;
+}
+
+bool BactoneProcessor::degrauAbaixo (int& teto, bool& lite) const
+{
+    const bool fasesAuto = namQualidade.load() == 0, a2Auto = namA2Modo.load() == 0;
+    const int fases = juce::jmin (teto, maisFasesPedidas());
+    if (fasesAuto && fases > 2)
+        teto = 2;
+    else if (a2Auto && ! lite && tocaA2())
+        lite = true;
+    else if (fasesAuto && fases > 1)
+        teto = 1;
     else
         return false;
-    if (! aprendidoNesta)   // uma vez por sessão, desça quantos degraus descer
-        aprendidoSessoes = juce::jmin (2, aprendidoSessoes + 1);
-    aprendidoNesta = true;
+    return true;
+}
+
+bool BactoneProcessor::degrauAcima (int& teto, bool& lite) const
+{
+    const bool fasesAuto = namQualidade.load() == 0, a2Auto = namA2Modo.load() == 0;
+    const int pedidas = maisFasesPedidas();
+    if (fasesAuto && teto < 2 && pedidas > 1)
+        teto = 2;
+    else if (a2Auto && lite && tocaA2())
+        lite = false;
+    else if (fasesAuto && teto < 4 && pedidas > 2)
+        teto = 4;
+    else
+        return false;
+    return true;
+}
+
+double BactoneProcessor::cargaPrevista (int teto, bool lite) const
+{
+    auto deUm = [lite] (double custo, bool a2) { return a2 && lite ? custo / NamModel::fullSobreLite : custo; };
+    // Só toca um canal de cada vez: conta o mais pesado.
+    double amp = 0.0;
+    for (int a = 0; a < numAmps; ++a)
+        if (namTem[(size_t) a].load())
+        {
+            const double d = namDistorcoes[(size_t) a].load();
+            const int escolhida = namQualidade.load();
+            const int fases = d <= 0.0 ? 1 : escolhida > 0 ? escolhida : juce::jmin (teto, d >= NamModel::distorcaoMuitoGanho ? 4 : 2);
+            amp = juce::jmax (amp, fases * deUm (namCustos[(size_t) a].load(), namA2s[(size_t) a].load()));
+        }
+    double total = amp;
+    if (rawParam ("nam_on")->load() > 0.5f)
+        total += deUm (capturaCusto.load(), capturaA2.load());
+    for (const auto& o : outboards)
+        if (o.on->load() > 0.5f)
+            total += deUm (o.custo.load(), o.a2.load());
+    return total;
+}
+
+void BactoneProcessor::ajustaAoPc()
+{
+    if (aAjustar.exchange (true))
+        return;   // a recarregar por causa de um ajuste
+    int teto = namTetoAuto.load();
+    bool lite = namA2Lite.load(), mudou = false;
+    while (cargaPrevista (teto, lite) > cargaFolga && degrauAbaixo (teto, lite))
+        mudou = true;
+    if (mudou)
+    {
+        namTetoAuto = teto;
+        namA2Lite = lite;
+        recarregaModelos();
+    }
+    aAjustar = false;
+}
+
+void BactoneProcessor::timerCallback()
+{
+    // Nos testes o custo é inventado e o automático só anda quando se lhe pede.
+    const int blocos = cargaBlocos.load();
+    const bool toca = blocos != blocosVistos;
+    blocosVistos = blocos;
+    const float pico = picoDoAutomatico.exchange (0.0f);
+    if (! toca || isNonRealtime() || NamModel::custoDeTeste.load() >= 0.0)
+        return;
+    ajustaAoPc();   // ligar o pedal NAM ou uma unidade do outboard também pesa
+    verificaCarga (cargaMedia.load(), pico < 0.003f);
+}
+
+bool BactoneProcessor::verificaCarga (float carga, bool calado)
+{
+    // Só mexe com um modelo a tocar e com algum automático ligado.
+    int teto = namTetoAuto.load();
+    bool lite = namA2Lite.load();
+    // Acima de 100 % o som já está a falhar: conta a dobrar (desce em 2 s, não em 3).
+    cargaAltaSegundos = carga > cargaAlta ? cargaAltaSegundos + (carga > 1.0f ? 2 : 1) : 0;
+    if (cargaAltaSegundos >= 3)
+    {
+        cargaAltaSegundos = folgaSegundos = 0;
+        if (! degrauAbaixo (teto, lite))
+            return false;
+        if (subiuNesta)   // a subida não chegou a servir: a próxima espera mais
+            esperaSubir = juce::jmin (1800, esperaSubir * 5);
+        subiuNesta = false;
+        namTetoAuto = teto;
+        namA2Lite = lite;
+        if (! aprendidoNesta)   // uma vez por sessão, desça quantos degraus descer
+            aprendidoSessoes = juce::jmin (2, aprendidoSessoes + 1);
+        aprendidoNesta = true;
+        gravaQualidade();
+        recarregaModelos();
+        return true;
+    }
+
+    // Há folga para o degrau de cima? Pela carga medida (como se tudo fosse o modelo, o pior caso) e pelo custo dele.
+    const int tetoAntes = teto;
+    if (! degrauAcima (teto, lite))
+    {
+        folgaSegundos = 0;
+        return false;
+    }
+    const float vezes = teto != tetoAntes ? 2.2f : (float) NamModel::fullSobreLite;
+    folgaSegundos = carga * vezes < cargaFolga && cargaPrevista (teto, lite) < cargaFolga ? folgaSegundos + 1 : 0;
+    if (folgaSegundos < esperaSubir || ! calado)
+        return false;
+    folgaSegundos = 0;
+    subiuNesta = true;
+    namTetoAuto = teto;
+    namA2Lite = lite;
+    int t = teto;
+    bool l = lite;
+    if (! degrauAcima (t, l))
+        aprendidoSessoes = 0;   // outra vez no topo: o que se tinha aprendido já não serve
     gravaQualidade();
     recarregaModelos();
-    return true;
+    return false;
 }
 
 double BactoneProcessor::getNamDistorcao (int amp) const
@@ -4099,6 +4226,7 @@ struct BactoneProcessor::MedeCarga
         if (carga > 1.0f)
             proc.cargaEstouros.fetch_add (1);
         proc.cargaBloco.store (amostras);
+        proc.cargaBlocos.fetch_add (1);
     }
     BactoneProcessor& proc;
     int amostras;
@@ -4138,6 +4266,8 @@ void BactoneProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         const float peak = buffer.getMagnitude (0, 0, numSamples);
         float previous = inputPeak.load();
         while (peak > previous && ! inputPeak.compare_exchange_weak (previous, peak)) {}
+        if (peak > picoDoAutomatico.load())
+            picoDoAutomatico.store (peak);
         if (peak >= inputClipLevel)
             ++inputClips;
     }

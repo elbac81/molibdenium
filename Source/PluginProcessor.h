@@ -40,7 +40,8 @@ class NamModel;
 //   Afinador: ouve a guitarra crua e, ligado, silencia a saída.
 class BactoneProcessor : public juce::AudioProcessor,
                          private juce::AudioProcessorValueTreeState::Listener,
-                         private juce::AsyncUpdater
+                         private juce::AsyncUpdater,
+                         private juce::Timer
 {
 public:
     BactoneProcessor();
@@ -296,12 +297,21 @@ public:
     void setIrFaseMinima (bool on);
     bool getIrFaseMinima() const;
     int getNamA2Modo() const { return namA2Modo.load(); }
-    // O automático (Qualidade e A2): chamado de segundo a segundo com a carga do áudio (0 a 1, a
-    // média). Com 3 s seguidos acima de 'cargaAlta', desce um degrau (o A2 para o Lite, depois as
-    // fases do automático: 4x, 2x, 1x) e recarrega os modelos (com o crossfade). Devolve se desceu.
+    // O automático (Qualidade e A2): chamado de segundo a segundo com a carga do áudio (0 a 1, a média). Com 3 s
+    // seguidos acima de 'cargaAlta', desce um degrau e recarrega os modelos (com o crossfade). Devolve se desceu.
+    // Os degraus (v1.23, do melhor para o mais leve): 4x; 2x; 2x com os A2 em Lite; 1x com os A2 em Lite. A passagem de
+    // 4x para 2x poupa metade e mal se ouve; o Lite muda mais o som.
+    // (v1.23) E também sobe: com folga para o degrau de cima ('cargaFolga' já com ele contado) durante 'esperaSubir'
+    // segundos, sobe um quando a guitarra está calada. Se a seguir voltar a não chegar, a próxima subida espera mais.
     static constexpr float cargaAlta = 0.75f;
     static constexpr float gateLimiarMax = -62.0f;   // o máximo do botão do gate (dB)
-    bool verificaCarga (float carga);
+    static constexpr float cargaFolga = 0.5f;
+    bool verificaCarga (float carga, bool calado = true);
+    int getEsperaSubir() const { return esperaSubir; }
+    // (v1.23) O que os modelos carregados devem gastar neste PC (parte de um núcleo), pelo custo medido em cada um, com
+    // o teto e o Full / Lite dados. Ao carregar um modelo que não caiba em 'cargaFolga', o automático desce logo, antes
+    // de o som falhar.
+    double cargaPrevista (int teto, bool lite) const;
     int getNamTetoAuto() const { return namTetoAuto.load(); }
     double getNamDistorcao (int amp) const;   // a medida ao carregar o modelo do canal (0 sem modelo)
     int getNamOversampling (int amp) const;   // a do modelo do canal (1 sem modelo ou num "Linear")
@@ -858,6 +868,7 @@ private:
         fx::Overdrive motor;
         juce::File ficheiro;                                   // com o capturaLock
         std::atomic<bool> a2 { false }, lite { false };
+        std::atomic<double> custo { 0.0 };                     // o do Full a 1x (v1.23)
         std::atomic<float>* on = nullptr, *drive = nullptr, *mix = nullptr, *level = nullptr;
     };
     std::array<Outboard, numOutboards> outboards;
@@ -866,6 +877,7 @@ private:
     juce::CriticalSection capturaLock;
     juce::File capturaOdFile;              // com o capturaLock
     std::atomic<double> capturaNivel { std::numeric_limits<double>::quiet_NaN() };   // input_level_dbu do modelo
+    std::atomic<double> capturaCusto { 0.0 };
     std::atomic<bool> capturaA2 { false }, capturaLite { false };   // a captura é um A2, e qual dos dois toca (v1.02)
     float capturaCalibracaoDb() const;
     int latenciaPedais();       // o atraso da Qualidade do Fuzz e do Overdrive (os dois andares)
@@ -1027,6 +1039,19 @@ private:
     std::atomic<int> namA2Modo { 0 };
     std::atomic<int> namTetoAuto { 4 };
     int cargaAltaSegundos = 0;
+    int folgaSegundos = 0, esperaSubir = 20;   // (v1.23) subir: há quanto tempo há folga, e quanto se espera por ela
+    bool subiuNesta = false;
+    std::array<std::atomic<double>, numAmps> namCustos {};   // o do Full a 1x
+    std::atomic<bool> aAjustar { false };
+    void ajustaAoPc();                         // desce até os modelos caberem (só o automático)
+    bool degrauAbaixo (int& teto, bool& lite) const;   // o degrau seguinte, ou falso se não há
+    bool degrauAcima (int& teto, bool& lite) const;
+    bool tocaA2() const;
+    int maisFasesPedidas() const;              // 4 com um modelo de muito ganho nos canais, 2 com outro, 1 sem nenhum
+    void timerCallback() override;             // de segundo a segundo: o automático, mesmo com a janela fechada
+    std::atomic<int> cargaBlocos { 0 };        // blocos tocados (parado, a carga é antiga)
+    std::atomic<float> picoDoAutomatico { 0.0f };
+    int blocosVistos = 0;
     // Subir quando os modelos passam a gastar menos CPU: esquece o que o automático aprendeu com o motor de antes.
     static constexpr int versaoDoMotorNam = 2;   // 2: v1.04, NamWaveNetRapido.cpp
     int aprendidoSessoes = 0;       // em quantas sessões o automático teve de descer neste PC (até 2; v1.03)

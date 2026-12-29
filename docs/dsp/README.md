@@ -24,6 +24,7 @@ Pasta para pôr no repositório `elbac81/molibdenium` em `docs/dsp/`.
 | `09-coluna-v1.23.md` | A coluna: o que os programas de topo têm, o que se leu e como se fez o 2.º microfone, o cone, a sala e a dobra |
 | `10-compressor-v1.23.md` | O Compressor: as quatro famílias (ótico, FET, OTA, várias bandas), o que se leu e o que ficou por ler, e as medidas |
 | `11-eq-parametrico-v1.23.md` | O EQ paramétrico: sinos dinâmicos, achar a aspereza, as patentes que se viram e as medidas |
+| `12-peso-no-cpu.md` | O que pesa no CPU, a qualidade que se adapta ao processador e o que se estudou e ficou de fora |
 
 O amp nativo e a coluna nativa (v0.41 a v0.59) acabaram na v0.60: o programa passou a ser só o leitor de
 modelos NAM e de IR, com os pedais. Os documentos deles (05 a 08 e a pesquisa dos amps) estão no histórico

@@ -1306,6 +1306,7 @@ namespace
 #include "TesteColunaLuxo.h"
 #include "TesteCompressorModos.h"
 #include "TesteEqLuxo.h"
+#include "TesteAutomatico.h"
 #include "TesteCustoNam.h"
 #include "TesteNamRapido.h"
 #include "TesteCaptura.h"
@@ -1571,6 +1572,7 @@ int main (int argc, char** argv)
     }
    #endif
     juce::ScopedJuceInitialiser_GUI juce;
+    NamModel::custoDeTeste = 0.001;   // (v1.23) os testes não dependem da rapidez desta máquina
     // --tamanhos: quanto ocupa cada objeto grande (os testes põem vários processadores na pilha, que no Windows tem 16 MB).
     if (argc >= 2 && juce::String (argv[1]) == "--tamanhos")
     {
@@ -1696,6 +1698,12 @@ int main (int argc, char** argv)
             quais.add (argv[i]);
         medePedais::mede (quais);
         return 0;
+    }
+    // BactoneTeste --automatico (v1.23).
+    if (argc >= 2 && juce::String (argv[1]) == "--automatico")
+    {
+        testaAutomatico (sr, bloco);
+        return falhas == 0 ? 0 : 1;
     }
     // BactoneTeste --eq (v1.23).
     if (argc >= 2 && juce::String (argv[1]) == "--eq")
@@ -4975,6 +4983,9 @@ int main (int argc, char** argv)
         const juce::File wn (juce::String (BACTONE_NAM_EXEMPLOS) + "/wavenet.nam");
         p.loadNamModel (0, a2, erro);
         const bool vemAuto = p.getNamQuality() == 0 && p.getNamA2Modo() == 0 && ! p.getNamA2Lite();
+        while (p.getNamOversampling (0) > 2)   // (v1.23) primeiro de 4x para 2x, e só depois o Lite
+            for (int k = 0; k < 3; ++k)
+                p.verificaCarga (0.9f);
         const bool aguenta = ! p.verificaCarga (0.9f) && ! p.verificaCarga (0.9f) && ! p.verificaCarga (0.3f) && ! p.verificaCarga (0.9f);
         const bool desceLite = ! p.verificaCarga (0.9f) && p.verificaCarga (0.9f) && p.getNamA2Lite();
         p.clearNamModel (0);
@@ -4985,6 +4996,7 @@ int main (int argc, char** argv)
         p.setNamA2Modo (2);
         const bool capturaLite = p.getCapturaOdLite();
         p.setNamA2Modo (0);
+        p.setNamQuality (0);
         const bool parada = ! p.verificaCarga (0.9f) && ! p.verificaCarga (0.9f) && ! p.verificaCarga (0.9f) && ! p.getCapturaOdLite();
         liga (p, "nam_on", 1.0f);
         const bool desceCaptura = ! p.verificaCarga (0.9f) && ! p.verificaCarga (0.9f) && p.verificaCarga (0.9f) && p.getCapturaOdLite();
@@ -11866,6 +11878,7 @@ int main (int argc, char** argv)
             testaSonsWah (sr, bloco);
             testaModosDoCompressor (sr, bloco);
             testaEqLuxo (sr, bloco);
+            testaAutomatico (sr, bloco);
         }
 
         {

@@ -1,0 +1,126 @@
+#pragma once
+
+// (v1.23) A qualidade dos modelos adapta-se ao processador: prevê ao carregar, desce quando não chega e volta a subir com
+// folga. O custo dos modelos é dado (NamModel::custoDeTeste), para o teste não depender da máquina em que corre.
+static void testaAutomatico (double sr, int bloco)
+{
+    juce::ignoreUnused (sr);
+    const auto ficheiro = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("Tonedraw-automatico", ".xml");
+    const juce::File a2 (juce::String (BACTONE_NAM_EXEMPLOS) + "/A2.nam");
+    const double antes = NamModel::custoDeTeste.load();
+    struct Nivel { int fases; bool lite; bool operator== (const Nivel& o) const { return fases == o.fases && lite == o.lite; } };
+    auto nivel = [] (BactoneProcessor& p) { return Nivel { p.getNamOversampling (0), p.getNamA2Lite() }; };
+    auto novo = [&] (double custo)
+    {
+        NamModel::custoDeTeste = custo;
+        auto p = std::make_unique<BactoneProcessor>();
+        p->setNamQualityFile (ficheiro);
+        p->setPlayConfigDetails (1, 2, 48000.0, bloco);
+        p->prepareToPlay (48000.0, bloco);
+        return p;
+    };
+    juce::String erro;
+
+    // 1. De um PC folgado a um muito lento: cada um arranca já no que aguenta, sem ter falhado antes.
+    {
+        bool sempreCabe = true, soDesce = true;
+        double pesoAntes = 1.0e9;
+        juce::String linha;
+        for (double custo : { 0.03, 0.12, 0.2, 0.3, 0.6, 2.0 })
+        {
+            ficheiro.deleteFile();
+            auto p = novo (custo);
+            p->loadNamModel (0, a2, erro);
+            const auto n = nivel (*p);
+            const double peso = n.fases * (n.lite ? 1.0 / NamModel::fullSobreLite : 1.0);
+            const double gasta = custo * peso;
+            sempreCabe = sempreCabe && (gasta <= BactoneProcessor::cargaFolga || (n.fases == 1 && n.lite));
+            soDesce = soDesce && peso <= pesoAntes;
+            pesoAntes = peso;
+            linha << juce::String (custo * 100.0, 0) << "%: " << n.fases << "x " << (n.lite ? "Lite" : "Full") << "   ";
+        }
+        std::printf ("      Custo de um A2 Full a 1x -> o que toca: %s\n", linha.toRawUTF8());
+        verifica (sempreCabe && soDesce, "automático (v1.23): ao carregar, cada PC fica com a melhor qualidade que cabe em metade de um núcleo");
+    }
+
+    // 2. O pedal NAM e o outboard contam para a mesma conta.
+    {
+        ficheiro.deleteFile();
+        auto p = novo (0.13);
+        p->loadNamModel (0, a2, erro);
+        const auto so = nivel (*p);
+        liga (*p, "nam_on", 1.0f);
+        p->loadCapturaOd (a2, erro);
+        for (int u = 0; u < 2; ++u)
+        {
+            liga (*p, BactoneProcessor::outboardParam (u, "on").toRawUTF8(), 1.0f);
+            p->loadOutboard (u, a2, erro);
+        }
+        const auto cheio = nivel (*p);
+        verifica (! so.lite && cheio.lite && p->cargaPrevista (p->getNamTetoAuto(), true) <= BactoneProcessor::cargaFolga,
+                  "automático (v1.23): o pedal NAM e o outboard juntam-se ao amp na conta, e tudo junto cabe");
+    }
+
+    // 3. A escolha à mão manda: nada muda sozinho.
+    {
+        ficheiro.deleteFile();
+        auto p = novo (0.9);
+        p->setNamQuality (4);
+        p->setNamA2Modo (1);
+        p->loadNamModel (0, a2, erro);
+        verifica (nivel (*p) == Nivel { 4, false }, "automático (v1.23): com a Qualidade e o A2 escolhidos à mão, não mexe em nada");
+    }
+
+    // 4. Desce com o PC ocupado, volta ao topo quando ele fica livre (só com a guitarra calada), e não anda para cima e para baixo.
+    {
+        ficheiro.deleteFile();
+        auto p = novo (0.02);
+        p->loadNamModel (0, a2, erro);
+        const auto topo = nivel (*p);
+        int degraus = 0;
+        for (int s = 0; s < 40; ++s)
+            degraus += p->verificaCarga (0.9f, false) ? 1 : 0;
+        const auto fundo = nivel (*p);
+        for (int s = 0; s < 60; ++s)
+            p->verificaCarga (0.04f, false);
+        const bool esperouPeloSilencio = nivel (*p) == fundo;
+        int segundos = 0;
+        while (! (nivel (*p) == topo) && segundos < 300)
+        {
+            p->verificaCarga (0.04f, true);
+            ++segundos;
+        }
+        std::printf ("      Topo %dx %s, desceu %d degraus até %dx %s, voltou ao topo em %d s de silêncio\n", topo.fases, topo.lite ? "Lite" : "Full",
+                     degraus, fundo.fases, fundo.lite ? "Lite" : "Full", segundos);
+        verifica (! topo.lite && degraus >= 2 && fundo == Nivel { 1, true } && esperouPeloSilencio && nivel (*p) == topo && segundos < 120,
+                  "automático (v1.23): desce com o PC ocupado e volta ao topo com folga, com a guitarra calada");
+        const int espera = p->getEsperaSubir();
+        for (int s = 0; s < 3; ++s)
+            p->verificaCarga (0.9f);
+        verifica (p->getEsperaSubir() > espera, "automático (v1.23): uma subida que não chegou a servir faz a próxima esperar mais");
+    }
+
+    // 5. Quase sem folga, não sobe: ia falhar outra vez.
+    {
+        ficheiro.deleteFile();
+        auto p = novo (0.02);
+        p->loadNamModel (0, a2, erro);
+        for (int s = 0; s < 40; ++s)
+            p->verificaCarga (0.9f);
+        const auto fundo = nivel (*p);
+        for (int s = 0; s < 200; ++s)
+            p->verificaCarga (0.4f);
+        verifica (nivel (*p) == fundo, "automático (v1.23): sem folga para o degrau de cima, fica onde está");
+    }
+
+    // 6. A medida a sério: finita, positiva, e o Lite mais leve do que o Full.
+    {
+        NamModel::custoDeTeste = -1.0;
+        auto full = NamModel::load (a2, 48000.0, 128, erro, 1, false), lite = NamModel::load (a2, 48000.0, 128, erro, 1, true);
+        const double f = full != nullptr ? full->getCusto() : 0.0, l = lite != nullptr ? lite->getCusto() : 0.0;
+        std::printf ("      Medido nesta máquina: A2 Full %.1f %%, Lite %.1f %% de um núcleo\n", f * 100.0, l * 100.0);
+        verifica (std::isfinite (f) && l > 0.0 && f > l, "automático (v1.23): o custo de cada modelo mede-se ao carregar");
+    }
+    NamModel::custoDeTeste = antes;
+    ficheiro.deleteFile();
+}

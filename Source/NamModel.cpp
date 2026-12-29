@@ -147,6 +147,9 @@ std::unique_ptr<NamModel> NamModel::load (const juce::File& file, double sampleR
         }
     }
 
+    const double doTeste = custoDeTeste.load();
+    model->custo = doTeste >= 0.0 ? doTeste / (lite ? fullSobreLite : 1.0) : medeCusto (*model->dsp, juce::jlimit (16, 256, maxBlockSize));
+
     // As outras fases: o mesmo ficheiro, no mesmo motor (o som tem de ser igual nas M cópias).
     model->fases = model->dsp->qualquerTaxa() ? 1 : (oversampling >= 4 ? 4 : oversampling >= 2 ? 2 : 1);
     for (int k = 1; k < model->fases; ++k)
@@ -164,6 +167,30 @@ std::unique_ptr<NamModel> NamModel::load (const juce::File& file, double sampleR
 
     model->prepare (sampleRate, maxBlockSize);
     return model;
+}
+
+std::atomic<double> NamModel::custoDeTeste { -1.0 };
+
+// (v1.23) O que o modelo gasta neste PC: quatro bocados de ~21 ms de áudio, e conta o mais rápido (os outros podem ter
+// apanhado o PC ocupado). Num PC lento são uns 10 ms, uma vez por modelo carregado.
+double NamModel::medeCusto (nam_motor::Modelo& m, int bloco)
+{
+    const double taxa = m.taxaEsperada() > 0.0 ? m.taxaEsperada() : 48000.0;
+    m.reset (taxa, bloco);
+    std::vector<float> x ((size_t) bloco), y ((size_t) bloco);
+    juce::Random acaso (7);
+    for (auto& v : x)
+        v = 0.1f * (acaso.nextFloat() - 0.5f);
+    const int blocos = juce::jmax (1, 1024 / bloco);
+    double melhor = 1.0e9;
+    for (int k = 0; k < 4; ++k)
+    {
+        const auto t0 = juce::Time::getHighResolutionTicks();
+        for (int b = 0; b < blocos; ++b)
+            m.process (x.data(), y.data(), bloco);
+        melhor = juce::jmin (melhor, juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - t0));
+    }
+    return melhor * taxa / (blocos * bloco);
 }
 
 // A distorção do modelo: uma sinusoide de 1 kHz a -20 dBFS (uma nota forte de uma guitarra, com
