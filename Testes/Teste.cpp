@@ -1302,6 +1302,7 @@ namespace
 #include "TesteBoost.h"
 #include "TesteLuxo.h"
 #include "TesteModulacao.h"
+#include "TesteArtigos.h"
 #include "TesteCustoNam.h"
 #include "TesteNamRapido.h"
 #include "TesteCaptura.h"
@@ -1823,6 +1824,13 @@ int main (int argc, char** argv)
     if (argc >= 2 && juce::String (argv[1]) == "--modulacao")
     {
         testaModulacao (sr, bloco);
+        return falhas == 0 ? 0 : 1;
+    }
+
+    // BactoneTeste --artigos: o que veio dos artigos na v1.23 (Phaser, Sintetizador, Octaver, Slicer) e o Looper.
+    if (argc >= 2 && juce::String (argv[1]) == "--artigos")
+    {
+        testaArtigos (sr, bloco);
         return falhas == 0 ? 0 : 1;
     }
 
@@ -7888,7 +7896,7 @@ int main (int argc, char** argv)
                      sobeN, desceN, sobeF, desceF, harmonico3 (normal), harmonico3 (tubo), volFoto, volTubo);
         verifica (std::abs (sobeN - desceN) <= 6 && sobeF > desceF + 5 && harmonico3 (tubo) > harmonico3 (normal) + 10.0 && std::abs (volFoto) < 2.5 && std::abs (volTubo) < 2.5,
                   "tremolo (v1.12): a Fotocélula corta depressa e volta devagar, e as Válvulas dão grão, ao volume do Normal");
-        bool padroes = fx::Slicer::numPadroes == 12 && BactoneProcessor::slicerPatternNames.size() == 12;
+        bool padroes = fx::Slicer::numPadroes == 12 && fx::Slicer::meu == 12 && BactoneProcessor::slicerPatternNames.size() == 12;
         juce::StringArray vistos;
         for (int k = 0; k < fx::Slicer::numPadroes; ++k)
         {
@@ -10641,6 +10649,9 @@ int main (int argc, char** argv)
             { "auto-wah",    { { "awah_on", 1.0f } } },
             { "pitch",       { { "pitch_on", 1.0f } } },
             { "slicer",      { { "slicer_on", 1.0f } } },
+            { "phaser Sobe sem fim, 12 vales", { { "phaser_on", 1.0f }, { "phaser_modo", 3.0f }, { "phaser_andares", 3.0f } } },
+            { "synth Supersaw a 24 dB", { { "synth_on", 1.0f }, { "synth_wave", 4.0f }, { "synth_polos", 1.0f }, { "synth_detune", 50.0f } } },
+            { "octaver com Ataque e Desafinação", { { "oct_on", 1.0f }, { "oct_ataque", 300.0f }, { "oct_detune", 8.0f } } },
         };
         for (const auto& parte : partes)
         {
@@ -10698,7 +10709,9 @@ int main (int argc, char** argv)
                                      "awah_sens", "awah_freq", "awah_q", "awah_type", "awah_dir", "pitch_semi", "pitch_cents", "pitch_mix",
                                      "slicer_div", "slicer_pattern", "slicer_smooth",
                                      "delay_mod", "delay_modrate", "delay_cabeca2", "delay_cabeca2_nivel", "delay_tipo", "boost_voz", "boost_tight", "boost_cor",
-                                     "chorus_modo", "chorus_lowcut", "trem_simetria", "trem_dinamica", "awah_mix", "awah_cor", "awah_controlo", "reverb_mod", "reverb_graves" };
+                                     "chorus_modo", "chorus_lowcut", "trem_simetria", "trem_dinamica", "awah_mix", "awah_cor", "awah_controlo", "reverb_mod", "reverb_graves",
+                                     "phaser_modo", "phaser_andares", "slicer_meu", "slicer_p3", "synth_wave", "synth_polos", "synth_detune", "oct_ataque", "oct_detune",
+                                     "loop_reverse", "loop_desgaste", "loop_saida" };
             for (int b = 0; b < 1500; ++b)
             {
                 if (b % 7 == 0)
@@ -11812,6 +11825,7 @@ int main (int argc, char** argv)
             testaDelayDeLuxo (sr, bloco);
             testaBoostDeLuxo (sr, bloco);
             testaModulacao (sr, bloco);
+            testaArtigos (sr, bloco);
         }
 
         {

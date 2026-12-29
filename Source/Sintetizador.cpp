@@ -73,7 +73,12 @@ void GuitarSynth::reset()
     picoPos = picoConta = 0;
     picoAgora = 0.0f;
     trackedGain = 0.0f;
-    phase1 = phase2 = phaseSub = 0.0;
+    phase1 = phase2 = phaseSub = faseB = 0.0;
+    for (size_t i = 0; i < fases.size(); ++i)
+        fases[i] = std::fmod (0.137 + 0.618033988 * (double) i, 1.0);   // espalhadas (no original, ao acaso)
+    razoes.fill (1.0);
+    altoS1 = altoS2 = 0.0f;
+    degrau.fill (0.0f);
     uiHz = 0.0f;
     ic1 = ic2 = 0.0f;
     coefCountdown = 0;
@@ -165,14 +170,58 @@ void GuitarSynth::analysePitch()
     uiHz = found;
 }
 
-float GuitarSynth::nextTrackedOscillator (Wave wave)
+void GuitarSynth::deslizaNota()
 {
     // Portamento curto, em escala logarítmica (recalculado a cada 16 amostras).
-    if (--glideCountdown <= 0)
+    if (--glideCountdown > 0)
+        return;
+    glideCountdown = 16;
+    hz *= std::exp (16.0f * glide * std::log (targetHz / hz));
+    // O segundo oscilador: até 25 cents ao lado, e entra todo no primeiro décimo do botão.
+    detuneRazao = std::exp2 (25.0f * detuneNow / 1200.0f);
+    detunePeso = 0.8f * juce::jmin (1.0f, 10.0f * detuneNow);
+    if (ondaSoa != Wave::supersaw)
+        return;
+    // A curva da Desafinação do original (Szabo): fina quase até ao fim, e depois abre depressa. O botão a zero já não é uníssono.
+    static constexpr double curva[] { 10028.7312891634, -50818.8652045924, 111363.4808729368, -138150.6761080548, 106649.6679158292, -53046.9642751875,
+                                      17019.9518580080, -3425.0836591318, 404.2703938388, -24.1878824391, 0.6717417634, 0.0030115596 };
+    static constexpr double desvios[] { -0.11002313, -0.06288439, -0.01952356, 0.0, 0.01991221, 0.06216538, 0.10745242 };
+    const double x = 0.3 + 0.65 * (double) detuneNow;
+    double y = 0.0;
+    for (double c : curva)
+        y = y * x + c;
+    for (size_t i = 0; i < razoes.size(); ++i)
+        razoes[i] = 1.0 + desvios[i] * y;
+    altoG = std::tan (juce::MathConstants<float>::pi * juce::jmin (hz, 0.4f * (float) rate) / (float) rate);
+}
+
+float GuitarSynth::segundoOscilador (Wave wave)
+{
+    const double dt = juce::jmin (0.45, (double) hz * (wave == Wave::octaveDown ? 0.5 : 1.0) * detuneRazao / rate);
+    const float v = wave == Wave::saw ? saw (faseB, dt) : squareWave (faseB, dt);
+    faseB += dt;
+    if (faseB >= 1.0) faseB -= 1.0;
+    return v;
+}
+
+float GuitarSynth::escada (float x)
+{
+    // y4 = G^4 u + o que os condensadores guardam; u = x - r y4, resolvido sem atraso; a tanh dobra a entrada.
+    const float r = 3.75f * (2.0f - k) / 1.85f, h = 1.0f / (1.0f + g), G = g * h;
+    const float guardado = h * (((degrau[0] * G + degrau[1]) * G + degrau[2]) * G + degrau[3]);
+    const float G2 = G * G;
+    float y = std::tanh (0.7f * (x - r * guardado) / (1.0f + r * G2 * G2)) / 0.7f;
+    for (auto& s : degrau)
     {
-        glideCountdown = 16;
-        hz *= std::exp (16.0f * glide * std::log (targetHz / hz));
+        const float v = (y - s) * G;
+        y = v + s;
+        s = y + v;
     }
+    return y * (1.0f + 0.45f * r);   // a realimentação baixa os graves: devolve-se parte
+}
+
+float GuitarSynth::nextTrackedOscillator (Wave wave)
+{
     const double dt = juce::jmin (0.45, hz / rate);
     float v;
     if (wave == Wave::saw)
@@ -180,10 +229,27 @@ float GuitarSynth::nextTrackedOscillator (Wave wave)
         v = saw (phase1, dt);
         phase1 += dt;
     }
+    else if (wave == Wave::supersaw)
+    {
+        // Sete serras (a do meio a 0,58 e as outras a 0,59: a Mistura do original a três quartos) e o passa-alto na nota, que limpa o fundo.
+        v = 0.0f;
+        for (size_t i = 0; i < fases.size(); ++i)
+        {
+            const double dti = juce::jmin (0.45, dt * razoes[i]);
+            v += (i == 3 ? 0.5826f : 0.5926f) * saw (fases[i], dti);
+            fases[i] += dti;
+            if (fases[i] >= 1.0) fases[i] -= 1.0;
+        }
+        constexpr float kAlto = 1.41421356f;
+        const float v1 = (altoS1 + altoG * (v - altoS2)) / (1.0f + altoG * (altoG + kAlto)), v2 = altoS2 + altoG * v1;
+        altoS1 = 2.0f * v1 - altoS1;
+        altoS2 = 2.0f * v2 - altoS2;
+        return v - kAlto * v1 - v2;
+    }
     else
     {
         // Pad: dois dentes de serra desafinados (+-7 cents) e uma quadrada uma oitava abaixo.
-        constexpr double detune = 1.0040524;   // 2^(7/1200)
+        const double detune = detuneNow > 0.0f ? std::exp2 ((7.0 + 18.0 * (double) detuneNow) / 1200.0) : 1.0040524;   // 2^(7/1200); (v1.23) até 25 cents
         const double dt1 = dt * detune, dt2 = dt / detune, dtSub = dt * 0.5;
         v = 0.4f * (saw (phase1, dt1) + saw (phase2, dt2)) + 0.35f * squareWave (phaseSub, dtSub);
         phase1 += dt1;
@@ -209,7 +275,10 @@ void GuitarSynth::process (const float* in, float* out, int n, const Settings& s
         k = kAlvo;
         ondaSoa = s.wave;
         ondaGanho = 1.0f;
+        escadaMix = s.quatroPolos ? 1.0f : 0.0f;
+        detuneNow = juce::jlimit (0.0f, 1.0f, s.detune);
     }
+    const float detuneAlvo = juce::jlimit (0.0f, 1.0f, s.detune), passoDetune = 1.0f / (0.1f * (float) rate);
     const float kCoef = 1.0f - std::exp (-1.0f / (0.01f * (float) rate)), passoOnda = 1.0f / (0.005f * (float) rate);
     // A mesma energia em todas as ondas (um dente de serra tem menos do que uma quadrada).
     if (! tracked)
@@ -300,7 +369,8 @@ void GuitarSynth::process (const float* in, float* out, int n, const Settings& s
             ondaSoa = s.wave;
         k = std::abs (kAlvo - k) < 1.0e-5f ? kAlvo : k + kCoef * (kAlvo - k);
         const float resonanceComp = 0.35f + 0.65f * k * 0.5f;   // a ressonância não faz saltar o volume
-        const float waveGain = ondaGanho * (ondaSoa == Wave::saw ? 1.7f : ondaSoa == Wave::pad ? 2.0f : 1.0f);
+        const float waveGain = ondaGanho * (ondaSoa == Wave::saw ? 1.7f : ondaSoa == Wave::pad ? 2.0f : ondaSoa == Wave::supersaw ? 1.1f : 1.0f);
+        detuneNow = detuneAlvo > detuneNow ? juce::jmin (detuneAlvo, detuneNow + passoDetune) : juce::jmax (detuneAlvo, detuneNow - passoDetune);
 
         float osc;
         switch (ondaSoa)
@@ -309,8 +379,20 @@ void GuitarSynth::process (const float* in, float* out, int n, const Settings& s
             case Wave::octaveDown: osc = subOut; break;
             default:
                 trackedGain += trackedCoef * ((tracked ? 1.0f : 0.0f) - trackedGain);
+                deslizaNota();
                 osc = nextTrackedOscillator (ondaSoa) * trackedGain;
                 break;
+        }
+        if (detuneNow > 0.0f && ondaSoa != Wave::pad && ondaSoa != Wave::supersaw)
+        {
+            // (v1.23) O segundo oscilador segue a nota (nas quadradas, que vêm da própria guitarra, também).
+            if (ondaSoa != Wave::saw)
+            {
+                trackedGain += trackedCoef * ((tracked ? 1.0f : 0.0f) - trackedGain);
+                deslizaNota();
+            }
+            const float w = detunePeso * juce::jmin (1.0f, 50.0f * detuneNow);
+            osc = (osc + w * trackedGain * segundoOscilador (ondaSoa)) / std::sqrt (1.0f + w * w);
         }
 
         // Filtro passa-baixo ressonante; a palheta abre-o. Coeficientes a cada 16 amostras.
@@ -329,7 +411,17 @@ void GuitarSynth::process (const float* in, float* out, int n, const Settings& s
         ic1 = 2.0f * v1 - ic1;
         ic2 = 2.0f * v2 - ic2;
 
-        out[i] = v2 * resonanceComp * waveGain * env * gate * swell;
+        float filtrado = v2 * resonanceComp;
+        const float mixAlvo = s.quatroPolos ? 1.0f : 0.0f;
+        if (escadaMix > 0.0f || mixAlvo > 0.0f)
+        {
+            // Os dois filtros correm só enquanto se passa de um para o outro.
+            if (escadaMix <= 0.0f)
+                degrau.fill (0.0f);
+            escadaMix = mixAlvo > escadaMix ? juce::jmin (1.0f, escadaMix + passoOnda) : juce::jmax (0.0f, escadaMix - passoOnda);
+            filtrado += escadaMix * (escada (osc) - filtrado);
+        }
+        out[i] = filtrado * waveGain * env * gate * swell;
     }
 }
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_audio_basics/juce_audio_basics.h>
+#include <array>
 #include <atomic>
 #include <vector>
 
@@ -15,6 +16,10 @@
 //     graves em dois períodos, sem tocar a nota anterior pelo meio. Num acorde tocam a nota que ele tem em comum (o baixo).
 //   As transições das ondas usam PolyBLEP (V. Välimäki e A. Huovilainen, 2007), para não
 //   haver aliasing.
+//   - Supersaw (v1.23): sete dentes de serra, com os desvios, a curva da Desafinação e o passa-alto na nota medidos por A. Szabo («How to
+//     Emulate the Super Saw», KTH, 2010) no sintetizador dos anos 90 que a inventou.
+//   - Filtro de 24 dB (v1.23): quatro passa-baixos em escada com realimentação, resolvidos sem atraso (forma TPT, V. Zavalishin), e a
+//     tangente hiperbólica do par diferencial da entrada (A. Huovilainen, DAFx-04): a ressonância canta sem rebentar.
 //   - Filtro passa-baixo ressonante (state variable filter, forma TPT de V. Zavalishin) que
 //     abre com a força da palheta (Envelope), e um Ataque para o som entrar devagar.
 // O volume do sintetizador segue o da guitarra (o envelope da palheta).
@@ -23,7 +28,7 @@ namespace synth
     class GuitarSynth
     {
     public:
-        enum class Wave { square = 0, octaveDown = 1, saw = 2, pad = 3 };
+        enum class Wave { square = 0, octaveDown = 1, saw = 2, pad = 3, supersaw = 4 };
 
         struct Settings
         {
@@ -32,6 +37,8 @@ namespace synth
             float resonance = 3.0f;   // 0..10
             float envelope = 5.0f;    // 0..10: quanto a palheta abre o filtro (até 4 oitavas)
             float attack = 0.0f;      // 0..10: de imediato a ~1,2 s
+            float detune = 0.0f;      // (v1.23) 0..1: um segundo oscilador ao lado do primeiro (até 25 cents); no Pad e na Supersaw, abre as vozes
+            bool quatroPolos = false; // (v1.23) o filtro de 24 dB por oitava, no lugar do de 12
         };
 
         void prepare (double sampleRate);
@@ -48,6 +55,9 @@ namespace synth
         void analysePitch();
         bool haPalhetada (float a);   // (v1.08) uma nota nova: o pico de agora contra o dos 20 ms anteriores
         float nextTrackedOscillator (Wave wave);
+        void deslizaNota();                              // o portamento, uma vez por amostra
+        float segundoOscilador (Wave wave);              // (v1.23) o da Desafinação
+        float escada (float x);                          // (v1.23) o filtro de 24 dB
 
         double rate = 48000.0;
 
@@ -87,6 +97,12 @@ namespace synth
         // Filtro
         float ic1 = 0.0f, ic2 = 0.0f, g = 0.0f, k = 1.0f;
         int coefCountdown = 0;
+        std::array<float, 4> degrau {};                  // o filtro de 24 dB
+        float escadaMix = 0.0f;                          // a passagem entre os dois filtros
+        float detuneNow = 0.0f, detuneRazao = 1.0f, detunePeso = 0.0f;
+        double faseB = 0.0;
+        std::array<double, 7> fases {}, razoes {};       // a Supersaw
+        float altoS1 = 0.0f, altoS2 = 0.0f, altoG = 0.0f;
         // (v1.03) A ressonância desliza; a onda nova espera que a antiga saia (5 ms).
         bool comeca = true;
         Wave ondaSoa = Wave::square;

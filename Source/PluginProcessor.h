@@ -317,6 +317,10 @@ public:
 
     // Looper (qualquer thread) e gravador (fora da thread de áudio).
     loop::Looper looper;
+    // (v1.23) O loop num ficheiro WAV (fora da thread de áudio). Falso: o porquê fica em erro.
+    bool guardaLoop (const juce::File& ficheiro, juce::String& erro);
+    bool abreLoop (const juce::File& ficheiro, juce::String& erro);
+    int getSlicerPasso() const { return slicerPasso.load(); }   // o passo a soar (-1: desligado)
     Recorder recorder;
     bool startRecording (juce::String& error) { return recorder.start (Recorder::defaultFolder(), currentSampleRate, 2, error); }
     float getCompressorReductionDb() const { return compressor.getGainReductionDb(); }
@@ -514,7 +518,7 @@ public:
     static constexpr int numPedaisFrente = (int) std::tuple_size<std::remove_const_t<decltype (pedaisFrente)>>::value;
     static constexpr int numPedaisLoop = (int) std::tuple_size<std::remove_const_t<decltype (pedaisLoop)>>::value;
     static constexpr int numPedaisMoveis = numPedaisFrente + numPedaisLoop;   // índice: os da frente, depois os do loop
-    static const juce::StringArray flangerSyncNames, slicerDivNames, slicerPatternNames;   // v0.34
+    static const juce::StringArray flangerSyncNames, slicerDivNames, slicerPatternNames, slicerPassoNames, phaserModoNames;   // v0.34
     static const std::vector<int>& getOrdemSync (const juce::String& paramId);   // (v1.10) as divisões pela ordem de se mostrarem; vazia nos outros
     static const juce::StringArray movimentoSyncNames;   // v1.08: o Phaser e o Univibe
     // 0: em frente, 1: no loop. Os ids da lista passam para essa cadeia (saem da outra); os que
@@ -694,6 +698,8 @@ private:
     std::atomic<float> *pDelayOn, *pDelayTime, *pDelayFb, *pDelayMix;
     std::atomic<float> *pReverbOn, *pReverbSize, *pReverbMix;
     std::atomic<float> *pArpOn, *pArpPattern, *pArpDivision, *pArpLevel, *pArpSync, *pArpPos;
+    std::array<std::atomic<float>*, 16> pSlicerPassos {};   // (v1.23) slicer_p1..slicer_p16
+    std::atomic<int> slicerPasso { -1 };
     std::array<std::atomic<float>*, 16> pArpPassos {};   // (v0.76) arp_p1..arp_p16
     std::atomic<float> *pOctOn, *pOctLevel, *pOctDry, *pFuzzOn, *pFuzzDrive, *pFuzzTone, *pFuzzLevel;
     std::atomic<float> *pChorusOn, *pChorusRate, *pChorusDepth, *pChorusMix;

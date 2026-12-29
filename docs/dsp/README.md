@@ -20,6 +20,7 @@ Pasta para pôr no repositório `elbac81/molibdenium` em `docs/dsp/`.
 | `05-sintetizador-arpejador.md` | Sintetizador e arpejador: como estão, fontes e propostas |
 | `06-overdrive-proposta.md` | Overdrive (16 dez 2026): o pedal de hoje medido contra um circuito de referência (resposta, THD, ruído), e a proposta — motor de circuito, modos de overdrive e de distorção, opções por bloco, funcionalidades e ruído. No fim, o que o utilizador decidiu e o que a Fase 1 entregou (v0.88: motor de circuito, Clássico, Apertado, Transparente). Bancada das medições em `bancada-overdrive/` |
 | `07-estado-da-arte-2026-12.md` | Levantamento de 25 dez 2026: cada pedal e o leitor de NAM contra o material topo de gama, o que falta e a ordem proposta. Inclui as medidas de um Uni-Vibe verdadeiro (DAFx 2019) |
+| `08-artigos-v1.23.md` | Os artigos usados no Phaser, Sintetizador e Octaver da v1.23: o que se leu, o que se aplicou, o que é nosso e o que não se conseguiu ler |
 
 O amp nativo e a coluna nativa (v0.41 a v0.59) acabaram na v0.60: o programa passou a ser só o leitor de
 modelos NAM e de IR, com os pedais. Os documentos deles (05 a 08 e a pesquisa dos amps) estão no histórico

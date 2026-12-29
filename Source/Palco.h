@@ -494,6 +494,25 @@ namespace stage
         int compVisto = -1, atualVisto = -2, euVisto = -1;
     };
 
+    // (v1.23) O padrão do Slicer, passo a passo: barras cheias, a meio, baixas ou só um traço (mudo). Mostra também os padrões feitos;
+    // tocar num passo copia o que lá está para «Meu padrão» e muda-o. Botão direito: mudo.
+    class PassosSlicer : public juce::Component,
+                         public juce::SettableTooltipClient
+    {
+    public:
+        explicit PassosSlicer (BactoneProcessor&);
+        float k = 1.0f;
+        bool locked = false;
+        void refresh();
+        int volume (int i) const;             // 0 cheio, 1 meio, 2 baixo, 3 mudo
+        void paint (juce::Graphics&) override;
+        void mouseUp (const juce::MouseEvent&) override;
+    private:
+        juce::Rectangle<float> caixa (int i) const;
+        BactoneProcessor& proc;
+        int visto = -1, atualVisto = -2;
+    };
+
     // Uma pílula pequena de texto (as vozes, «Tirar da cadeia», LIGADO/DESLIGADO, as bandas do EQ).
     class PilulaTexto : public juce::Component
     {
@@ -1139,6 +1158,10 @@ namespace stage
         bool reverbComDois() const { return proc.params.getRawParameterValue ("reverb_mode2")->load() > 0.5f; }   // (v1.12)
         bool chorusLargo() const { return proc.params.getRawParameterValue ("chorus_modo")->load() > 0.5f; }   // a Cor do Chorus só mexe no Largo
         bool reverbNoModo (int modo) const { return (int) proc.params.getRawParameterValue ("reverb_mode")->load() == modo; }
+        std::unique_ptr<PassosSlicer> passosSlicer;   // (v1.23) só no Slicer
+        std::unique_ptr<juce::FileChooser> escolheLoop;
+        void menuDoLooper (juce::Component* alvo);
+        void escreveParam (const char* pid, float valor);
         std::unique_ptr<PassosArpejo> passosArp;   // (v0.76) só no arpejador
         // (v0.85) Com o ecrã estreito os botões do arpejador não cabem todos: duas páginas e esta pílula.
         std::unique_ptr<PilulaTexto> paginaArp;
@@ -2184,7 +2207,9 @@ namespace stage
         void aplicaLayout (bool save);
         void garanteAmbiente();
         void updateAmpAndCab();
-        void showErrors (const juce::StringArray& errors);
+    public:
+        void showErrors (const juce::StringArray& errors);   // (v1.23: também a gaveta do Looper)
+    private:
         int ampAt (juce::Point<int> p) const;
         void showMenu (Menu, juce::Component* target);
         void atualizaAvisos();
