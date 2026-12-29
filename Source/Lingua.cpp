@@ -122,6 +122,9 @@ namespace
         { "A tua última gravação (faz uma em Gravar DI)", "Your last recording (make one with Record DI)" }, { "A tua última gravação", "Your last recording" },
         { "Escolher um ficheiro…", "Choose a file…" }, { "Escolher a gravação da guitarra", "Choose the guitar recording" },
         { "não deu para usar esta gravação (é preciso um ficheiro de som com 2 segundos ou mais, só com a guitarra)", "this recording could not be used (it takes a sound file of 2 seconds or more, with just the guitar)" },
+        { "O filtro a mexer-se com a guitarra. Toca com força: se a marca não chega à zona clara, sobe a Sensibilidade; se fica sempre encostada ao fim, desce-a.",
+          "The filter moving with your guitar. Dig in: if the mark does not reach the light zone, raise the Sensitivity; if it is always stuck at the end, lower it." },
+        { "Fechado", "Closed" },
         { "Volume dos patches…", "Patch volumes…" }, { "Volume dos patches", "Patch volumes" },
         { "Igualar", "Match volume" }, { "Repor", "Undo" }, { "igual", "matched" }, { "sem som", "no sound" },
         { "A medir o volume de cada patch…", "Measuring the volume of each patch…" },
@@ -351,8 +354,8 @@ namespace
         { "Corte de graves", "Low cut" }, { "Corte de agudos", "High cut" }, { "Ducking", "Ducking" }, { "Tensão (mola)", "Tension (spring)" },
 
         // --- v0.34: Flanger, Auto-wah, Pitch e Slicer ---
-        { "Sentido", "Direction" }, { "Sensibilidade", "Sensitivity" }, { "Frequência base", "Base frequency" },
-        { "Alcance (oitavas)", "Range (octaves)" }, { "Q (ressonância)", "Q (resonance)" },
+        { "Sentido", "Direction" }, { "Sensibilidade", "Sensitivity" }, { "Frequência", "Frequency" },
+        { "Funk", "Funk" }, { "Quá-quá", "Quack" }, { "Ao contrário", "Reverse" }, { "Fala", "Talk" }, { "Vaivém", "Rocking" },
         { "Passa-banda", "Band-pass" }, { "Passa-baixo", "Low-pass" }, { "PB", "LP" },
         { "Semitons", "Semitones" }, { "Afinação fina (cents)", "Fine tune (cents)" }, { "2.ª voz", "2nd voice" }, { "Semitons (2.ª voz)", "Semitones (2nd voice)" },
         { "Sincronia (lento: jato)", "Sync (slow: jet)" }, { "Realimentação", "Feedback" }, { "Atraso", "Delay" },

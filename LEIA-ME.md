@@ -13,6 +13,19 @@ histórico do git. Ficam no programa de testes as opções que ele usava (`--map
 
 Pedido: «avança com o chorus e os outros todos» (Chorus, Univibe, Tremolo e Reverb). Os botões novos deixam de origem o som como estava.
 
+- **Auto-wah mais simples** («o autowah é complicado de obter um bom som. dá para simplificar o layout?»; 29/12): seis **sons prontos** no lugar
+  do tipo de filtro (`sonsWah`: Funk, Quá-quá, Gordo, Ao contrário, Fala, Vaivém), quatro botões à vista (Sensibilidade, Frequência, Ressonância,
+  Volume) e os outros oito em «Mais». A **barra** por cima mostra o filtro a mexer-se, com a marca da palhetada mais forte e a zona onde ela deve
+  chegar (`BarraWah`). A Sensibilidade e o Volume não tiram o som escolhido. Juntar o pedal à fila com tudo na origem põe o Funk.
+  - Porque soava mal: com os valores de origem (só o passa-banda, sem som direto) os 80 a 200 Hz desciam 17 a 19 dB. Os sons prontos descem 2 a
+    10 dB, ao volume da guitarra (a Fala, com a DI, 2,4 dB abaixo). Os valores de origem dos parâmetros não mudaram: os patches antigos soam igual.
+- **Coluna** («o que podes melhorar mais? procura a fundo»; 29/12): carregar na coluna › **Som**. Fontes em `docs/dsp/09-coluna-v1.23.md`.
+  - **2.º microfone** por canal (`irB0..2` no estado e nos patches) e **Microfones** (`cab_mix`): as duas IR alinham-se (até 2 ms, e a polaridade)
+    e juntam-se numa só na thread das mensagens. Não pesa mais no processador nem junta atraso, e o volume fica igual.
+  - **Corte de graves** e **Corte de agudos** (12 dB por oitava), **Altifalante** (o cone cede nas notas graves), **Sala** (24 reflexões por
+    ouvido e uma cauda de 0,3 s) e **Dobra** (uma segunda guitarra à direita, a andar 13 a 23 ms e uns cents). Valem também nos modelos que já
+    trazem a coluna. A Dobra e a Sala entram depois do loop e antes do Looper, do Delay e do Reverb. Em mono não há Dobra.
+  - Com tudo na origem a saída é igual à da 1.22, amostra a amostra. Testes: `Testes/TesteColunaLuxo.h` (`BactoneTeste --coluna`).
 - **Chorus**: modo **Ensemble** (três vozes a um terço de volta, cada uma com uma volta devagar e outra depressa, 3 a 7 Hz) e **Corte de
   graves** (40 a 800 Hz; 120 de origem; não mexe no Clássico). O **Analógico** muda de som: filtros de 24 dB/oitava em vez de um polo
   (12 kHz fica 28 dB abaixo dos 2 kHz). O relógio do chip não se imita aqui: com 3 ms de atraso anda acima dos 100 kHz e não se ouve.

@@ -3688,6 +3688,59 @@ const std::vector<BactoneProcessor::ReceitaOd>& BactoneProcessor::receitasOd()
     return lista;
 }
 
+// (v1.23) Afinados com a guitarra de referência e a sintética: o volume do som direto (±1 dB; a Fala −2,4) e os graves da guitarra lá. Com
+// os valores de origem do pedal (só o passa-banda, sem som direto) os 80 a 200 Hz desciam 17 a 19 dB: era por isso que soava fino.
+const std::vector<BactoneProcessor::SomWah>& BactoneProcessor::sonsWah()
+{
+    auto som = [] (const char* nome, float tipo, float sentido, float controlo, float sens, float hz, float alcance, float q, float cor, float mistura, float ataque, float libertacao, float nivel)
+    {
+        return SomWah { juce::String::fromUTF8 (nome), { { "awah_type", tipo }, { "awah_dir", sentido }, { "awah_controlo", controlo }, { "awah_sens", sens }, { "awah_freq", hz },
+                                                         { "awah_range", alcance }, { "awah_q", q }, { "awah_cor", cor }, { "awah_mix", mistura }, { "awah_attack", ataque },
+                                                         { "awah_release", libertacao }, { "awah_level", nivel } } };
+    };
+    //                                        tipo  sent. contr. sens  base    alc.  Q     cor    mist.   ataque libert. nível
+    static const std::vector<SomWah> lista { som ("Funk",         0.0f, 0.0f, 0.0f, 5.0f, 350.0f, 2.3f, 3.5f, 25.0f, 62.0f, 6.0f, 170.0f, 5.2f),
+                                             som ("Quá-quá",      0.0f, 0.0f, 0.0f, 5.5f, 480.0f, 1.8f, 5.5f, 35.0f, 70.0f, 3.0f, 80.0f, 5.6f),
+                                             som ("Gordo",        1.0f, 0.0f, 7.0f, 5.0f, 220.0f, 3.0f, 3.5f, 30.0f, 100.0f, 8.0f, 260.0f, 4.3f),
+                                             som ("Ao contrário", 1.0f, 1.0f, 0.0f, 4.0f, 450.0f, 2.6f, 3.5f, 20.0f, 90.0f, 12.0f, 200.0f, 4.5f),
+                                             som ("Fala",         3.0f, 0.0f, 0.0f, 5.0f, 350.0f, 2.5f, 5.0f, 20.0f, 75.0f, 10.0f, 220.0f, 6.2f),
+                                             som ("Vaivém",       0.0f, 0.0f, 3.0f, 5.0f, 420.0f, 2.0f, 3.5f, 20.0f, 65.0f, 8.0f, 150.0f, 4.6f) };
+    return lista;
+}
+void BactoneProcessor::aplicaSomWah (int indice)
+{
+    // Na thread das mensagens. Não liga nem desliga o pedal: dá para escolher antes de o ligar.
+    if (indice < 0 || indice >= (int) sonsWah().size())
+        return;
+    for (const auto& [id, v] : sonsWah()[(size_t) indice].valores)
+        if (auto* p = params.getParameter (id))
+        {
+            p->beginChangeGesture();
+            p->setValueNotifyingHost (p->convertTo0to1 (v));
+            p->endChangeGesture();
+        }
+}
+int BactoneProcessor::somWahAgora() const
+{
+    for (int i = 0; i < (int) sonsWah().size(); ++i)
+    {
+        bool este = true;
+        for (const auto& [id, v] : sonsWah()[(size_t) i].valores)
+            if (const juce::String s (id); este && s != "awah_sens" && s != "awah_level")
+                este = std::abs (params.getParameter (id)->getValue() - params.getParameter (id)->convertTo0to1 (v)) < 0.004f;
+        if (este)
+            return i;
+    }
+    return -1;
+}
+bool BactoneProcessor::wahDeOrigem() const
+{
+    for (const auto& [id, v] : sonsWah().front().valores)
+        if (std::abs (params.getParameter (id)->getValue() - params.getParameter (id)->getDefaultValue()) > 0.004f)
+            return false;
+    return true;
+}
+
 void BactoneProcessor::aplicaReceitaOd (int indice)
 {
     // Na thread das mensagens. Todos os botões do Overdrive (menos ligar, a Qualidade e a Mistura) aos
@@ -3753,6 +3806,10 @@ void BactoneProcessor::handleAsyncUpdate()
                                                                                : igualarNivelOd (nivel, ig->db.load())));
                 p->endChangeGesture();
             }
+    if (haSegundaIr.load() && std::abs (rawParam ("cab_mix")->load() * 0.01f - misturaFeita.load()) > 0.0005f)
+        for (int a = 0; a < numAmps; ++a)
+            if (irLoaded[(size_t) a] && irsDoCanal[(size_t) a][1].ir.getNumSamples() > 0)
+                entregaIr (a);
     applyPendingProgramChange();
     aplicaPedidosDaInterface();
     syncChannelKnobs();
@@ -3806,10 +3863,6 @@ void BactoneProcessor::poeLivre (int efeito)
     if (auto* p = params.getParameter (efeitosATempo[efeito].sincronia); p != nullptr && p->getValue() > 0.0f)
         p->setValueNotifyingHost (0.0f);
 }
-    if (haSegundaIr.load() && std::abs (rawParam ("cab_mix")->load() * 0.01f - misturaFeita.load()) > 0.0005f)
-        for (int a = 0; a < numAmps; ++a)
-            if (irLoaded[(size_t) a] && irsDoCanal[(size_t) a][1].ir.getNumSamples() > 0)
-                entregaIr (a);
 
 void BactoneProcessor::aplicaTap (double bpm)
 {
@@ -4593,6 +4646,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 aw.lfoHz = autoWahHz (hostBpmNow);
                 aw.pelaGuitarra = noLoop;   // (v1.16) no loop segue a guitarra, não o som que vem do amp
                 autoWah.process (mono.getChannelPointer (0), noLoop ? chorusSide.getWritePointer (0) : nullptr, numSamples, v ("awah_on") > 0.5f, aw);   // (v1.23) o lado também
+                wahAbertura.store (autoWah.getAberturaAgora(), std::memory_order_relaxed);
                 break;
             }
             case pPitch:   // v0.34; v1.12: saiu (ver pitchDisponivel)
@@ -4998,6 +5052,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
             caudaDepois = true;
         }
     }
+    coneColuna.process (d, numSamples, rawParam ("cab_cone")->load() * 0.01f);   // (v1.23) o altifalante, antes do microfone
     if (saindo >= 0)
     {
         // A cabine do canal que sai, sobre o mesmo som, e o crossfade entre as duas.
@@ -5022,6 +5077,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         processaCabine (amp, modelo, d, numSamples, lado);
     if (lado != nullptr)
         ladoResta = juce::jmax (0, ladoResta - numSamples);
+
+    cortesColuna.process (d, loopAntesSoa ? chorusSide.getWritePointer (0) : nullptr, numSamples, rawParam ("cab_lowcut")->load(), rawParam ("cab_highcut")->load());
 
     // (v1.19) O outboard: a seguir à coluna e antes do Master (o que se empurra o aparelho não muda com o Master). Aqui o som é
     // mono; com o loop antes da coluna há um lado estéreo, que passa ao lado do outboard (como passa ao lado do amp).
@@ -5050,9 +5107,16 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     // lado por igual: o estéreo passa. ---
     const bool arpNoFim = loopAntesSoa ? arpNoFimAntes : correCadeiaLoop();
 
+    // --- (v1.23) A dobra e a sala: depois do loop e antes do looper, do delay e do reverb. Em mono só a sala. ---
+    {
+        auto* meio = mono.getChannelPointer (0);
+        auto* aoLado = numOut >= 2 ? chorusSide.getWritePointer (0) : nullptr;
+        dobraColuna.process (meio, aoLado, numSamples, rawParam ("cab_dobra")->load() * 0.01f);
+        salaColuna.process (meio, aoLado, numSamples, rawParam ("cab_sala")->load() * 0.01f);
+    }
+
     // --- Pedal de volume ---
     exprVolume.setTargetValue (exprMode == ExprMode::volume ? pedal * pedal : 1.0f);   // curva de volume suave
-    coneColuna.process (d, numSamples, rawParam ("cab_cone")->load() * 0.01f);   // (v1.23) o altifalante, antes do microfone
     if (exprVolume.isSmoothing() || exprVolume.getTargetValue() < 1.0f)
     {
         auto* d = mono.getChannelPointer (0);
@@ -5078,8 +5142,6 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     looper.setSaida (rawParam ("loop_saida")->load());
     looper.setTempo (rawParam ("loop_quant")->load() > 0.5f ? tempoBpm (hostBpmNow) : 0.0);
     looper.process (mono.getChannelPointer (0), numOut >= 2 ? chorusSide.getWritePointer (0) : nullptr, numSamples, dbGain (pLoopLevel->load()));
-    cortesColuna.process (d, loopAntesSoa ? chorusSide.getWritePointer (0) : nullptr, numSamples, rawParam ("cab_lowcut")->load(), rawParam ("cab_highcut")->load());
-
 
     // --- Efeitos ---
     currentDelayMs = delayTimeMs (hostBpmNow);
@@ -5107,14 +5169,6 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
 
     // (v0.76) Arpejo em POST: no fim de tudo, limpo (sem amp, delay nem reverb), igual nos dois lados.
     if (arpPos == 2)
-    // --- (v1.23) A dobra e a sala: depois do loop e antes do looper, do delay e do reverb. Em mono só a sala. ---
-    {
-        auto* meio = mono.getChannelPointer (0);
-        auto* aoLado = numOut >= 2 ? chorusSide.getWritePointer (0) : nullptr;
-        dobraColuna.process (meio, aoLado, numSamples, rawParam ("cab_dobra")->load() * 0.01f);
-        salaColuna.process (meio, aoLado, numSamples, rawParam ("cab_sala")->load() * 0.01f);
-    }
-
     {
         // (v0.84) O arpejo em estéreo: cada lado no seu; com uma só saída, a média.
         const float* a = arpOutput.getReadPointer (0);
@@ -5825,6 +5879,7 @@ std::vector<juce::var> BactoneProcessor::estadoDoSom() const
         {
             v.push_back (namProperty (a));
             v.push_back (irProperty (a));
+            v.push_back (irBProperty (a));
             v.push_back (irForcadaProperty (a));
         }
         return v;
@@ -5879,7 +5934,6 @@ bool BactoneProcessor::savePreset (const juce::String& name)
 
 juce::String BactoneProcessor::patchNome (int lugar) const
 {
-            v.push_back (irBProperty (a));
     if (lugar < 0 || lugar >= numPatches)
         return {};
     const auto f = patchFile (lugar);

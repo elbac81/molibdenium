@@ -197,6 +197,14 @@ public:
     struct ReceitaOd { juce::String nome, nomeEn; std::vector<std::pair<const char*, float>> valores; };
     static const std::vector<ReceitaOd>& receitasOd();
     void aplicaReceitaOd (int indice);
+    // (v1.23, «o autowah é complicado de obter um bom som. dá para simplificar o layout?») Os sons prontos do Auto-wah. A Sensibilidade e o
+    // Volume são de quem toca: mudá-los não tira o som escolhido.
+    struct SomWah { juce::String nome; std::vector<std::pair<const char*, float>> valores; };
+    static const std::vector<SomWah>& sonsWah();
+    void aplicaSomWah (int indice);
+    int somWahAgora() const;        // o que está posto, ou -1
+    bool wahDeOrigem() const;       // ninguém mexeu em nenhum botão dele
+    float getWahAbertura() const { return wahAbertura.load(); }   // 0..1, onde vai o filtro; -1 desligado
     float igualarNivelOd (float nivel, float diferencaDb) const   // o Nível novo para tirar diferencaDb
     {
         return juce::jlimit (0.0f, 10.0f, nivel - diferencaDb / 2.4f);
@@ -706,6 +714,7 @@ private:
     std::atomic<float> *pArpOn, *pArpPattern, *pArpDivision, *pArpLevel, *pArpSync, *pArpPos;
     std::array<std::atomic<float>*, 16> pSlicerPassos {};   // (v1.23) slicer_p1..slicer_p16
     std::atomic<int> slicerPasso { -1 };
+    std::atomic<float> wahAbertura { -1.0f };
     std::array<std::atomic<float>*, 16> pArpPassos {};   // (v0.76) arp_p1..arp_p16
     std::atomic<float> *pOctOn, *pOctLevel, *pOctDry, *pFuzzOn, *pFuzzDrive, *pFuzzTone, *pFuzzLevel;
     std::atomic<float> *pChorusOn, *pChorusRate, *pChorusDepth, *pChorusMix;
@@ -1081,15 +1090,6 @@ private:
     int ladoResta = 0;
     static constexpr double ladoCaudaS = 2.1;   // as IR têm no máximo 2 s (loadImpulseResponse)
     static juce::Identifier irProperty (int amp) { return "irPath" + juce::String (amp); }
-
-    void processaCabine (int canal, bool usouModelo, float* d, int n, float* lado = nullptr);   // thread de áudio: a IR do canal
-
-    // Efeitos
-    // O delay (v0.62): um só, em estéreo quando há dois canais (ver o Delay.h).
-    fx::Delay delay;
-    fx::Delay::Ajustes delayAjustes() const;
-    // (v0.84) A cauda ao mudar de preset: as repetições do preset que sai acabam noutra instância,
-    // com os ajustes dele e sem entrada; o delay do preset novo começa vazio.
     static juce::Identifier irBProperty (int amp) { return "irB" + juce::String (amp); }
 
     // (v1.23) Thread das mensagens: as duas IR de cada canal, já preparadas, para as voltar a misturar quando o botão roda.
@@ -1104,6 +1104,15 @@ private:
     fx::ConeColuna coneColuna;
     fx::SalaColuna salaColuna;
     fx::DobraColuna dobraColuna;
+
+    void processaCabine (int canal, bool usouModelo, float* d, int n, float* lado = nullptr);   // thread de áudio: a IR do canal
+
+    // Efeitos
+    // O delay (v0.62): um só, em estéreo quando há dois canais (ver o Delay.h).
+    fx::Delay delay;
+    fx::Delay::Ajustes delayAjustes() const;
+    // (v0.84) A cauda ao mudar de preset: as repetições do preset que sai acabam noutra instância,
+    // com os ajustes dele e sem entrada; o delay do preset novo começa vazio.
     fx::Delay delayCauda;
     fx::DelayReverso delayReverso;   // (v1.12) o tipo Reverso
     fx::Delay::Ajustes ajustesCauda, ultimosAjustesDelay;
