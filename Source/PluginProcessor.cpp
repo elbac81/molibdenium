@@ -1052,6 +1052,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("oct_detune", juce::String::fromUTF8 ("Octaver Desafinação").toRawUTF8(), { 0.0f, 20.0f, 0.1f }, 0.0f, "ct"));
     layout.add (toggle ("loop_reverse", juce::String::fromUTF8 ("Loop Ao contrário").toRawUTF8(), false));
     layout.add (ranged ("loop_desgaste", "Loop Desgaste das camadas", { 0.0f, 100.0f, 1.0f }, 0.0f, "%"));
+    // v1.23: a coluna. De origem, tudo como antes.
+    layout.add (ranged ("cab_mix", "Coluna Microfones", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));   // só com um segundo microfone
+    layout.add (ranged ("cab_lowcut", "Coluna Corte de graves", hz (20.0f, 400.0f, 100.0f), fx::CortesColuna::baixoOrigem, "Hz"));
+    layout.add (ranged ("cab_highcut", "Coluna Corte de agudos", hz (2000.0f, 20000.0f, 8000.0f), fx::CortesColuna::altoOrigem, "Hz"));
+    layout.add (ranged ("cab_cone", "Coluna Altifalante", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
+    layout.add (ranged ("cab_sala", "Coluna Sala", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
+    layout.add (ranged ("cab_dobra", "Coluna Dobra", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
     layout.add (ranged ("loop_saida", "Loop Desvanecer ao parar", { 0.0f, 10.0f, 0.1f }, 0.0f, "s"));
     layout.add (ranged ("reverb_graves", "Reverb Graves", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     return layout;
@@ -1324,6 +1331,10 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     odSalto.prepare (sampleRate);
     synthMix.setCurrentAndTargetValue (pSynthMix->load() * 0.01f);
     synthWasActive = false;
+    cortesColuna.prepare (sampleRate);
+    coneColuna.prepare (sampleRate);
+    salaColuna.prepare (sampleRate);
+    dobraColuna.prepare (sampleRate);
     looper.prepare (sampleRate, 120.0);   // até 2 minutos de loop (v1.12; antes 60 s)
     recorder.stop();                     // mudou a taxa de amostragem: fecha uma gravação aberta
 }
@@ -1803,22 +1814,76 @@ bool BactoneProcessor::loadImpulseResponse (int amp, const juce::File& file)
     if (amp < 0 || amp >= numAmps)
         return false;
     patches::IrPronta pronta;
-    const auto chave = pedidoDosProntos (false).ir (file);
+    patches::ChaveIr chave;
+    if (! irPreparada (file, pronta, chave))
+        return false;
+    irsDoCanal[(size_t) amp][0] = std::move (pronta);
+    entregaIr (amp);
+    irLoaded[(size_t) amp] = true;
+    irNoCanal[(size_t) amp] = chave;
+    params.state.setProperty (irProperty (amp), file.getFullPathName(), nullptr);
+    return true;
+}
+
+bool BactoneProcessor::irPreparada (const juce::File& file, patches::IrPronta& pronta, patches::ChaveIr& chave)
+{
+    chave = pedidoDosProntos (false).ir (file);
     if (! prontos.tiraIr (chave, pronta))
     {
         if (! preparaIr (file, chave.taxa, chave.faseMinima, pronta))
             return false;
         prontos.poeIr (chave, pronta);
     }
+    return true;
+}
 
+void BactoneProcessor::entregaIr (int amp)
+{
+    auto& [a, b] = irsDoCanal[(size_t) amp];
+    const float mistura = rawParam ("cab_mix")->load() * 0.01f;
+    auto pronta = a;
+    if (b.ir.getNumSamples() > 0 && std::abs (b.taxa - a.taxa) < 0.5)
+        pronta.ir = fx::DoisMicrofones::junta (a.ir, b.ir, mistura, a.taxa);
     // A Convolution prepara a IR numa thread própria e troca-a sem interromper o áudio; o pedido
     // chega-lhe pela thread de áudio (ver IrTroca).
     apagaIrsUsadas();
     delete irCanais[(size_t) amp].entrada.exchange (new IrTroca { std::move (pronta.ir), pronta.taxa }, std::memory_order_acq_rel);
-    irLoaded[(size_t) amp] = true;
-    irNoCanal[(size_t) amp] = chave;
-    params.state.setProperty (irProperty (amp), file.getFullPathName(), nullptr);
+    misturaFeita = mistura;
+    bool ha = false;
+    for (const auto& c : irsDoCanal)
+        ha = ha || c[1].ir.getNumSamples() > 0;
+    haSegundaIr = ha;
+}
+
+bool BactoneProcessor::loadSegundaIr (int amp, const juce::File& file)
+{
+    if (amp < 0 || amp >= numAmps)
+        return false;
+    patches::IrPronta pronta;
+    patches::ChaveIr chave;
+    if (! irPreparada (file, pronta, chave))
+        return false;
+    irsDoCanal[(size_t) amp][1] = std::move (pronta);
+    irBNoCanal[(size_t) amp] = chave;
+    params.state.setProperty (irBProperty (amp), file.getFullPathName(), nullptr);
+    if (irLoaded[(size_t) amp])
+        entregaIr (amp);
     return true;
+}
+
+void BactoneProcessor::clearSegundaIr (int amp)
+{
+    if (amp < 0 || amp >= numAmps)
+        return;
+    params.state.removeProperty (irBProperty (amp), nullptr);
+    irBNoCanal[(size_t) amp] = {};
+    if (std::exchange (irsDoCanal[(size_t) amp][1], {}).ir.getNumSamples() > 0 && irLoaded[(size_t) amp])
+        entregaIr (amp);
+}
+
+juce::File BactoneProcessor::getSegundaIrFile (int amp) const
+{
+    return juce::File (params.state.getProperty (irBProperty (juce::jlimit (0, numAmps - 1, amp))).toString());
 }
 
 // (v1.05) Muitas IR trazem 1 ms quase mudo antes do som (o ar entre o micro e o cone), que só atrasa a guitarra. Começa
@@ -1902,7 +1967,11 @@ void BactoneProcessor::setIrFaseMinima (bool on)
     renovaProntos();
     for (int a = 0; a < numAmps; ++a)
         if (const juce::File f (params.state.getProperty (irProperty (a)).toString()); irLoaded[(size_t) a] && f.existsAsFile())
+        {
             loadImpulseResponse (a, f);
+            if (const auto b = getSegundaIrFile (a); b.existsAsFile())
+                loadSegundaIr (a, b);
+        }
 }
 
 bool BactoneProcessor::getIrFaseMinima() const
@@ -1912,6 +1981,14 @@ bool BactoneProcessor::getIrFaseMinima() const
 
 void BactoneProcessor::apanhaIrs()
 {
+    // (v1.23) O botão «Microfones» rodou: a mistura refaz-se na thread das mensagens (a rodar, ~20 vezes por segundo).
+    if (misturaEspera > 0)
+        --misturaEspera;
+    else if (haSegundaIr.load() && std::abs (rawParam ("cab_mix")->load() * 0.01f - misturaFeita.load()) > 0.0005f)
+    {
+        misturaEspera = juce::jmax (1, (int) (0.05 * currentSampleRate / juce::jmax (1, getBlockSize())));
+        triggerAsyncUpdate();
+    }
     for (int a = 0; a < numAmps; ++a)
     {
         auto& c = irCanais[(size_t) a];
@@ -1975,6 +2052,11 @@ void BactoneProcessor::restoreExtrasFromState()
     }
     for (int amp = 0; amp < numAmps; ++amp)
     {
+        // (v1.23) O segundo microfone primeiro: a mistura faz-se com os dois.
+        if (const auto b = getSegundaIrFile (amp); ! b.existsAsFile())
+            clearSegundaIr (amp);
+        else if (! (irBNoCanal[(size_t) amp] == pedidoDosProntos (false).ir (b)) && ! loadSegundaIr (amp, b))
+            clearSegundaIr (amp);
         const juce::File ir (params.state.getProperty (irProperty (amp)).toString());
         if (ir.existsAsFile() && irLoaded[(size_t) amp].load() && irNoCanal[(size_t) amp] == pedidoDosProntos (false).ir (ir))
             continue;   // já é a que lá está: não se troca por ela mesma
@@ -3724,6 +3806,10 @@ void BactoneProcessor::poeLivre (int efeito)
     if (auto* p = params.getParameter (efeitosATempo[efeito].sincronia); p != nullptr && p->getValue() > 0.0f)
         p->setValueNotifyingHost (0.0f);
 }
+    if (haSegundaIr.load() && std::abs (rawParam ("cab_mix")->load() * 0.01f - misturaFeita.load()) > 0.0005f)
+        for (int a = 0; a < numAmps; ++a)
+            if (irLoaded[(size_t) a] && irsDoCanal[(size_t) a][1].ir.getNumSamples() > 0)
+                entregaIr (a);
 
 void BactoneProcessor::aplicaTap (double bpm)
 {
@@ -4966,6 +5052,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
 
     // --- Pedal de volume ---
     exprVolume.setTargetValue (exprMode == ExprMode::volume ? pedal * pedal : 1.0f);   // curva de volume suave
+    coneColuna.process (d, numSamples, rawParam ("cab_cone")->load() * 0.01f);   // (v1.23) o altifalante, antes do microfone
     if (exprVolume.isSmoothing() || exprVolume.getTargetValue() < 1.0f)
     {
         auto* d = mono.getChannelPointer (0);
@@ -4991,6 +5078,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     looper.setSaida (rawParam ("loop_saida")->load());
     looper.setTempo (rawParam ("loop_quant")->load() > 0.5f ? tempoBpm (hostBpmNow) : 0.0);
     looper.process (mono.getChannelPointer (0), numOut >= 2 ? chorusSide.getWritePointer (0) : nullptr, numSamples, dbGain (pLoopLevel->load()));
+    cortesColuna.process (d, loopAntesSoa ? chorusSide.getWritePointer (0) : nullptr, numSamples, rawParam ("cab_lowcut")->load(), rawParam ("cab_highcut")->load());
+
 
     // --- Efeitos ---
     currentDelayMs = delayTimeMs (hostBpmNow);
@@ -5018,6 +5107,14 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
 
     // (v0.76) Arpejo em POST: no fim de tudo, limpo (sem amp, delay nem reverb), igual nos dois lados.
     if (arpPos == 2)
+    // --- (v1.23) A dobra e a sala: depois do loop e antes do looper, do delay e do reverb. Em mono só a sala. ---
+    {
+        auto* meio = mono.getChannelPointer (0);
+        auto* aoLado = numOut >= 2 ? chorusSide.getWritePointer (0) : nullptr;
+        dobraColuna.process (meio, aoLado, numSamples, rawParam ("cab_dobra")->load() * 0.01f);
+        salaColuna.process (meio, aoLado, numSamples, rawParam ("cab_sala")->load() * 0.01f);
+    }
+
     {
         // (v0.84) O arpejo em estéreo: cada lado no seu; com uma só saída, a média.
         const float* a = arpOutput.getReadPointer (0);
@@ -5782,6 +5879,7 @@ bool BactoneProcessor::savePreset (const juce::String& name)
 
 juce::String BactoneProcessor::patchNome (int lugar) const
 {
+            v.push_back (irBProperty (a));
     if (lugar < 0 || lugar >= numPatches)
         return {};
     const auto f = patchFile (lugar);

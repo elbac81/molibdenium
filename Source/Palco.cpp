@@ -7743,7 +7743,16 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     painelColuna.onLigar = [this] { trocaColuna (canalDaColuna()); };
     painelColuna.onEscolherIr = [this] { openIrPanel (canalDaColuna()); };
     painelColuna.onImportarIr = [this] { chooseIrFiles (canalDaColuna()); };
-    painelColuna.onSemIr = [this] { proc.clearImpulseResponse (canalDaColuna()); sincronizaColunas(); };
+    painelColuna.onSemIr = [this] { proc.clearSegundaIr (canalDaColuna()); proc.clearImpulseResponse (canalDaColuna()); sincronizaColunas(); };
+    painelColuna.criaBotoes (proc.params);
+    for (auto& b : painelColuna.getKnobs())
+    {
+        b->onRightClick = [this] (const juce::String& id, juce::Component* c) { midiMenu (id, c); };
+        b->setTooltip (ajuda::parametro (b->getParamId()));
+    }
+    painelColuna.onEscolherSegunda = [this] { openIrPanel (canalDaColuna(), true); };
+    painelColuna.onTirarSegunda = [this] { proc.clearSegundaIr (canalDaColuna()); sincronizaColunas(); atualizaPainelColuna(); };
+    painelColuna.onPassoSegunda = [this] (int dir) { passoSegundaIr (canalDaColuna(), dir); };
     painelColuna.onMesma = [this] { poeColunaMesma (! colunaMesma()); };
     painelColuna.onPassoIr = [this] (int dir) { passoIr (canalDaColuna(), dir); };
     // (v0.73) A fila «My patches».
@@ -9783,7 +9792,7 @@ void StageView::poeColunaMesma (bool sim)
 juce::String StageView::assinaturaColuna (int canal) const
 {
     // O que define a coluna de um canal: a IR (o ficheiro).
-    return "I:" + proc.getImpulseResponseFile (canal).getFullPathName();
+    return "I:" + proc.getImpulseResponseFile (canal).getFullPathName() + "|" + proc.getSegundaIrFile (canal).getFullPathName();
 }
 
 void StageView::copiaColuna (int de, int para)
@@ -9868,7 +9877,14 @@ void StageView::passoIr (int canal, int dir)
     // Como escolher a IR na lista: liga a cabine. Dá a volta nas pontas; sem IR (ou uma de fora da
     // biblioteca), › vai à primeira e ‹ à última.
     const auto& lista = listaIrs (true);
+    if (const auto b = proc.getSegundaIrFile (de); b != proc.getSegundaIrFile (para))
+    {
+        if (b == juce::File() || ! proc.loadSegundaIr (para, b))
+            proc.clearSegundaIr (para);
+    }
     if (lista.empty())
+    if (ir == proc.getImpulseResponseFile (para))
+        return;
     {
         chooseIrFiles (canal);
         return;
@@ -9967,8 +9983,29 @@ juce::String StageView::avisoDoPedal (const juce::String& id)
     const auto it = pills.find (id);
     return it != pills.end() ? it->second->aviso : juce::String();
 }
+void StageView::passoSegundaIr (int canal, int dir)
+{
+    const auto& lista = listaIrs (true);
+    if (lista.empty())
+        return;
+    const int n = (int) lista.size();
+    const auto pos = std::find (lista.begin(), lista.end(), proc.getSegundaIrFile (canal));
+    const int i = pos == lista.end() ? (dir > 0 ? -1 : n) : (int) (pos - lista.begin());
+    const auto& f = lista[(size_t) (((i + dir) % n + n) % n)];
+    if (! proc.loadSegundaIr (canal, f))
+        showErrors (juce::StringArray (f.getFileName() + ": " + T ("não deu para ler a IR")));
+    sincronizaColunas();
+    atualizaPainelColuna();
+}
+
 
 void StageView::removePedal (const juce::String& id)
+    {
+        const auto b = proc.getSegundaIrFile (canalDaColuna());
+        const bool primeira = proc.getImpulseResponseFile (canalDaColuna()) != juce::File();
+        painelColuna.setSegunda (b != juce::File() ? biblioteca::nomeParaMostrar (irFolder, b) : T (primeira ? "Junta outra IR" : "Escolhe primeiro a IR do canal"), b != juce::File() && primeira);
+        painelColuna.refreshBotoes();
+    }
 {
     // Sai da fila e desliga-se (fora da fila não soa). O painel passa ao primeiro da fila.
     if (const char* on = BactoneProcessor::pedalOnParam (id))
@@ -13583,7 +13620,7 @@ bool StageView::escolheIr (int canal, const juce::File& f)
     return leu;
 }
 
-void StageView::openIrPanel (int qual)
+void StageView::openIrPanel (int qual, bool segunda)
 {
     if (concert)
         return;
@@ -13594,7 +13631,16 @@ void StageView::openIrPanel (int qual)
     juce::Component::SafePointer<StageView> safe (this);
     irPanel->onClose = [safe] { juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->closePanel(); }); };
     irPanel->onMoreOptions = [this, canal] (juce::Component* alvo) { showMenu (cabMenu (canal, true), alvo); };
-    irPanel->onIr = [this, canal] (const juce::File& f) { return escolheIr (canal, f); };
+    irPanel->onIr = [this, canal, segunda] (const juce::File& f)
+    {
+        if (! segunda)
+            return escolheIr (canal, f);
+        const bool leu = proc.loadSegundaIr (canal, f);
+        if (! leu)
+            showErrors (juce::StringArray (f.getFileName() + ": " + T ("não deu para ler a IR")));
+        updateAmpAndCab();
+        return leu;
+    };
     addAndMakeVisible (*irPanel);
     irPanel->setBounds (getLocalBounds());
     irPanel->toFront (true);

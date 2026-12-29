@@ -9,7 +9,7 @@ namespace
     // O que um preset pode guardar além dos parâmetros, e que os de fábrica não têm.
     const char* const propriedadesDoUtilizador[] = { "irPath", "irPath0", "irPath1", "irPath2", "nam0", "nam1", "nam2",
                                                      "knobs0", "knobs1", "knobs2",
-                                                     "irForcada0", "irForcada1", "irForcada2" };
+                                                     "irForcada0", "irForcada1", "irForcada2", "irB0", "irB1", "irB2" };
     // O que os presets guardavam do amp nativo e da coluna nativa (até à v0.59): já não existem, e
     // um preset que os traga abre sem eles.
     const char* const propriedadesAntigas[] = { "nativo0", "nativo1", "nativo2", "nativoVar0", "nativoVar1", "nativoVar2",
@@ -568,7 +568,7 @@ bool PresetManager::load (const juce::String& name)
     // modelos) fica com os que estão nos canais: sem amp interno, um canal sem modelo passa a
     // guitarra direta, e o preset deixava os três canais sem som de amp.
     static const char* const doSom[] = { "nam0", "nam1", "nam2", "irPath", "irPath0", "irPath1", "irPath2",
-                                         "irForcada0", "irForcada1", "irForcada2" };
+                                         "irForcada0", "irForcada1", "irForcada2", "irB0", "irB1", "irB2" };
     if (std::none_of (std::begin (doSom), std::end (doSom), [&] (const char* p) { return tree.hasProperty (p); }))
         for (auto* p : doSom)
             if (apvts.state.hasProperty (p))

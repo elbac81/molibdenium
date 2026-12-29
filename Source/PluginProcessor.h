@@ -8,6 +8,7 @@
 #include <set>
 #include "PresetManager.h"
 #include "PatchesProntos.h"
+#include "ColunaLuxo.h"
 #include "Biblioteca.h"
 #include "Arpejador.h"
 #include "Pedais.h"
@@ -126,6 +127,11 @@ public:
     // Cabine por resposta de impulso, uma por canal.
     bool loadImpulseResponse (int amp, const juce::File& file);
     void clearImpulseResponse (int amp);
+    // (v1.23) O segundo microfone da coluna: outra IR no mesmo canal, alinhada com a primeira e misturada pelo «Microfones» (cab_mix).
+    // As duas ficam numa só antes de irem para o áudio: não pesa mais. Sem a primeira, não soa.
+    bool loadSegundaIr (int amp, const juce::File& file);
+    void clearSegundaIr (int amp);
+    juce::File getSegundaIrFile (int amp) const;
     juce::String getImpulseResponseName (int amp) const;
     juce::File getImpulseResponseFile (int amp) const;   // vazio se o canal não tem IR
 
@@ -1084,6 +1090,20 @@ private:
     fx::Delay::Ajustes delayAjustes() const;
     // (v0.84) A cauda ao mudar de preset: as repetições do preset que sai acabam noutra instância,
     // com os ajustes dele e sem entrada; o delay do preset novo começa vazio.
+    static juce::Identifier irBProperty (int amp) { return "irB" + juce::String (amp); }
+
+    // (v1.23) Thread das mensagens: as duas IR de cada canal, já preparadas, para as voltar a misturar quando o botão roda.
+    bool irPreparada (const juce::File&, patches::IrPronta&, patches::ChaveIr&);
+    void entregaIr (int amp);
+    std::array<std::array<patches::IrPronta, 2>, numAmps> irsDoCanal;
+    std::array<patches::ChaveIr, numAmps> irBNoCanal;
+    std::atomic<bool> haSegundaIr { false };
+    std::atomic<float> misturaFeita { -1.0f };   // a mistura das IR que lá estão
+    int misturaEspera = 0;                       // thread de áudio: não se pede mais do que ~20 vezes por segundo
+    fx::CortesColuna cortesColuna;
+    fx::ConeColuna coneColuna;
+    fx::SalaColuna salaColuna;
+    fx::DobraColuna dobraColuna;
     fx::Delay delayCauda;
     fx::DelayReverso delayReverso;   // (v1.12) o tipo Reverso
     fx::Delay::Ajustes ajustesCauda, ultimosAjustesDelay;

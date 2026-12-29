@@ -645,6 +645,17 @@ namespace stage
         // 2 Sem IR) e a caixa «A mesma coluna».
         juce::Rectangle<float> getCanalArea (int c) const { return cartoes[(size_t) juce::jlimit (0, 2, c)]; }
         PilulaTexto& getLigar() { return ligar; }
+        // (v1.23) A 2.ª página da gaveta, «Som»: o segundo microfone do canal escolhido e os seis botões da coluna.
+        void criaBotoes (juce::AudioProcessorValueTreeState&);
+        void setSegunda (const juce::String& nome, bool tem);
+        void refreshBotoes();
+        void mostraPagina (int);
+        int getPagina() const { return pagina; }
+        std::function<void()> onEscolherSegunda, onTirarSegunda;
+        std::function<void (int)> onPassoSegunda;
+        std::vector<std::unique_ptr<AmpKnob>>& getKnobs() { return botoes; }
+        PilulaTexto& getAba (int i) { return abas[(size_t) juce::jlimit (0, 1, i)]; }
+        PilulaTexto& getSegunda (int i) { return segundaBotoes[(size_t) juce::jlimit (0, 3, i)]; }   // escolher, tirar, ‹, ›
         PilulaTexto& getAcao (int i) { return acoes[(size_t) juce::jlimit (0, 2, i)]; }
         PilulaTexto& getMesma() { return mesmaBotao; }
         PilulaTexto& getSeparadas() { return separadasBotao; }
@@ -668,6 +679,13 @@ namespace stage
         bool deitado = false;   // (v0.72) na gaveta, mais largo do que alto
         void pintaResto (juce::Graphics&);
         void arrumaCaixa();
+        std::vector<std::unique_ptr<AmpKnob>> botoes;
+        std::array<PilulaTexto, 2> abas;
+        std::array<PilulaTexto, 4> segundaBotoes;
+        juce::Rectangle<float> segundaArea, segundaTexto;
+        juce::String segundaNome;
+        bool temSegunda = false;
+        int pagina = 0;
         void pintaCaixa (juce::Graphics&);
         juce::Rectangle<float> desenhoDoCartao (int c) const;
         juce::Rectangle<float> textoDoCartao (int c) const;
@@ -1952,7 +1970,8 @@ namespace stage
         NamPanel* getNamPanel() const { return namPanel.get(); }
         IrPanel* getIrPanel() const { return irPanel.get(); }
         // A lista das IR do canal em ecrã inteiro (-1: o canal do painel da coluna).
-        void openIrPanel (int canal = -1);
+        void openIrPanel (int canal = -1, bool segunda = false);
+        void passoSegundaIr (int canal, int dir);   // (v1.23) o segundo microfone
         // Põe esta IR no canal, como escolhê-la na lista: o modelo marcado com cabine passa a «sem
         // cabine» e a cabine liga-se. false se não deu para ler a IR.
         bool escolheIr (int canal, const juce::File&);

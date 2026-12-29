@@ -161,6 +161,8 @@ void Prontos::leOsPatches (const Pedido& p)
                 const auto ir = xml->getStringAttribute ("irPath" + juce::String (a), xml->getStringAttribute ("irPath"));
                 if (const juce::File i (ir); ir.isNotEmpty() && i.existsAsFile())
                     irsNovas.insert (p.ir (i));
+                if (const juce::File i (xml->getStringAttribute ("irB" + juce::String (a))); i.existsAsFile())   // (v1.23) o 2.º microfone
+                    irsNovas.insert (p.ir (i));
             }
             junta (xml->getStringAttribute ("odCaptura"), false);
             for (const auto& [c, n] : deste)

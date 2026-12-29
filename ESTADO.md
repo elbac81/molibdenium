@@ -29,7 +29,7 @@ feito e lançado. Nada decidido por fazer, a não ser:
   O «RAT Emissary» parece feito com um simulador de amp. **Não mexer sem ele dizer; não vender antes de resolver.**
 - A lista dos amps com uma linha por aparelho (mesma pasta + mesmo aparelho nos metadados: 634 → 74 linhas) ficou adiada por ele.
 
-## v1.23: dez pedais melhorados (29/12/2026; por lançar, à espera de ele dizer)
+## v1.23: dez pedais e a coluna melhorados (29/12/2026; por lançar, à espera de ele dizer)
 
 - O que entrou está no LEIA-ME. **Por ouvir com guitarra**: o Ensemble, o Analógico com os filtros novos (é o único som guardado que muda a
   sério), a Dinâmica do Tremolo (toda recolhida até 3 dB abaixo da palhetada mais forte, de volta 15 dB abaixo) e a força do corte do Univibe

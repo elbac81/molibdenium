@@ -1303,6 +1303,7 @@ namespace
 #include "TesteLuxo.h"
 #include "TesteModulacao.h"
 #include "TesteArtigos.h"
+#include "TesteColunaLuxo.h"
 #include "TesteCustoNam.h"
 #include "TesteNamRapido.h"
 #include "TesteCaptura.h"
@@ -2839,7 +2840,8 @@ int main (int argc, char** argv)
                 if (juce::String (argv[a]) == "--abre" && a + 1 < argc)
                 {
                     // (--abre COLUNA: o painel da coluna, v0.53)
-                    if (juce::String (argv[a + 1]) == "COLUNA")
+                    if (juce::String (argv[a + 1]).startsWith ("COLUNA"))   // (COLUNA2: a página «Som»)
+                    {
                         e->getStageView()->abreColuna (true);
                     else
                         e->getStageView()->abrePropriedades (juce::String::fromUTF8 (argv[a + 1]));
@@ -2854,6 +2856,8 @@ int main (int argc, char** argv)
                 if (juce::String (argv[a]) == "--juntar" && a + 2 < argc)
                 {
                     e->getStageView()->abreJuntar (juce::String (argv[a + 1]).getIntValue());
+                        e->getStageView()->getPainelColuna().mostraPagina (juce::String (argv[a + 1]) == "COLUNA2" ? 1 : 0);
+                    }
                     e->getStageView()->getJuntar()->escolhe (juce::String::fromUTF8 (argv[a + 2]));
                 }
                 // --lado 0..2 (presets, NAM, IR) ou «recolhido»: o painel do lado (v0.67).
@@ -10662,6 +10666,7 @@ int main (int argc, char** argv)
         {
             for (const auto& parte : partes)
                 for (auto& [id, v] : parte.valores)
+            { "coluna com cortes, cone, sala e dobra", { { "cab_lowcut", 90.0f }, { "cab_highcut", 7000.0f }, { "cab_cone", 50.0f }, { "cab_sala", 50.0f }, { "cab_dobra", 80.0f } } },
                     liga (p, id, v);
             p.looper.press();   // e o looper a gravar
         });
@@ -10711,7 +10716,7 @@ int main (int argc, char** argv)
                                      "delay_mod", "delay_modrate", "delay_cabeca2", "delay_cabeca2_nivel", "delay_tipo", "boost_voz", "boost_tight", "boost_cor",
                                      "chorus_modo", "chorus_lowcut", "trem_simetria", "trem_dinamica", "awah_mix", "awah_cor", "awah_controlo", "reverb_mod", "reverb_graves",
                                      "phaser_modo", "phaser_andares", "slicer_meu", "slicer_p3", "synth_wave", "synth_polos", "synth_detune", "oct_ataque", "oct_detune",
-                                     "loop_reverse", "loop_desgaste", "loop_saida" };
+                                     "loop_reverse", "loop_desgaste", "loop_saida", "cab_lowcut", "cab_highcut", "cab_cone", "cab_sala", "cab_dobra" };
             for (int b = 0; b < 1500; ++b)
             {
                 if (b % 7 == 0)
