@@ -24,6 +24,8 @@ namespace novidades
                   "Chorus: Ensemble mode (three voices with two sweeps each, like the string machines) and Low cut, to keep the low end solid in the middle. Analog now has the filters of the real pedals." },
                 { "Tremolo: Simetria (cai depressa e volta devagar, ou o contrário) e Dinâmica (recolhe quando tocas com força e volta quando a nota se apaga).",
                   "Tremolo: Symmetry (drops fast and comes back slowly, or the opposite) and Dynamics (backs off when you dig in and comes back as the note fades)." },
+                { "Auto-wah: tipos Passa-alto e Vogal (o filtro fala), Mistura, Cor (a ressonância satura) e Fotocélula (fecha devagar no fim). No loop, também filtra o estéreo do Chorus.",
+                  "Auto-wah: High-pass and Vowel types (the filter talks), Mix, Color (the resonance saturates) and Photocell (closes slowly at the end). In the loop it now filters the stereo of the Chorus too." },
                 { "Reverb: Modulação (da cauda parada à cauda a ondular) e Graves (quanto tempo dura o fundo da cauda).",
                   "Reverb: Modulation (from a still tail to a moving one) and Bass (how long the low end of the tail lasts)." },
                 { "Univibe: com a Cor, cada andar satura como no pedal medido, mais de um lado do que do outro.",

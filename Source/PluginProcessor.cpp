@@ -862,12 +862,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
         layout.add (ranged ("awah_release", juce::String::fromUTF8 ("Auto-wah Libertação").toRawUTF8(), libertacao, 150.0f, "ms"));
     }
     layout.add (choice ("awah_dir", "Auto-wah Sentido", StringArray { "Sobe", "Desce" }, 0));
-    layout.add (choice ("awah_type", "Auto-wah Tipo", StringArray { "Passa-banda", "Passa-baixo" }, 0));
+    layout.add (choice ("awah_type", "Auto-wah Tipo", StringArray { "Passa-banda", "Passa-baixo", "Passa-alto", "Vogal" }, 0));   // (v1.23: os dois últimos)
     layout.add (knob ("awah_level", "Auto-wah Volume", 5.0f));
     // v0.98: o LFO (Controlo «LFO»: o filtro balança sozinho, livre ou a tempo). De origem a palhetada.
     // (o LFO segue sempre o andamento: um balanço por figura, de 2 compassos a 1/16)
     layout.add (choice ("awah_controlo", "Auto-wah Controlo",
-                        StringArray { "Palhetada", "LFO 2 compassos", "LFO 1 compasso", "LFO 1/2", "LFO 1/4", "LFO 1/8", "LFO 1/16" }, 0));
+                        StringArray { "Palhetada", "LFO 2 compassos", "LFO 1 compasso", "LFO 1/2", "LFO 1/4", "LFO 1/8", "LFO 1/16", String::fromUTF8 ("Fotocélula") }, 0));   // (v1.23: a Fotocélula, no fim para os números de antes ficarem)
     // Pitch (em frente): uma voz transposta, com a afinação fina para o "detune".
     layout.add (toggle ("pitch_on", "Pitch", false));
     layout.add (ranged ("pitch_semi", "Pitch Semitons", { -24.0f, 24.0f, 1.0f }, 12.0f, "st"));
@@ -1033,6 +1033,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("trem_simetria", "Tremolo Simetria", { 20.0f, 80.0f, 0.1f }, 50.0f, "%"));
     layout.add (ranged ("trem_dinamica", juce::String::fromUTF8 ("Tremolo Dinâmica").toRawUTF8(), { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
     layout.add (ranged ("reverb_mod", juce::String::fromUTF8 ("Reverb Modulação").toRawUTF8(), { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
+    layout.add (ranged ("awah_mix", "Auto-wah Mistura", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));
+    layout.add (ranged ("awah_cor", "Auto-wah Cor", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
     layout.add (ranged ("reverb_graves", "Reverb Graves", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     return layout;
 }
@@ -4405,12 +4407,14 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 aw.ataqueMs = v ("awah_attack");
                 aw.libertacaoMs = v ("awah_release");
                 aw.desce = v ("awah_dir") > 0.5f;
-                aw.tipo = v ("awah_type") > 0.5f ? fx::AutoWah::passaBaixo : fx::AutoWah::passaBanda;
+                aw.tipo = (int) v ("awah_type");
+                aw.mistura = v ("awah_mix") * 0.01f;
+                aw.cor = v ("awah_cor") * 0.01f;
                 aw.nivel = v ("awah_level");
-                aw.controlo = v ("awah_controlo") >= 0.5f ? fx::AutoWah::lfo : fx::AutoWah::palheta;
+                aw.controlo = v ("awah_controlo") < 0.5f ? fx::AutoWah::palheta : v ("awah_controlo") > 6.5f ? fx::AutoWah::fotocelula : fx::AutoWah::lfo;
                 aw.lfoHz = autoWahHz (hostBpmNow);
                 aw.pelaGuitarra = noLoop;   // (v1.16) no loop segue a guitarra, não o som que vem do amp
-                autoWah.process (mono.getChannelPointer (0), numSamples, v ("awah_on") > 0.5f, aw);
+                autoWah.process (mono.getChannelPointer (0), noLoop ? chorusSide.getWritePointer (0) : nullptr, numSamples, v ("awah_on") > 0.5f, aw);   // (v1.23) o lado também
                 break;
             }
             case pPitch:   // v0.34; v1.12: saiu (ver pitchDisponivel)
