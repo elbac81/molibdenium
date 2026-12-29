@@ -10633,6 +10633,7 @@ int main (int argc, char** argv)
             // v1.22: o delay e o booster de luxo.
             { "delay Analógico com modulação e 2.ª cabeça", { { "delay_on", 1.0f }, { "delay_tipo", 1.0f }, { "delay_mod", 50.0f }, { "delay_cabeca2", 1.0f } } },
             { "delay Fita em Hold", { { "delay_on", 1.0f }, { "delay_hold", 1.0f } } },
+            { "auto-wah Vogal com Cor", { { "awah_on", 1.0f }, { "awah_type", 3.0f }, { "awah_cor", 50.0f } } },
             { "chorus Ensemble", { { "chorus_on", 1.0f }, { "chorus_modo", 3.0f } } },
             { "boost Gordo com Tight e Cor", { { "boost_on", 1.0f }, { "boost_voz", 3.0f }, { "boost_tight", 6.0f }, { "boost_cor", 7.0f } } },
             // v0.34: os pedais novos.
@@ -10697,7 +10698,7 @@ int main (int argc, char** argv)
                                      "awah_sens", "awah_freq", "awah_q", "awah_type", "awah_dir", "pitch_semi", "pitch_cents", "pitch_mix",
                                      "slicer_div", "slicer_pattern", "slicer_smooth",
                                      "delay_mod", "delay_modrate", "delay_cabeca2", "delay_cabeca2_nivel", "delay_tipo", "boost_voz", "boost_tight", "boost_cor",
-                                     "chorus_modo", "chorus_lowcut", "trem_simetria", "trem_dinamica", "reverb_mod", "reverb_graves" };
+                                     "chorus_modo", "chorus_lowcut", "trem_simetria", "trem_dinamica", "awah_mix", "awah_cor", "awah_controlo", "reverb_mod", "reverb_graves" };
             for (int b = 0; b < 1500; ++b)
             {
                 if (b % 7 == 0)
