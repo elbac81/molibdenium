@@ -4161,6 +4161,96 @@ void PassosArpejo::mouseUp (const juce::MouseEvent& e)
     refresh();
 }
 
+// --- O padrão do Slicer (v1.23) ---
+
+PassosSlicer::PassosSlicer (BactoneProcessor& p) : proc (p)
+{
+    setTooltip (T ("Tocar num passo: cheio, meio, fraco, mudo. Botão direito: mudo."));
+}
+
+int PassosSlicer::volume (int i) const
+{
+    if (proc.params.getRawParameterValue ("slicer_meu")->load() > 0.5f)
+        return juce::jlimit (0, 3, (int) proc.params.getRawParameterValue ("slicer_p" + juce::String (i + 1))->load());
+    return fx::Slicer::padrao ((int) proc.params.getRawParameterValue ("slicer_pattern")->load())[i] == 'x' ? 0 : 3;
+}
+
+void PassosSlicer::refresh()
+{
+    int soma = 0;
+    for (int i = 0; i < 16; ++i)
+        soma = (int) ((juce::uint32) soma * 4u + (juce::uint32) volume (i));   // (2 bits por passo: cabe tudo)
+    const int atual = proc.params.getRawParameterValue ("slicer_on")->load() > 0.5f ? proc.getSlicerPasso() : -1;
+    if (soma != visto || atual != atualVisto)
+    {
+        visto = soma;
+        atualVisto = atual;
+        repaint();
+    }
+}
+
+juce::Rectangle<float> PassosSlicer::caixa (int i) const
+{
+    // 16 colunas iguais, com um espaço maior a cada 4 (como no arpejador).
+    const auto r = getLocalBounds().toFloat();
+    const float gap = 3.0f * k, gapTempo = 8.0f * k, w = (r.getWidth() - 12.0f * gap - 3.0f * gapTempo) / 16.0f;
+    return { r.getX() + (float) i * w + (float) (i - i / 4) * gap + (float) (i / 4) * gapTempo, r.getY(), w, r.getHeight() };
+}
+
+void PassosSlicer::paint (juce::Graphics& g)
+{
+    static constexpr float alturas[] { 1.0f, 0.55f, 0.28f, 0.0f };
+    for (int i = 0; i < 16; ++i)
+    {
+        const auto r = caixa (i);
+        g.setColour (trk);
+        g.fillRoundedRectangle (r, 3.0f * k);
+        const int v = volume (i);
+        auto barra = r.reduced (3.0f * k);
+        barra = barra.removeFromBottom (v == 3 ? 2.0f * k : barra.getHeight() * alturas[v]);
+        g.setColour (v == 3 ? mut : colours::ac);
+        g.fillRoundedRectangle (barra, 2.0f * k);
+        if (i == atualVisto)
+        {
+            g.setColour (tx2);
+            g.drawRoundedRectangle (r.reduced (0.5f), 3.0f * k, 1.8f * k);
+        }
+    }
+}
+
+void PassosSlicer::mouseUp (const juce::MouseEvent& e)
+{
+    if (locked || ! getLocalBounds().contains (e.getPosition()))
+        return;
+    for (int i = 0; i < 16; ++i)
+    {
+        if (! caixa (i).expanded (2.0f * k, 0.0f).contains (e.position))
+            continue;
+        auto poe = [this] (const juce::String& pid, float v)
+        {
+            if (auto* q = proc.params.getParameter (pid))
+            {
+                q->beginChangeGesture();
+                q->setValueNotifyingHost (q->convertTo0to1 (v));
+                q->endChangeGesture();
+            }
+        };
+        std::array<int, 16> agora {};
+        for (int j = 0; j < 16; ++j)
+            agora[(size_t) j] = volume (j);
+        // De mudo passa a cheio, e daí vai descendo.
+        agora[(size_t) i] = e.mods.isPopupMenu() ? 3 : (agora[(size_t) i] + 1) % 4;
+        const bool era = proc.params.getRawParameterValue ("slicer_meu")->load() > 0.5f;
+        for (int j = 0; j < 16; ++j)
+            if (! era || j == i)
+                poe ("slicer_p" + juce::String (j + 1), (float) agora[(size_t) j]);
+        if (! era)
+            poe ("slicer_meu", 1.0f);
+        refresh();
+        return;
+    }
+}
+
 // --- Os medidores ao alto (21/12/2026) ---
 
 void MedidorVertical::set (float agora, bool altoAgora)
@@ -5772,7 +5862,7 @@ namespace
                                                                        { "comp_mix", "Mistura (em paralelo)" }, { "comp_filtro", "Filtro (graves)" },
                                                                        { "comp_ratio", "Razão" }, { "comp_tom", "Tom" } } };
     else if (key == "OCTAVER")      e = { "oct_on", { { "oct_mode", "Modo" }, { "oct_level", "Oitava abaixo" }, { "oct_up_mix", "Oitava acima" },
-                                                                      { "oct_dry", "Direto" }, { "oct_nudge", "200 Hz Nudge" } } };
+                                                                      { "oct_dry", "Direto" }, { "oct_ataque", "Ataque" }, { "oct_detune", "Desafinação" }, { "oct_nudge", "200 Hz Nudge" } } };
     else if (key == "FUZZ")         e = { "fuzz_on", { { "fuzz_drive", "Drive" }, { "fuzz_tone", "Tom" }, { "fuzz_level", "Nível" },
                                                                        { "fuzz_quality", "Qualidade" } } };
     else if (key == "BOOST")        e = { "boost_on", { { "boost_voz", "Voz" }, { "boost_level", "Nível" }, { "boost_graves", "Graves" }, { "boost_treble", "Agudos" },
@@ -5813,7 +5903,7 @@ namespace
     else if (key == "SLICER")       e = { "slicer_on", { { "slicer_div", "Divisão" }, { "slicer_pattern", "Padrão" },
                                                                          { "slicer_depth", "Profundidade" }, { "slicer_smooth", "Suavidade" },
                                                                          { "slicer_forma", "Forma" }, { "slicer_estereo", "Estéreo" }, { "slicer_duty", "Duração" },
-                                                                         { "slicer_ao_tocar", "Recomeça ao tocar" } } };
+                                                                         { "slicer_ao_tocar", "Recomeça ao tocar" }, { "slicer_meu", "Meu padrão" } } };
     else if (key == "PARAM EQ")
     {
         e = { "peq_on", { { "peq_hp", "Passa-alto (no mínimo: desligado)" }, { "peq_low_freq", "Graves: frequência" },
@@ -5845,7 +5935,7 @@ namespace
     else if (key == "SINTETIZADOR") e = { "synth_on", { { "synth_wave", "Onda" }, { "synth_pos", "Posição" },
                                                                         { "synth_mix", "Mistura" }, { "synth_filter", "Filtro" },
                                                                         { "synth_reso", "Ressonância" }, { "synth_env", "Envelope" },
-                                                                        { "synth_attack", "Ataque" } } };
+                                                                        { "synth_attack", "Ataque" }, { "synth_detune", "Desafinação" }, { "synth_polos", "24 dB" } } };
     else if (key == "ARPEJO")       e = { "arp_on", { { "arp_pattern", "Padrão" }, { "arp_division", "Divisão" },
                                                                       { "arp_sync", "Tempo da DAW" }, { "arp_seguir", "Seguir" },
                                                                       { "arp_swing", "Swing" }, { "arp_gate", "Duração" },
@@ -5861,6 +5951,7 @@ namespace
                          { "cab", "Cabine ligada" }, { "loop_antes_cab", "Loop antes da coluna" } } };
     else if (key == "LOOPER")
         e = { nullptr, { { "loop_level", "Nível do loop" }, { "loop_half", "Meia velocidade" }, { "loop_quant", "Acertar ao compasso" }, { "loop_1btn", "Um só botão MIDI" },
+                         { "loop_reverse", "Ao contrário" }, { "loop_desgaste", "Desgaste das camadas" }, { "loop_saida", "Desvanecer ao parar" },
                          { "met_on", "Metrónomo" }, { "met_bpm", "BPM" }, { "met_level", "Nível do metrónomo" } } };
     else if (key == "GATE")
     {
@@ -6177,6 +6268,7 @@ void PainelPropriedades::mostra (const juce::String& novo)
     acoes.clear();
     botoesLooper.clear();
     passosArp.reset();
+    passosSlicer.reset();
     paginaArp.reset();
     visorNam.reset();
     ruido = {};
@@ -6184,6 +6276,11 @@ void PainelPropriedades::mostra (const juce::String& novo)
     {
         passosArp = std::make_unique<PassosArpejo> (proc);
         addAndMakeVisible (*passosArp);
+    }
+    if (id == "SLICER")
+    {
+        passosSlicer = std::make_unique<PassosSlicer> (proc);
+        addAndMakeVisible (*passosSlicer);
     }
     if (id == "ARPEJO" || id == "DELAY" || id == "REVERB" || id == "AUTO-WAH")
     {
@@ -6340,6 +6437,31 @@ void PainelPropriedades::mostra (const juce::String& novo)
         addAndMakeVisible (*b);
         acoes.push_back (std::move (b));
     }
+    if (id == "PHASER")
+    {
+        // (v1.23) Como varre: um menu (as pílulas já são da Sincronia e dos Andares).
+        auto b = std::make_unique<PilulaTexto> (juce::String());
+        b->peso = 800;
+        b->traduzido = true;
+        b->setComponentID ("phaser_modo:");
+        auto* alvo = b.get();
+        b->onClick = [this, alvo]
+        {
+            juce::PopupMenu m;
+            const int agora = (int) proc.params.getRawParameterValue ("phaser_modo")->load();
+            for (int i = 0; i < BactoneProcessor::phaserModoNames.size(); ++i)
+                m.addItem (i + 1, N (BactoneProcessor::phaserModoNames[i]), true, i == agora);
+            juce::Component::SafePointer<PainelPropriedades> eu (this);
+            m.setLookAndFeel (aspetoDosMenus (*this));
+            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (alvo), [eu] (int r)
+            {
+                if (eu != nullptr && r > 0)
+                    eu->escreveParam ("phaser_modo", (float) (r - 1));
+            });
+        };
+        addAndMakeVisible (*b);
+        acoes.push_back (std::move (b));
+    }
     if (id == "EQ")
     {
         // (v0.85, pedido do utilizador) «Modo fino»: liga-se e desliga-se com o dedo (no ecrã tátil
@@ -6399,7 +6521,7 @@ void PainelPropriedades::mostra (const juce::String& novo)
         // O pedal MIDI do Looper aprende-se no GRAVAR (clique direito).
         botoesLooper[0]->onRightClick = [this] (juce::Component* c) { if (midiMenu != nullptr) midiMenu ("loop_btn", c); };
         // A meia velocidade e o modo de um só botão (para um pedal MIDI): pílulas que se ligam.
-        for (const auto& [texto, pid] : { std::pair<const char*, const char*> { "AO COMPASSO", "loop_quant" }, { "½ VELOCIDADE", "loop_half" }, { "MIDI: UM BOTÃO", "loop_1btn" } })
+        for (const auto& [texto, pid] : { std::pair<const char*, const char*> { "AO COMPASSO", "loop_quant" }, { "½ VELOCIDADE", "loop_half" }, { "MIDI: UM BOTÃO", "loop_1btn" }, { "AO CONTRÁRIO", "loop_reverse" } })
         {
             auto b = std::make_unique<PilulaTexto> (juce::String::fromUTF8 (texto));
             b->peso = 800;
@@ -6418,6 +6540,14 @@ void PainelPropriedades::mostra (const juce::String& novo)
             addAndMakeVisible (*b);
             acoes.push_back (std::move (b));
         }
+        // (v1.23) O resto num menu: refazer, o desgaste das camadas, desvanecer ao parar, e o loop num ficheiro.
+        auto mais = std::make_unique<PilulaTexto> (juce::String::fromUTF8 ("MAIS ▾"));
+        mais->peso = 800;
+        mais->setComponentID ("loop_mais:");
+        auto* alvo = mais.get();
+        mais->onClick = [this, alvo] { menuDoLooper (alvo); };
+        addAndMakeVisible (*mais);
+        acoes.push_back (std::move (mais));
     }
     if (id == "OVERDRIVE")
     {
@@ -6564,6 +6694,8 @@ void PainelPropriedades::refazVozes()
                     par->setValueNotifyingHost (par->convertTo0to1 ((float) i));
                     par->endChangeGesture();
                 }
+                if (pid2 == "slicer_pattern")   // (v1.23) escolher um padrão feito sai do «Meu padrão»
+                    escreveParam ("slicer_meu", 0.0f);
             };
             addAndMakeVisible (*seletor2);
         }
@@ -6752,6 +6884,18 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
                 b->repaint();
             }
         }
+    for (auto& b : acoes)
+        if (b != nullptr && b->getComponentID() == "phaser_modo:")
+        {
+            const int m = juce::jlimit (0, BactoneProcessor::phaserModoNames.size() - 1, (int) proc.params.getRawParameterValue ("phaser_modo")->load());
+            const auto t = upper (N (BactoneProcessor::phaserModoNames[m])) + juce::String::fromUTF8 (" ▾");
+            if (b->texto != t || b->escolhida != (m > 0))
+            {
+                b->texto = t;
+                b->escolhida = m > 0;
+                b->repaint();
+            }
+        }
     // Onde está: «Fita · no loop · desligado».
     juce::String o;
     juce::String voz;
@@ -6764,10 +6908,14 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
             seletor->repaint();
         }
         if (auto* s2 = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (seletor2Param));
-            s2 != nullptr && seletor2 != nullptr && seletor2->escolhido != s2->getIndex())
+            s2 != nullptr && seletor2 != nullptr)
         {
-            seletor2->escolhido = s2->getIndex();
-            seletor2->repaint();
+            const bool meu = seletor2Param == "slicer_pattern" && proc.params.getRawParameterValue ("slicer_meu")->load() > 0.5f;
+            if (const int esta = meu ? -1 : s2->getIndex(); seletor2->escolhido != esta)
+            {
+                seletor2->escolhido = esta;
+                seletor2->repaint();
+            }
         }
         auto* c2 = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (vozParam2));
         for (auto& b : vozes)
@@ -6850,8 +6998,78 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
         passosArp->locked = locked;
         passosArp->refresh();
     }
+    if (passosSlicer != nullptr)
+    {
+        passosSlicer->locked = locked;
+        passosSlicer->refresh();
+    }
     if (id == "LOOPER")
         refrescaLooper (learningId, learnedIds);
+}
+
+void PainelPropriedades::escreveParam (const char* pid, float valor)
+{
+    if (auto* q = proc.params.getParameter (pid))
+    {
+        q->beginChangeGesture();
+        q->setValueNotifyingHost (q->convertTo0to1 (valor));
+        q->endChangeGesture();
+    }
+}
+
+void PainelPropriedades::menuDoLooper (juce::Component* alvo)
+{
+    static constexpr float desgastes[] { 0.0f, 10.0f, 20.0f, 35.0f, 50.0f, 100.0f }, saidas[] { 0.0f, 1.0f, 2.0f, 4.0f, 8.0f };
+    const float desgaste = proc.params.getRawParameterValue ("loop_desgaste")->load(), saida = proc.params.getRawParameterValue ("loop_saida")->load();
+    const auto estado = proc.looper.getState();
+    const bool ha = estado != loop::Looper::State::empty && estado != loop::Looper::State::recording;
+    juce::PopupMenu m, camadas, parar;
+    for (int i = 0; i < (int) std::size (desgastes); ++i)
+        camadas.addItem (100 + i, i == 0 ? T ("Ficam como estão") : i == 5 ? T ("Saem (só fica a nova)") : T ("Perdem {n} % por volta").replace ("{n}", juce::String ((int) desgastes[i])),
+                         true, std::abs (desgaste - desgastes[i]) < 0.5f);
+    for (int i = 0; i < (int) std::size (saidas); ++i)
+        parar.addItem (200 + i, i == 0 ? T ("Pára logo") : T ("Desvanece em {n} s").replace ("{n}", juce::String ((int) saidas[i])), true, std::abs (saida - saidas[i]) < 0.05f);
+    m.addItem (1, T ("Refazer a camada"), proc.looper.canRedo());
+    m.addSeparator();
+    m.addSubMenu (T ("Ao sobrepor, as camadas antigas"), camadas);
+    m.addSubMenu (T ("Ao parar"), parar);
+    m.addSeparator();
+    m.addItem (2, T ("Guardar o loop..."), ha);
+    m.addItem (3, T ("Abrir um loop..."), estado != loop::Looper::State::recording);
+    juce::Component::SafePointer<PainelPropriedades> eu (this);
+    m.setLookAndFeel (aspetoDosMenus (*this));
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (alvo), [eu] (int r)
+    {
+        if (eu == nullptr || r <= 0)
+            return;
+        if (r == 1)
+            eu->proc.looper.redo();
+        else if (r >= 200)
+            eu->escreveParam ("loop_saida", saidas[r - 200]);
+        else if (r >= 100)
+            eu->escreveParam ("loop_desgaste", desgastes[r - 100]);
+        else
+        {
+            const bool guardar = r == 2;
+            const auto pasta = Recorder::defaultFolder();
+            pasta.createDirectory();
+            const auto sitio = guardar ? pasta.getChildFile ("Loop " + juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H-%M-%S") + ".wav") : pasta;
+            eu->escolheLoop = std::make_unique<juce::FileChooser> (T (guardar ? "Guardar o loop" : "Abrir um loop"), sitio, guardar ? "*.wav" : "*.wav;*.aif;*.aiff;*.flac");
+            using B = juce::FileBrowserComponent;
+            eu->escolheLoop->launchAsync (guardar ? B::saveMode | B::canSelectFiles | B::warnAboutOverwriting : B::openMode | B::canSelectFiles, [eu, guardar] (const juce::FileChooser& fc)
+            {
+                auto f = fc.getResult();
+                if (eu == nullptr || f == juce::File())
+                    return;
+                juce::String erro;
+                if (guardar && f.getFileExtension().isEmpty())
+                    f = f.withFileExtension ("wav");
+                if (! (guardar ? eu->proc.guardaLoop (f, erro) : eu->proc.abreLoop (f, erro)))
+                    if (auto* palco = eu->findParentComponentOfClass<StageView>())
+                        palco->showErrors (juce::StringArray (f.getFileName() + ": " + erro));
+            });
+        }
+    });
 }
 
 juce::String PainelPropriedades::getEstadoLooper() const
@@ -6875,7 +7093,8 @@ void PainelPropriedades::refrescaLooper (const juce::String& learningId, const j
         const bool soa = estado == Estado::playing || sobrepondo || estado == Estado::recording;
         botoesLooper[1]->set (soa ? Icone::parar : Icone::tocar, juce::String::fromUTF8 (vazio ? "sem loop" : soa ? "parar" : "tocar do início"),
                               juce::Colour (0xff34d07f), estado == Estado::playing || sobrepondo, ! vazio);
-        botoesLooper[2]->set (Icone::desfazer, juce::String::fromUTF8 (proc.looper.canRedo() ? "refazer a camada" : "última camada"), juce::Colour (0xff5b8cff), proc.looper.canRedo(),
+        const bool soRefaz = proc.looper.canRedo() && ! proc.looper.canUndo();   // (v1.23) desfaz camada a camada; no fim, o mesmo botão refaz
+        botoesLooper[2]->set (Icone::desfazer, juce::String::fromUTF8 (soRefaz ? "refazer a camada" : "última camada"), juce::Colour (0xff5b8cff), soRefaz,
                               proc.looper.canUndo() || proc.looper.canRedo() || sobrepondo);
         botoesLooper[3]->set (Icone::apagar, juce::String::fromUTF8 ("começar de novo"), juce::Colour (0xffb4b9c2), false, ! vazio);
         const bool aprender = learningId == "loop_btn", aprendido = learnedIds.contains ("loop_btn");
@@ -7149,9 +7368,24 @@ void PainelPropriedades::resized()
         const int gap = juce::roundToInt (12.0f * k);
         auto a = direita.withTrimmedTop (juce::roundToInt (14.0f * k)).withTrimmedBottom (juce::roundToInt (14.0f * k));
         int wPilulas = 0;
-        for (auto& b : acoes)
+        // (v1.23) «Ao contrário» e «Mais» vão para a coluna da esquerda, ao lado do nome: à direita não cabiam cinco.
+        std::vector<PilulaTexto*> aDireita;
+        int xMais = divisoria - x0;
+        for (auto it = acoes.rbegin(); it != acoes.rend(); ++it)
         {
+            auto& b = *it;
             b->px = 12.0f * k;
+            if (b->getComponentID() == "loop_mais:" || b->getComponentID() == "loop_reverse")
+            {
+                const int w = b->larguraPara(), h = juce::roundToInt (30.0f * k);
+                b->setBounds (xMais - w, juce::roundToInt (36.0f * k) - h / 2, w, h);
+                xMais -= w + juce::roundToInt (6.0f * k);
+            }
+            else
+                aDireita.insert (aDireita.begin(), b.get());
+        }
+        for (auto* b : aDireita)
+        {
             wPilulas = juce::jmax (wPilulas, b->larguraPara());
         }
         wPilulas = juce::jmin (wPilulas + juce::roundToInt (8.0f * k), a.getWidth() / 5);
@@ -7159,9 +7393,9 @@ void PainelPropriedades::resized()
         a.removeFromRight (gap);
         colPilulas.removeFromTop (juce::jmax (0, todosArea.getBottom() + juce::roundToInt (8.0f * k) - colPilulas.getY()));
         {
-            const int hP = juce::jmin (juce::roundToInt (32.0f * k), (colPilulas.getHeight() - gap) / juce::jmax (2, (int) acoes.size()));
-            auto y = colPilulas.getBottom() - (int) acoes.size() * hP - ((int) acoes.size() - 1) * juce::roundToInt (8.0f * k);
-            for (auto& b : acoes)
+            const int hP = juce::jmin (juce::roundToInt (32.0f * k), (colPilulas.getHeight() - gap) / juce::jmax (2, (int) aDireita.size()));
+            auto y = colPilulas.getBottom() - (int) aDireita.size() * hP - ((int) aDireita.size() - 1) * juce::roundToInt (8.0f * k);
+            for (auto* b : aDireita)
             {
                 b->setBounds (colPilulas.getX(), y, colPilulas.getWidth(), hP);
                 y += hP + juce::roundToInt (8.0f * k);
@@ -7205,7 +7439,13 @@ void PainelPropriedades::resized()
     }
     else if (! knobs.empty())
     {
-        auto a = direita.withTrimmedTop (juce::roundToInt ((passosArp != nullptr ? 42.0f : 34.0f) * k)).withTrimmedBottom (juce::roundToInt (10.0f * k));
+        auto a = direita.withTrimmedTop (juce::roundToInt ((passosArp != nullptr || passosSlicer != nullptr ? 42.0f : 34.0f) * k)).withTrimmedBottom (juce::roundToInt (10.0f * k));
+        if (passosSlicer != nullptr)
+        {
+            passosSlicer->k = k;
+            passosSlicer->setBounds (juce::Rectangle<int>::leftTopRightBottom (direita.getX(), juce::roundToInt (10.0f * k),
+                                                                               r.getRight() - juce::roundToInt (20.0f * k), juce::roundToInt (38.0f * k)));
+        }
         if (passosArp != nullptr)
         {
             // (v0.76) O sequenciador na faixa de cima, até à direita (os botões ficam do tamanho de sempre).
@@ -7376,7 +7616,7 @@ void PainelPropriedades::paint (juce::Graphics& g)
         const auto barra = juce::Rectangle<float> (x0, 142.0f * k, largura, 6.0f * k);
         g.setColour (trk);
         g.fillRoundedRectangle (barra, 3.0f * k);
-        const float frac = estado == Estado::recording ? (float) (dur / 60.0) : dur > 0.0 ? (float) (pos / dur) : 0.0f;
+        const float frac = estado == Estado::recording ? (float) (dur / 120.0)   /* a memória do Looper */ : dur > 0.0 ? (float) (pos / dur) : 0.0f;
         if (estado != Estado::empty && estado != Estado::stopped)
         {
             g.setColour (legivel (corEstado, sup));

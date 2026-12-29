@@ -75,7 +75,7 @@ const std::array<std::pair<const char*, const char*>, 10> BactoneProcessor::expr
     { "reverb_mix", "Mistura do reverb" }, { "delay_mix", "Mistura do delay" }, { "delay_fb", "Repetições do delay" },
     { "gain", "Drive" }, { "fuzz_drive", "Drive do fuzz" }, { "oct_level", "Oitava do octaver" },
     { "arp_level", "Nível do arpejo" }, { "chorus_rate", "Velocidade do chorus" } } };
-const juce::StringArray BactoneProcessor::synthWaveNames { "Quadrada", "Oitava abaixo", "Dente de serra", "Pad" };
+const juce::StringArray BactoneProcessor::synthWaveNames { "Quadrada", "Oitava abaixo", "Dente de serra", "Pad", "Supersaw" };
 const juce::StringArray BactoneProcessor::synthPosNames { "Antes do amp", "Ao lado do amp" };
 const std::array<const char*, 5> BactoneProcessor::graphicEqIds { "geq_80", "geq_240", "geq_750", "geq_2200", "geq_6600" };
 const std::array<const char*, 5> BactoneProcessor::graphicEqNames { "80 Hz", "240 Hz", "750 Hz", "2,2 kHz", "6,6 kHz" };
@@ -125,6 +125,8 @@ const juce::StringArray BactoneProcessor::movimentoSyncNames { "Do TAP", "1/8", 
                                                                 "1/4 pont.", "1/4 terc.", "1/8 pont.", "1/8 terc.", "1/16" };
 const juce::StringArray BactoneProcessor::slicerDivNames { "1/4", "1/8 pont.", "1/8", "1/8 terc.",
                                                            "1/16", "1/16 terc." };
+const juce::StringArray BactoneProcessor::slicerPassoNames { "Cheio", "Meio", "Fraco", "Mudo" };
+const juce::StringArray BactoneProcessor::phaserModoNames { "Moderno", juce::String::fromUTF8 ("Clássico"), "Vibrato", "Sobe sem fim", "Desce sem fim" };
 const juce::StringArray BactoneProcessor::slicerPatternNames { "Alternado", "Galope", "Clave", "Sincopado", juce::String::fromUTF8 ("Três e pausa"), "Pulsos",
                                                                 "Pares", "Tresillo", "Contratempo", "Pares fora", "Corrida", "Quebrado" };
 // Os nomes dos tipos de boost em inglês nas duas línguas (pedido do utilizador, v0.30).
@@ -222,7 +224,10 @@ BactoneProcessor::BactoneProcessor()
     pArpSync     = raw ("arp_sync");
     pArpPos      = raw ("arp_pos");
     for (int i = 0; i < 16; ++i)
+    {
         pArpPassos[(size_t) i] = raw (("arp_p" + juce::String (i + 1)).toRawUTF8());
+        pSlicerPassos[(size_t) i] = raw (("slicer_p" + juce::String (i + 1)).toRawUTF8());
+    }
 
     pOctOn      = raw ("oct_on");
     pOctLevel   = raw ("oct_level");
@@ -1035,6 +1040,19 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("reverb_mod", juce::String::fromUTF8 ("Reverb Modulação").toRawUTF8(), { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     layout.add (ranged ("awah_mix", "Auto-wah Mistura", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));
     layout.add (ranged ("awah_cor", "Auto-wah Cor", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
+    // v1.23: o Phaser com o varrimento medido, o vibrato e o sem fim; o passo a passo do Slicer; a Desafinação e o filtro de 24 dB do
+    // Sintetizador; o Ataque e a Desafinação do Octaver; o Looper ao contrário, com desgaste e a desvanecer. De origem, tudo como antes.
+    layout.add (choice ("phaser_modo", "Phaser Modo", phaserModoNames, 0));
+    layout.add (toggle ("slicer_meu", juce::String::fromUTF8 ("Slicer Meu padrão").toRawUTF8(), false));
+    for (int i = 1; i <= 16; ++i)
+        layout.add (choice (("slicer_p" + juce::String (i)).toRawUTF8(), "Slicer Passo " + juce::String (i), slicerPassoNames, i % 2 == 1 ? 0 : 3));
+    layout.add (toggle ("synth_polos", "Sintetizador 24 dB", false));
+    layout.add (ranged ("synth_detune", juce::String::fromUTF8 ("Sintetizador Desafinação").toRawUTF8(), { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
+    layout.add (ranged ("oct_ataque", "Octaver Ataque", { 0.0f, 1000.0f, 1.0f, 0.5f }, 0.0f, "ms"));
+    layout.add (ranged ("oct_detune", juce::String::fromUTF8 ("Octaver Desafinação").toRawUTF8(), { 0.0f, 20.0f, 0.1f }, 0.0f, "ct"));
+    layout.add (toggle ("loop_reverse", juce::String::fromUTF8 ("Loop Ao contrário").toRawUTF8(), false));
+    layout.add (ranged ("loop_desgaste", "Loop Desgaste das camadas", { 0.0f, 100.0f, 1.0f }, 0.0f, "%"));
+    layout.add (ranged ("loop_saida", "Loop Desvanecer ao parar", { 0.0f, 10.0f, 0.1f }, 0.0f, "s"));
     layout.add (ranged ("reverb_graves", "Reverb Graves", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     return layout;
 }
@@ -3335,6 +3353,75 @@ void BactoneProcessor::releaseLearnedNote (int number)
         all[target]->setValueNotifyingHost ((float) previous);
 }
 
+bool BactoneProcessor::guardaLoop (const juce::File& ficheiro, juce::String& erro)
+{
+    juce::AudioBuffer<float> som;
+    if (! looper.guarda (som))
+    {
+        erro = lingua::T (juce::String::fromUTF8 ("Não há loop para guardar"));
+        return false;
+    }
+    // Em vírgula flutuante: um loop com muitas camadas passa de 0 dB e não se corta.
+    ficheiro.deleteFile();
+    auto stream = std::make_unique<juce::FileOutputStream> (ficheiro);
+    juce::WavAudioFormat wav;
+    std::unique_ptr<juce::AudioFormatWriter> escritor (stream->openedOk() ? wav.createWriterFor (stream.get(), looper.getSampleRate(), 2, 32, {}, 0) : nullptr);
+    if (escritor != nullptr)
+        stream.release();   // agora é do escritor
+    if (escritor == nullptr || ! escritor->writeFromAudioSampleBuffer (som, 0, som.getNumSamples()))
+    {
+        erro = lingua::T (juce::String::fromUTF8 ("Não deu para escrever o ficheiro"));
+        return false;
+    }
+    return true;
+}
+
+bool BactoneProcessor::abreLoop (const juce::File& ficheiro, juce::String& erro)
+{
+    juce::AudioFormatManager formatos;
+    formatos.registerBasicFormats();
+    std::unique_ptr<juce::AudioFormatReader> leitor (formatos.createReaderFor (ficheiro));
+    if (leitor == nullptr || leitor->lengthInSamples <= 0 || leitor->sampleRate <= 0.0)
+    {
+        erro = lingua::T (juce::String::fromUTF8 ("Não deu para ler o ficheiro"));
+        return false;
+    }
+    if ((double) leitor->lengthInSamples > 120.0 * leitor->sampleRate)
+    {
+        erro = lingua::T (juce::String::fromUTF8 ("O loop tem de ter até 2 minutos"));
+        return false;
+    }
+    const int n = (int) leitor->lengthInSamples, canais = juce::jlimit (1, 2, (int) leitor->numChannels);
+    juce::AudioBuffer<float> som (canais, n);
+    leitor->read (&som, 0, n, 0, true, canais > 1);
+    if (const double razao = leitor->sampleRate / looper.getSampleRate(); std::abs (razao - 1.0) > 1.0e-6)
+    {
+        // Outra taxa: passa para a da placa. O loop dá a volta, por isso o fim lê o princípio.
+        const int novo = juce::roundToInt ((double) n / razao), margem = 300;   // (o filtro atrasa 100 amostras)
+        juce::AudioBuffer<float> fonte (1, n + 2 * margem), certo (canais, novo);
+        std::vector<float> tmp ((size_t) (novo + 4 * margem));
+        for (int c = 0; c < canais; ++c)
+        {
+            for (int i = 0; i < n + 2 * margem; ++i)
+                fonte.setSample (0, i, som.getSample (c, ((i - margem) % n + n) % n));
+            juce::WindowedSincInterpolator interpolador;
+            const int atraso = juce::roundToInt ((double) margem / razao + (double) juce::WindowedSincInterpolator::getBaseLatency() / razao);
+            const int quantas = juce::jmin ((int) tmp.size(), (int) std::floor ((double) (n + 2 * margem) / razao) - 2);
+            std::fill (tmp.begin(), tmp.end(), 0.0f);
+            interpolador.process (razao, fonte.getReadPointer (0), tmp.data(), quantas);
+            for (int i = 0; i < novo; ++i)
+                certo.setSample (c, i, tmp[(size_t) juce::jmin (i + atraso, quantas - 1)]);
+        }
+        som = std::move (certo);
+    }
+    if (! looper.carrega (som))
+    {
+        erro = lingua::T (juce::String::fromUTF8 ("O ficheiro é curto demais para um loop"));
+        return false;
+    }
+    return true;
+}
+
 void BactoneProcessor::looperMidi (bool carregou)
 {
     // Sem o modo de um só botão: só o ciclo de sempre (gravar / tocar / sobrepor), ao carregar.
@@ -4018,6 +4105,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         s.resonance = pSynthReso->load();
         s.envelope = pSynthEnv->load();
         s.attack = pSynthAttack->load();
+        s.detune = rawParam ("synth_detune")->load() * 0.01f;
+        s.quatroPolos = rawParam ("synth_polos")->load() > 0.5f;
         synthOut.setSize (1, numSamples, false, false, true);
         guitarSynth.process (arpInput.getReadPointer (0), synthOut.getWritePointer (0), numSamples, s);
         synthMix.setTargetValue (juce::jlimit (0.0f, 1.0f, pSynthMix->load() * 0.01f));
@@ -4194,6 +4283,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 vozes.nivelAcima = (acimaMix > 0.0f ? acimaMix : rawParam ("oct_up_level")->load()) * 0.01f;
                 vozes.direto = pOctDry->load() * 0.01f;
                 vozes.modo = (fx::Octaver::Mode) juce::jlimit (0, 1, (int) rawParam ("oct_mode")->load());
+                vozes.ataque = rawParam ("oct_ataque")->load() * 0.001f;
+                vozes.desafina = rawParam ("oct_detune")->load();
                 octaver.process (mono.getChannelPointer (0), numSamples, vozes);
                 // (v1.16, pedido do utilizador: «um parâmetro que controle os 200 Hz como se fosse um EQ de 1 banda») O 200 Hz Nudge: um
                 // sino a 200 Hz à saída do pedal, só com o pedal ligado (com a oitava abaixo ou a de cima); a 0 dB não mexe em nada.
@@ -4387,7 +4478,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                                 currentPhaserHz.load(), rawParam ("phaser_depth")->load() * 0.01f,
                                 rawParam ("phaser_fb")->load() * 0.01f,
                                 fx::Phaser::opcoesAndares[(size_t) juce::jlimit (0, 3, (int) rawParam ("phaser_andares")->load())],
-                                rawParam ("phaser_centro")->load(), rawParam ("phaser_largura")->load() * 0.01f, rawParam ("phaser_cor")->load() * 0.01f);
+                                rawParam ("phaser_centro")->load(), rawParam ("phaser_largura")->load() * 0.01f, rawParam ("phaser_cor")->load() * 0.01f,
+                                (int) rawParam ("phaser_modo")->load());
                 break;
             case pUnivibe:   // a seguir ao Phaser (v0.25)
                 currentUnivibeHz = movimentoHz ("univibe_sync", "univibe_rate", hostBpmNow);
@@ -4587,9 +4679,19 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 slicer.prende (tempoAgora * porPasso);
             if (v ("slicer_ao_tocar") > 0.5f)
                 slicer.ouveGuitarra (arpInput.getReadPointer (0), numSamples, autoWah.getForca());
+            const bool meuPadrao = v ("slicer_meu") > 0.5f;
+            if (meuPadrao)
+            {
+                static constexpr float volumes[] = { 1.0f, 0.5f, 0.2f, 0.0f };   // cheio, meio (−6 dB), baixo (−14 dB), mudo
+                fx::Slicer::Niveis niveis;
+                for (size_t i = 0; i < niveis.size(); ++i)
+                    niveis[i] = volumes[juce::jlimit (0, 3, (int) pSlicerPassos[i]->load())];
+                slicer.setMeu (niveis);
+            }
             slicer.process (mono.getChannelPointer (0), chorusSide.getWritePointer (0), numSamples, v ("slicer_on") > 0.5f,
-                            slicerPassoHz (hostBpmNow), (int) v ("slicer_pattern"), v ("slicer_depth") * 0.01f, v ("slicer_smooth"),
+                            slicerPassoHz (hostBpmNow), meuPadrao ? fx::Slicer::meu : (int) v ("slicer_pattern"), v ("slicer_depth") * 0.01f, v ("slicer_smooth"),
                             (int) v ("slicer_forma"), numOut >= 2 ? v ("slicer_estereo") * 0.01f : 0.0f, v ("slicer_duty") * 0.01f);
+            slicerPasso = slicer.isActive() ? slicer.getPasso() : -1;
         }
         else
         {
@@ -4884,6 +4986,9 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
 
     // --- Looper (grava o som do amp e do arpejo; o delay e o reverb ficam por cima) ---
     looper.setHalfSpeed (rawParam ("loop_half")->load() > 0.5f);
+    looper.setAoContrario (rawParam ("loop_reverse")->load() > 0.5f);
+    looper.setDesgaste (rawParam ("loop_desgaste")->load() * 0.01f);
+    looper.setSaida (rawParam ("loop_saida")->load());
     looper.setTempo (rawParam ("loop_quant")->load() > 0.5f ? tempoBpm (hostBpmNow) : 0.0);
     looper.process (mono.getChannelPointer (0), numOut >= 2 ? chorusSide.getWritePointer (0) : nullptr, numSamples, dbGain (pLoopLevel->load()));
 

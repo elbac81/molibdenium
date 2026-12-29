@@ -191,7 +191,7 @@ juce::StringArray PedalDesenhado::paramsNaCara (const juce::String& id)
     if (it != botoesDe().end())
         l = it->second;
     // (v1.18) O «200 Hz Nudge» faltava aqui: na 1.16 e na 1.17 o botão existia e não aparecia na gaveta.
-    if (id == "OCTAVER")   l.addArray ({ "oct_nudge", "oct_mode" });   // (13/12/2026: o Dry Cut saiu)
+    if (id == "OCTAVER")   l.addArray ({ "oct_ataque", "oct_detune", "oct_nudge", "oct_mode" });   // (13/12/2026: o Dry Cut saiu)
     if (id == "COMPRESSOR") l.addArray ({ "comp_filtro", "comp_ratio", "comp_tom" });   // (v1.08: sem «Todos os ajustes ›» não se chegava a ele)
     if (id == "TREMOLO")   l.addArray ({ "trem_simetria", "trem_dinamica", "trem_wave", "trem_sync", "trem_modo" });
     // (v1.08, pedido do utilizador: «põe à vista») Existiam desde as v0.95 a v0.97 e só o «Todos os ajustes ›», que saiu, os mostrava.
