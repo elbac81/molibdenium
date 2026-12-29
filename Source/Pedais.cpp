@@ -2318,7 +2318,8 @@ void ChorusLargo::prepare (double sampleRate)
     ensNow.reset (sampleRate, 0.03);
     ensNow.setCurrentAndTargetValue (0.0f);
     igCor = -1.0f;
-    corteFeito = corteDeOrigem;
+    corteFeito = 0.0f;   // (a 1.ª vez põe-se logo no sítio)
+    graveNow.reset (sampleRate, 0.05);
     balancoNow.setCurrentAndTargetValue (balancoMs (0.35f));
     corNow.setCurrentAndTargetValue (0.0f);
     rateNow.setCurrentAndTargetValue (0.8f);
@@ -2391,8 +2392,12 @@ void ChorusLargo::process (const float* entra, float* esq, float* dir, int n, fl
     ensNow.setTargetValue (modo == ensemble ? 1.0f : 0.0f);
     if (corteHz != corteFeito)
     {
+        const auto k = (float) (1.0 - std::exp (-juce::MathConstants<double>::twoPi * juce::jlimit (20.0, 2000.0, (double) corteHz) / rate));
+        if (corteFeito > 0.0f)
+            graveNow.setTargetValue (k);
+        else
+            graveNow.setCurrentAndTargetValue (k);
         corteFeito = corteHz;
-        kGrave = (float) (1.0 - std::exp (-juce::MathConstants<double>::twoPi * juce::jlimit (20.0, 2000.0, (double) corteHz) / rate));
     }
     // A 2.ª volta do Ensemble: 3 a 8 cents, a 3 a 7 Hz.
     const float rapida = rapidaHz (rateHz);
@@ -2429,6 +2434,7 @@ void ChorusLargo::process (const float* entra, float* esq, float* dir, int n, fl
             b += 0.5 * co * std::sin (volta * vagarB);
         }
         const float qual = analogNow.getNextValue(), balanco = balancoNow.getNextValue();
+        kGrave = graveNow.getNextValue();
         const float ens = ensNow.getNextValue(), doLargo = juce::jmax (0.0f, 1.0f - qual - ens);
         const float kA = kAgudo * (1.0f - 0.45f * co);   // e as vozes escurecem
         float l = 0.0f, d = 0.0f, il = 0.0f, id = 0.0f;   // as do Largo, e as das linhas de baldes (com os filtros delas)

@@ -794,6 +794,7 @@ namespace fx
         float voltaEsq = 0.0f, voltaDir = 0.0f;
         std::array<float, 2> grave {}, agudo {};
         float kGrave = 0.0f, kAgudo = 0.0f, corteFeito = 0.0f;
+        juce::SmoothedValue<float> graveNow;   // (v1.23) o Corte de graves anda em 50 ms: de repente estalava
         juce::SmoothedValue<float> ensNow;
         double faseC = 0.0;
         struct Ingreme { float s[4] {}; };   // dois andares de 2.ª ordem (Butterworth de 4.ª)
