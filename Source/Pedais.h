@@ -1025,7 +1025,12 @@ namespace fx
     class AutoWah
     {
     public:
-        enum Tipo { passaBanda = 0, passaBaixo = 1 };
+        // (v1.23) passaAlto: só os agudos, com a ressonância a andar (o terceiro modo dos filtros de envolvente clássicos). vogal: dois
+        // formantes a passar de «u» a «i» com a abertura (as médias de vogais faladas de Peterson e Barney, 1952): o filtro «fala».
+        enum Tipo { passaBanda = 0, passaBaixo = 1, passaAlto = 2, vogal = 3, numTipos = 4 };
+        static constexpr int numVogais = 5;
+        static constexpr float formantes[numVogais][2] { { 300.0f, 870.0f }, { 570.0f, 840.0f }, { 730.0f, 1090.0f }, { 530.0f, 1840.0f }, { 270.0f, 2290.0f } };   // u o a e i
+        static float formante (int qual, float abertura);   // abertura 0..1: de «u» a «i»
         struct Ajustes
         {
             float sensibilidade = 5.0f;   // 0..10
@@ -1044,11 +1049,17 @@ namespace fx
             // que comprime e distorce: a força da palhetada perde-se. Com isto, o filtro mexe-se pela guitarra ouvida à entrada da
             // fila (a do ouveGuitarra deste bloco) e filtra o som que lhe chega. Em frente do amp fica como sempre.
             bool pelaGuitarra = false;
+            float mistura = 1.0f;          // (v1.23) 0 só o direto, 1 só o filtro (o de sempre)
+            float cor = 0.0f;              // (v1.23) a ressonância satura (0 limpa, a de sempre): mais garganta e menos assobio
         };
-        enum Controlo { palheta = 0, lfo = 1 };
+        // (v1.23) fotocelula: a palheta, mas pela luz de uma fotorresistência: abre com ela e fecha depressa ao princípio e devagar no
+        // fim (a luz apaga-se, a resistência demora a voltar), como nos filtros de envolvente dos anos 70.
+        enum Controlo { palheta = 0, lfo = 1, fotocelula = 2 };
         void prepare (double sampleRate);
         void reset();
-        void process (float* data, int numSamples, bool on, const Ajustes& a);
+        void process (float* data, int numSamples, bool on, const Ajustes& a) { process (data, nullptr, numSamples, on, a); }
+        // (v1.23) side: a metade da diferença entre os lados, no loop (nullptr em mono). Leva o mesmo filtro do meio.
+        void process (float* mid, float* side, int numSamples, bool on, const Ajustes& a);
         // A abertura (0..1) para um envelope e uma sensibilidade, e a frequência para uma abertura.
         static float abertura (float envolvente, float sensibilidade);
         static float frequencia (float abertura, float baseHz, float alcance, bool desce);
@@ -1062,7 +1073,7 @@ namespace fx
     private:
         double rate = 48000.0;
         Bypass bypass;
-        float env = 0.0f, ic1 = 0.0f, ic2 = 0.0f, hzAgora = 350.0f;
+        float env = 0.0f, hzAgora = 350.0f;
         // (v1.08) A força com que se costuma tocar (a envolvente das notas fortes), ouvida à entrada da fila, sempre, com o pedal
         // ligado ou não: sobe quando se toca mais forte e desce 0,5 dB por segundo de som, para tocar baixinho uma parte continuar
         // a abrir pouco; nos primeiros 4 s de som, seis vezes mais depressa. O silêncio não conta. Até ±18 dB da de referência.
@@ -1080,7 +1091,12 @@ namespace fx
         static constexpr int guitarraMax = 8192;
         float g = 0.0f, gPasso = 0.0f, k = 0.25f, kPasso = 0.0f;
         int tipoAgora = passaBanda;
-        juce::SmoothedValue<float> tipoMix, nivelNow, qNow, baseNow;
+        std::array<juce::SmoothedValue<float>, numTipos> pesoTipo;   // quanto soa de cada tipo (passagem de 30 ms)
+        juce::SmoothedValue<float> nivelNow, qNow, baseNow, misturaNow, corNow;
+        struct Lado { float ic1 = 0.0f, ic2 = 0.0f, v1[2] {}, v2[2] {}; };   // o filtro e os dois formantes
+        std::array<Lado, 2> lados;   // o meio e o lado
+        bool haLado = false;
+        float gV[2] {}, gVPasso[2] {}, luz = 0.0f, luzPico = 0.0f, luzMix = 0.0f;
         juce::SmoothedValue<float> lfoMix;   // 0 = a palheta, 1 = o LFO (passagem de 50 ms)
         double fase = 0.0;
     };

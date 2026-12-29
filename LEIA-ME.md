@@ -24,6 +24,11 @@ Pedido: «avança com o chorus e os outros todos» (Chorus, Univibe, Tremolo e R
 - **Reverb**: **Modulação** (0 parada, 50 a de sempre, 100 duas vezes e meia) e **Graves** (a duração do fundo da cauda: metade, a de
   sempre, o dobro; não mexe na Mola). Mediu-se a densidade de ecos dos oito modos: já estava boa (≈1 aos 100 ms), menos na Mola, que é
   assim por ser mola. No Shimmer, ou com 2.º modo, a 1100 px os botões passam a duas páginas («MAIS ›»).
+- **Auto-wah** («melhora outro pedal», 29/12): tipos **Passa-alto** e **Vogal** (dois formantes de «u» a «i», médias de Peterson e Barney,
+  1952; a Frequência base sobe ou desce a voz), **Mistura**, **Cor** (a ressonância satura, à medida da força com que se toca) e Controlo
+  **Fotocélula** (fecha depressa ao princípio e devagar no fim). **Corrigido**: no loop, depois de um Chorus, só filtrava o meio e a parte
+  estéreo passava sem filtro; agora leva o mesmo. Com os botões na origem e em mono é igual à 1.22, amostra a amostra.
+- **Boost**: o Nível anda em 35 ms (eram 20): de 6 para 24 dB com blocos de 64 e 128 estalava, já na 1.22.
 - Testes: `Testes/TesteModulacao.h` (`BactoneTeste --modulacao`, 2 s).
 
 ## Novidades da v1.22 (28/12/2026)

@@ -5801,9 +5801,10 @@ namespace
     else if (key == "AUTO-WAH")     e = { "awah_on", { { "awah_type", "Tipo" }, { "awah_dir", "Sentido" },
                                                                        { "awah_sens", "Sensibilidade" }, { "awah_freq", "Frequência base" },
                                                                        { "awah_range", "Alcance (oitavas)" }, { "awah_q", "Q (ressonância)" },
-                                                                       { "awah_attack", "Ataque" }, { "awah_release", "Libertação" },
+                                                                       { "awah_cor", "Cor" }, { "awah_mix", "Mistura" },
                                                                        { "awah_level", "Volume" },
-                                                                       { "awah_controlo", "Controlo" } } };
+                                                                       { "awah_controlo", "Controlo" },
+                                                                       { "awah_attack", "Ataque" }, { "awah_release", "Libertação" } } };
     else if (key == "PITCH")        e = { "pitch_on", { { "pitch_semi", "Semitons" }, { "pitch_cents", "Afinação fina (cents)" },
                                                                         { "pitch_mix", "Mistura" }, { "pitch_v2", "2.ª voz" }, { "pitch_semi2", "Semitons (2.ª voz)" } } };
     else if (key == "FLANGER")      e = { "flanger_on", { { "flanger_sync", "Sincronia (lento: jato)" }, { "flanger_rate", "Velocidade (livre)" },
@@ -6184,15 +6185,15 @@ void PainelPropriedades::mostra (const juce::String& novo)
         passosArp = std::make_unique<PassosArpejo> (proc);
         addAndMakeVisible (*passosArp);
     }
-    if (id == "ARPEJO" || id == "DELAY" || id == "REVERB")
+    if (id == "ARPEJO" || id == "DELAY" || id == "REVERB" || id == "AUTO-WAH")
     {
         // (v1.22: também o Delay) Se os botões não chegam aos 44 px, vão a duas páginas e este botão troca de uma para a outra.
         paginaArp = std::make_unique<PilulaTexto> (juce::String::fromUTF8 ("MAIS ›"));
         paginaArp->botao = true;
-        paginaArp->setComponentID (id == "DELAY" ? "delay_pagina:" : id == "REVERB" ? "reverb_pagina:" : "arp_pagina:");
+        paginaArp->setComponentID (id == "DELAY" ? "delay_pagina:" : id == "REVERB" ? "reverb_pagina:" : id == "AUTO-WAH" ? "awah_pagina:" : "arp_pagina:");
         paginaArp->onClick = [this]
         {
-            auto& vista = id == "DELAY" ? paginaDelayVista : id == "REVERB" ? paginaReverbVista : paginaArpVista;
+            auto& vista = id == "DELAY" ? paginaDelayVista : id == "REVERB" ? paginaReverbVista : id == "AUTO-WAH" ? paginaWahVista : paginaArpVista;
             vista = 1 - vista;
             resized();
             repaint();
@@ -7231,7 +7232,7 @@ void PainelPropriedades::resized()
             const bool cabem = (float) a.getWidth() / (float) knobs.size() - 22.0f >= 44.0f;
             // (v1.22) No Delay a 1.ª página são os nove de sempre; na 2.ª, a Modulação e a 2.ª cabeça.
             const size_t primeiros = id == "DELAY" ? 9 : 8;
-            const int vista = id == "DELAY" ? paginaDelayVista : id == "REVERB" ? paginaReverbVista : paginaArpVista;
+            const int vista = id == "DELAY" ? paginaDelayVista : id == "REVERB" ? paginaReverbVista : id == "AUTO-WAH" ? paginaWahVista : paginaArpVista;
             paginaArp->setVisible (! cabem);
             if (! cabem && knobs.size() > primeiros)
             {

@@ -184,4 +184,95 @@ static void testaModulacao (double sr, int bloco)
         verifica (parada < -60.0 && ondula > -12.0 && std::abs (cresce) < 1.0,
                   "reverb (v1.23): a Modulação a 0 deixa a cauda parada e a 100 fá-la ondular, e o Hold não cresce com os Graves a fundo");
     }
+
+    // 5. Auto-wah: os tipos novos, a Mistura, a Cor, a Fotocélula e o lado (no loop, depois de um chorus).
+    {
+        using A = fx::AutoWah;
+        auto corre = [&] (Vec x, A::Ajustes a, Vec* lado = nullptr)
+        {
+            A w;
+            w.prepare (sr);
+            for (int pos = 0; pos < (int) x.size(); pos += bloco)
+                w.process (x.data() + pos, lado != nullptr ? lado->data() + pos : nullptr, juce::jmin (bloco, (int) x.size() - pos), true, a);
+            return x;
+        };
+        auto rmsDb = [&] (const Vec& v) { double s = 0.0; const size_t de = v.size() / 2; for (size_t i = de; i < v.size(); ++i) s += (double) v[i] * v[i]; return 10.0 * std::log10 (s / (double) (v.size() - de) + 1.0e-30); };
+        // Com um tom muito baixo o filtro fica em repouso: a resposta de cada tipo, frequência a frequência.
+        auto resposta = [&] (int tipo, double hz, bool aberto = false)
+        {
+            A::Ajustes a;
+            a.tipo = tipo;
+            a.sensibilidade = 0.0f;
+            a.desce = aberto;   // (em repouso com o Sentido a descer, o filtro está na outra ponta)
+            const auto x = tom (hz, 1.0e-4f, 1.0);
+            return rmsDb (corre (x, a)) - rmsDb (x);
+        };
+        const double grave = resposta (A::passaAlto, 60.0) - resposta (A::passaAlto, 3000.0);
+        const double uU = resposta (A::vogal, 300.0), uI = resposta (A::vogal, 2290.0), iI = resposta (A::vogal, 2290.0, true), iMeio = resposta (A::vogal, 900.0, true);
+        std::printf ("      Auto-wah: Passa-alto, 60 Hz contra 3 kHz %.0f dB; Vogal em repouso 300 Hz %+.0f, 2290 Hz %+.0f dB; na outra ponta 2290 Hz %+.0f, 900 Hz %+.0f dB\n", grave, uU, uI, iI, iMeio);
+        verifica (grave < -25.0 && uU > uI + 15.0 && iI > iMeio + 8.0 && A::formante (0, 0.0f) == 300.0f && std::abs (A::formante (1, 1.0f) - 2290.0f) < 1.0f,
+                  "auto-wah (v1.23): o Passa-alto tira os graves e a Vogal vai do «u» ao «i»");
+
+        // A Mistura a 0 é o som direto; a Cor junta harmónicos e não rebenta com tudo no máximo.
+        A::Ajustes a;
+        a.mistura = 0.0f;
+        const auto x = tom (220.0, 0.3f, 2.0);
+        const bool direto = corre (x, a) == x;
+        auto harmonicos = [&] (float cor)
+        {
+            A::Ajustes b;
+            b.cor = cor;
+            b.q = 8.0f;
+            b.baseHz = 220.0f;
+            b.sensibilidade = 0.0f;
+            const auto y = corre (x, b);
+            auto em = [&] (double hz) { double c = 0.0, s = 0.0; for (size_t i = y.size() / 2; i < y.size(); ++i) { const double f = juce::MathConstants<double>::twoPi * hz * (double) i / sr; c += y[i] * std::cos (f); s += y[i] * std::sin (f); } return std::sqrt (c * c + s * s); };
+            return db (em (660.0) / em (220.0));
+        };
+        const double limpa = harmonicos (0.0f), suja = harmonicos (1.0f);
+        float pico = 0.0f;
+        for (int tipo = 0; tipo < A::numTipos; ++tipo)
+        {
+            A::Ajustes b;
+            b.cor = 1.0f;
+            b.q = 10.0f;
+            b.tipo = tipo;
+            b.sensibilidade = 10.0f;
+            for (float v : corre (tom (110.0, 1.0f, 1.0), b))
+                pico = juce::jmax (pico, std::isfinite (v) ? std::abs (v) : 100.0f);
+        }
+        std::printf ("      Auto-wah, 3.º harmónico: Cor a 0 %.0f dB, a 100 %.0f dB; pico com tudo no máximo %.1f\n", limpa, suja, pico);
+        verifica (direto && limpa < -50.0 && suja > limpa + 25.0 && pico < 8.0f, "auto-wah (v1.23): a Mistura a 0 é o som direto, e a Cor satura a ressonância sem rebentar");
+
+        // A Fotocélula: com a nota parada, a frequência fica mais tempo a meio caminho do que com a palhetada.
+        auto fecha = [&] (int controlo)   // oitavas acima da base, 0,5 s depois de a nota parar
+        {
+            A w;
+            w.prepare (sr);
+            A::Ajustes b;
+            b.controlo = controlo;
+            auto y = tom (220.0, 0.3f, 1.5);
+            for (size_t i = (size_t) sr; i < y.size(); ++i)
+                y[i] = 0.0f;
+            for (int pos = 0; pos < (int) y.size(); pos += bloco)
+                w.process (y.data() + pos, juce::jmin (bloco, (int) y.size() - pos), true, b);
+            return std::log2 (w.getFrequenciaAgora() / b.baseHz);
+        };
+        const float palheta = fecha (A::palheta), foto = fecha (A::fotocelula);
+        std::printf ("      Auto-wah, 0,5 s depois da nota: palhetada %.2f oitavas acima da base, fotocélula %.2f\n", palheta, foto);
+        verifica (foto > palheta + 0.2f && foto < 2.0f, "auto-wah (v1.23): a Fotocélula fecha devagar no fim");
+
+        // O lado leva o filtro do meio: um lado igual ao meio sai igual a ele, e com o lado calado o meio não muda.
+        bool lados = true;
+        for (int tipo = 0; tipo < A::numTipos; ++tipo)
+        {
+            A::Ajustes b;
+            b.tipo = tipo;
+            const auto f = tom (330.0, 0.2f, 1.0);
+            Vec lado = f, calado (f.size(), 0.0f);
+            const auto meio = corre (f, b, &lado);
+            lados = lados && lado == meio && corre (f, b, &calado) == meio && corre (f, b) == meio && *std::max_element (calado.begin(), calado.end()) == 0.0f;
+        }
+        verifica (lados, "auto-wah (v1.23): no loop o lado leva o mesmo filtro, nos quatro tipos");
+    }
 }

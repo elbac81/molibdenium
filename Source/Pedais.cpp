@@ -3895,7 +3895,20 @@ float AutoWah::ganhoDoTipo (int tipo, float q)
     // O passa-banda com ganho 1 no pico deixa passar uma banda de largura ~f/Q: mais estreito,
     // menos som. O passa-baixo perde os agudos mas ganha na ressonância. Medidos com a guitarra
     // sintética, a meio do curso (ver os testes "auto-wah").
+    // (v1.23) O passa-alto tira os graves, onde está quase todo o som da guitarra: sobe mais. Os formantes já trazem o ganho do Q.
+    if (tipo == passaAlto)
+        return 3.3f / (1.0f + 0.5f * q);
+    if (tipo == vogal)
+        return 0.87f * std::sqrt (3.0f + q);
     return tipo == passaBanda ? 2.15f * std::sqrt (q) : 1.0f / (1.0f + 0.06f * q);
+}
+
+float AutoWah::formante (int qual, float ab)
+{
+    const float p = juce::jlimit (0.0f, 1.0f, ab) * (float) (numVogais - 1);
+    const int v = juce::jmin (numVogais - 2, (int) p);
+    const float de = formantes[v][qual], para = formantes[v + 1][qual];
+    return de * std::pow (para / de, p - (float) v);
 }
 
 void AutoWah::prepare (double sampleRate)
@@ -3903,7 +3916,10 @@ void AutoWah::prepare (double sampleRate)
     lfoMix.reset (sampleRate, 0.05);
     rate = sampleRate;
     bypass.prepare (sampleRate);
-    tipoMix.reset (sampleRate, 0.03);
+    for (auto& p : pesoTipo)
+        p.reset (sampleRate, 0.03);
+    misturaNow.reset (sampleRate, 0.05);
+    corNow.reset (sampleRate, 0.05);
     nivelNow.reset (sampleRate, 0.05);
     qNow.reset (sampleRate, 0.05);
     baseNow.reset (sampleRate, 0.03);
@@ -3920,11 +3936,15 @@ void AutoWah::prepare (double sampleRate)
 
 void AutoWah::reset()
 {
-    env = ic1 = ic2 = 0.0f;
+    env = luz = luzPico = luzMix = 0.0f;
+    lados = {};
+    haLado = false;
+    gV[0] = gV[1] = gVPasso[0] = gVPasso[1] = 0.0f;
     fase = 0.0;
     g = gPasso = kPasso = 0.0f;
     k = 0.25f;
-    tipoMix.setCurrentAndTargetValue (tipoAgora == passaBaixo ? 1.0f : 0.0f);
+    for (int t = 0; t < numTipos; ++t)
+        pesoTipo[(size_t) t].setCurrentAndTargetValue (t == tipoAgora ? 1.0f : 0.0f);
 }
 
 // A envolvente com que se comparam a entrada da fila e a do pedal (8 ms a subir, 150 a descer). Devolve a média do bloco.
@@ -3960,7 +3980,7 @@ void AutoWah::ouveGuitarra (const float* d, int n)
     aprendido = juce::jmin ((int) (4.0 * rate), aprendido + n);
 }
 
-void AutoWah::process (float* d, int n, bool on, const Ajustes& a)
+void AutoWah::process (float* d, float* side, int n, bool on, const Ajustes& a)
 {
     const bool estava = bypass.isActive();
     bypass.setOn (on);
@@ -3992,13 +4012,15 @@ void AutoWah::process (float* d, int n, bool on, const Ajustes& a)
     const float baseHz = juce::jlimit (50.0f, 4000.0f, a.baseHz), alcance = juce::jlimit (0.0f, 5.0f, a.alcance);
     const float limite = (float) rate * 0.45f;
     auto gPara = [this, limite] (float hz) { return std::tan (juce::MathConstants<float>::pi * juce::jmin (hz, limite) / (float) rate); };
-    const int tipo = a.tipo == passaBaixo ? passaBaixo : passaBanda;
+    const int tipo = juce::jlimit (0, numTipos - 1, a.tipo);
     if (! estava)
     {
         // A ligar: o filtro começa no ponto de repouso, sem deslizar de onde estava.
-        reset();
         tipoAgora = tipo;
-        tipoMix.setCurrentAndTargetValue (tipo == passaBaixo ? 1.0f : 0.0f);
+        reset();
+        misturaNow.setCurrentAndTargetValue (juce::jlimit (0.0f, 1.0f, a.mistura));
+        corNow.setCurrentAndTargetValue (juce::jlimit (0.0f, 1.0f, a.cor));
+        luzMix = a.controlo == fotocelula ? 1.0f : 0.0f;
         hzAgora = frequencia (0.0f, baseHz, alcance, a.desce);
         g = gPara (hzAgora);
         k = 1.0f / q;
@@ -4009,14 +4031,26 @@ void AutoWah::process (float* d, int n, bool on, const Ajustes& a)
     }
     lfoMix.setTargetValue (a.controlo == lfo ? 1.0f : 0.0f);
     const double passoFase = juce::jlimit (0.02, 20.0, (double) a.lfoHz) / rate;
+    if (tipo == vogal && pesoTipo[vogal].getCurrentValue() <= 0.0f)
+        for (auto& l : lados)   // os formantes estavam parados com restos de outra vez
+            l.v1[0] = l.v1[1] = l.v2[0] = l.v2[1] = 0.0f;
     tipoAgora = tipo;
-    tipoMix.setTargetValue (tipo == passaBaixo ? 1.0f : 0.0f);
+    for (int t = 0; t < numTipos; ++t)
+        pesoTipo[(size_t) t].setTargetValue (t == tipo ? 1.0f : 0.0f);
+    misturaNow.setTargetValue (juce::jlimit (0.0f, 1.0f, a.mistura));
+    corNow.setTargetValue (juce::jlimit (0.0f, 1.0f, a.cor));
+    // A Cor dobra os estados do filtro à medida da força com que se toca (a mesma com qualquer guitarra e com qualquer pedal antes).
+    const float forcaCor = 2.2f * forcaReferencia / (forca * ganhoAntes);
+    // A fotorresistência: a fechar vai como 1 / (1 + t), do que lá estava: depressa e depois devagar.
+    const float passoLuz = 8.0f / (3.0f * juce::jlimit (5.0f, 3000.0f, a.libertacaoMs) * 0.001f * (float) rate);
+    haLado = side != nullptr && (haLado || temLado (side, n));
     nivelNow.setTargetValue (juce::Decibels::decibelsToGain ((juce::jlimit (0.0f, 10.0f, a.nivel) - 5.0f) * 2.4f));
     const float sobe = 1.0f - std::exp (-1.0f / (juce::jlimit (0.5f, 200.0f, a.ataqueMs) * 0.001f * (float) rate));
     const float desceCoef = 1.0f - std::exp (-1.0f / (juce::jlimit (5.0f, 3000.0f, a.libertacaoMs) * 0.001f * (float) rate));
     qNow.setTargetValue (q);   // (v1.03) o Q desliza, com o ganho que o acompanha, e a frequência também
     baseNow.setTargetValue (baseHz);
-    float qAgora = qNow.getCurrentValue(), gBP = ganhoDoTipo (passaBanda, qAgora), gLP = ganhoDoTipo (passaBaixo, qAgora);
+    float qAgora = qNow.getCurrentValue(), gBP = ganhoDoTipo (passaBanda, qAgora), gLP = ganhoDoTipo (passaBaixo, qAgora),
+          gHP = ganhoDoTipo (passaAlto, qAgora), gVo = ganhoDoTipo (vogal, qAgora);
     for (int i = 0; i < n; ++i)
     {
         const float x = d[i];
@@ -4033,30 +4067,93 @@ void AutoWah::process (float* d, int n, bool on, const Ajustes& a)
         {
             // Os coeficientes de agora até daqui a 8 amostras, a direito.
             float ab = abertura (env * escala, a.sensibilidade);
+            if (ab >= luz)
+                luz = luzPico = ab;
+            else
+                luz = juce::jmax (ab, luz - passoLuz * luz * luz / juce::jmax (1.0e-3f, luzPico));
+            const float querLuz = a.controlo == fotocelula ? 1.0f : 0.0f;
+            luzMix = juce::jlimit (juce::jmin (luzMix, querLuz), juce::jmax (luzMix, querLuz), luzMix + (querLuz > luzMix ? 8.0f : -8.0f) / (0.05f * (float) rate));
+            if (luzMix > 0.0f)
+                ab += luzMix * (luz - ab);
             if (lm > 0.0f)
                 ab += lm * (0.5f - 0.5f * (float) std::cos (juce::MathConstants<double>::twoPi * fase) - ab);
             hzAgora = frequencia (ab, baseNow.isSmoothing() ? baseNow.skip (8) : baseHz, alcance, a.desce);
             gPasso = (gPara (hzAgora) - g) * 0.125f;
             kPasso = (1.0f / (qNow.isSmoothing() ? qNow.getCurrentValue() : q) - k) * 0.125f;
+            if (pesoTipo[vogal].isSmoothing() || tipo == vogal)
+            {
+                // A Frequência base leva as vogais todas para cima ou para baixo (a voz mais aguda ou mais grave); o Alcance, até que vogal chega.
+                const float percorre = ab * juce::jmin (1.0f, alcance * 0.4f), voz = std::sqrt (juce::jlimit (0.4f, 2.5f, baseHz / 350.0f));
+                for (int f = 0; f < 2; ++f)
+                {
+                    const float quer = gPara (voz * formante (f, a.desce ? 1.0f - percorre : percorre));
+                    if (gV[f] <= 0.0f)
+                        gV[f] = quer;
+                    gVPasso[f] = (quer - gV[f]) * 0.125f;
+                }
+            }
+            else
+                gV[0] = gV[1] = gVPasso[0] = gVPasso[1] = 0.0f;
         }
         if (qNow.isSmoothing())
         {
             qAgora = qNow.getNextValue();
             gBP = ganhoDoTipo (passaBanda, qAgora);
             gLP = ganhoDoTipo (passaBaixo, qAgora);
+            gHP = ganhoDoTipo (passaAlto, qAgora);
+            gVo = ganhoDoTipo (vogal, qAgora);
         }
         g += gPasso;
         k += kPasso;
         const float a1 = 1.0f / (1.0f + g * (g + k)), a2 = g * a1, a3 = g * a2;
-        const float v3 = x - ic2, v1 = a1 * ic1 + a2 * v3, v2 = ic2 + a2 * ic1 + a3 * v3;
-        ic1 = 2.0f * v1 - ic1;
-        ic2 = 2.0f * v2 - ic2;
-        const float t = tipoMix.getNextValue();
-        const float wet = nivelNow.getNextValue() * ((1.0f - t) * gBP * k * v1 + t * gLP * v2);
-        d[i] = x + bypass.next() * (wet - x);
+        gV[0] += gVPasso[0];
+        gV[1] += gVPasso[1];
+        const float pBP = pesoTipo[passaBanda].getNextValue(), pLP = pesoTipo[passaBaixo].getNextValue(), pHP = pesoTipo[passaAlto].getNextValue(),
+                    pVo = pesoTipo[vogal].getNextValue();
+        const float mist = misturaNow.getNextValue(), co = corNow.getNextValue(), nivel = nivelNow.getNextValue(), b = bypass.next();
+        // (o corte tira volume à ressonância: devolve-se)
+        const float kV = 1.0f / (3.0f + qAgora), sobeCor = 1.0f + 0.2f * co;
+        for (int c = 0; c < (haLado ? 2 : 1); ++c)
+        {
+            auto& l = lados[(size_t) c];
+            float& s = c == 0 ? d[i] : side[i];
+            const float xc = s;
+            const float v3 = xc - l.ic2, v1 = a1 * l.ic1 + a2 * v3, v2 = l.ic2 + a2 * l.ic1 + a3 * v3;
+            l.ic1 = 2.0f * v1 - l.ic1;
+            l.ic2 = 2.0f * v2 - l.ic2;
+            if (co > 0.0f)
+                l.ic1 = dobraBranda (l.ic1, co, forcaCor);
+            float wet = pBP * gBP * k * v1 + pLP * gLP * v2;
+            if (pHP > 0.0f)
+                wet += pHP * gHP * (xc - k * v1 - v2);
+            if (pVo > 0.0f)
+                for (int f = 0; f < 2; ++f)
+                {
+                    const float g1 = gV[f], h1 = 1.0f / (1.0f + g1 * (g1 + kV)), h2 = g1 * h1, h3 = g1 * h2;
+                    const float u3 = xc - l.v2[f], u1 = h1 * l.v1[f] + h2 * u3, u2 = l.v2[f] + h2 * l.v1[f] + h3 * u3;
+                    l.v1[f] = 2.0f * u1 - l.v1[f];
+                    l.v2[f] = 2.0f * u2 - l.v2[f];
+                    if (co > 0.0f)
+                        l.v1[f] = dobraBranda (l.v1[f], co, 0.5f * forcaCor);   // (os formantes ressoam mais)
+                    wet += pVo * gVo * (f == 0 ? 1.0f : 1.4f) * kV * u1;
+                }
+            wet *= nivel;
+            if (co > 0.0f)
+                wet *= sobeCor;
+            if (mist < 1.0f)
+                wet = xc + mist * (wet - xc);
+            s = xc + b * (wet - xc);
+        }
     }
-    juce::dsp::util::snapToZero (ic1);
-    juce::dsp::util::snapToZero (ic2);
+    float resto = 0.0f;
+    for (auto& l : lados)
+        for (float* v : { &l.ic1, &l.ic2, &l.v1[0], &l.v1[1], &l.v2[0], &l.v2[1] })
+        {
+            juce::dsp::util::snapToZero (*v);
+            if (&l == &lados[1])
+                resto = juce::jmax (resto, std::abs (*v));
+        }
+    haLado = haLado && resto > 1.0e-7f;
 }
 
 // Pitch
