@@ -1087,7 +1087,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     dcPasso = (float) (1.0 / (0.020 * sampleRate));
     dcX1 = dcY1 = dcMistura = 0.0f;
     boostGain.prepare (mono);
-    boostGain.setRampDurationSeconds (0.02);
+    boostGain.setRampDurationSeconds (0.035);   // (v1.23: eram 20 ms, e de 6 para 24 dB com blocos curtos ouvia-se um estalo)
     boostSat.reset (sampleRate, 0.05);
     boostSat.setCurrentAndTargetValue (0.0f);
     boostAdaa.reset (boostResiduoAntiderivada2);
