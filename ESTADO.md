@@ -29,7 +29,7 @@ feito e lançado. Nada decidido por fazer, a não ser:
   O «RAT Emissary» parece feito com um simulador de amp. **Não mexer sem ele dizer; não vender antes de resolver.**
 - A lista dos amps com uma linha por aparelho (mesma pasta + mesmo aparelho nos metadados: 634 → 74 linhas) ficou adiada por ele.
 
-## v1.23: dez pedais e a coluna melhorados (29/12/2026; por lançar, à espera de ele dizer)
+## v1.23: onze pedais e a coluna melhorados (29/12/2026; por lançar, à espera de ele dizer)
 
 - O que entrou está no LEIA-ME. **Por ouvir com guitarra**: o Ensemble, o Analógico com os filtros novos (é o único som guardado que muda a
   sério), a Dinâmica do Tremolo (toda recolhida até 3 dB abaixo da palhetada mais forte, de volta 15 dB abaixo) e a força do corte do Univibe
@@ -37,6 +37,8 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - O Univibe já tinha o circuito medido e o Tremolo já tinha Harmónico, Válvulas e Fotocélula (v1.12): o levantamento de 25/12 está gasto nisso.
 - Auto-wah, por ouvir: a Vogal (com que Q e Alcance fala melhor), a Cor e a Fotocélula. O volume do Passa-alto com o Sentido a descer fica 6 dB
   acima (em repouso deixa passar quase tudo).
+- **Compressor** (29/12, «melhora outro pedal, estuda o panorama»): cinco modos. **Por ouvir com guitarra**: a cor do FET e do Clássico (3.º
+  harmónico a −38 dB) e os agudos macios do Clássico.
 - **Auto-wah** (29/12, «é complicado de obter um bom som. dá para simplificar o layout?»): seis sons prontos, quatro botões, barra do filtro, o
   resto em «Mais». **Por ouvir com guitarra**: os seis sons (afinados por medidas, não de ouvido).
 - **Coluna** (29/12, «o que podes melhorar mais? procura a fundo, vê o que há de melhor e traz para aqui»): 2.º microfone, cortes, Altifalante,

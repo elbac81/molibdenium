@@ -5905,7 +5905,7 @@ namespace
     {
         Espec e;
         e.titulo = key;
-    if (key == "COMPRESSOR")   e = { "comp_on", { { "comp_sustain", "Sustain" }, { "comp_level", "Nível" },
+    if (key == "COMPRESSOR")   e = { "comp_on", { { "comp_modo", "Modo" }, { "comp_sustain", "Sustain" }, { "comp_level", "Nível" },
                                                                        { "comp_attack", "Ataque" }, { "comp_release", "Libertação" },
                                                                        { "comp_mix", "Mistura (em paralelo)" }, { "comp_filtro", "Filtro (graves)" },
                                                                        { "comp_ratio", "Razão" }, { "comp_tom", "Tom" } } };
@@ -7358,9 +7358,20 @@ void PainelPropriedades::resized()
                 wBotoes = juce::jmax (wBotoes, b->larguraPara() + juce::roundToInt (18.0f * k));
             }
         const int yS = juce::roundToInt (60.0f * k);
+        reducaoArea = {};
+        if (id == "COMPRESSOR")
+        {
+            // (v1.23) O modo numa fila, por baixo quanto comprime agora, e o Igualar volume no fundo.
+            seletor->setBounds (x0, juce::roundToInt (54.0f * k), largura, juce::roundToInt (44.0f * k));
+            reducaoArea = { x0, juce::roundToInt (102.0f * k), largura, juce::roundToInt (36.0f * k) };
+            for (auto& b : acoes)
+                b->setBounds (x0, juce::roundToInt (146.0f * k), wBotoes, juce::roundToInt (28.0f * k));
+        }
         const int hS = r.getHeight() - yS - juce::roundToInt (10.0f * k);
         const int wLivre = juce::jmax (40, largura - (wBotoes > 0 ? wBotoes + juce::roundToInt (8.0f * k) : 0));
-        if (seletor2 != nullptr && seletoresEmpilhados())
+        if (id == "COMPRESSOR")
+            ;   // (já está)
+        else if (seletor2 != nullptr && seletoresEmpilhados())
         {
             // (v1.12) Um por cima do outro: o primeiro com duas filas, o segundo com uma.
             seletor2->k = k;
@@ -7381,7 +7392,7 @@ void PainelPropriedades::resized()
         }
         else
             seletor->setBounds (x0, yS, wLivre, hS);
-        if (id != "LOOPER")
+        if (id != "LOOPER" && id != "COMPRESSOR")
         {
             // (v0.93) Só os botões à vista contam, e encolhem para caberem na altura do painel.
             const int gapB = juce::roundToInt (8.0f * k);

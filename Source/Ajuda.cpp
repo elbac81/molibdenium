@@ -178,6 +178,8 @@ namespace
 
             // Compressor
             { "comp_on", { "Liga e desliga o compressor.", "Turns the compressor on and off." } },
+            { "comp_modo", { "Limpo: o de sempre, não mexe no timbre. Ótico: macio, larga metade logo e o resto devagar; bom para arpejos e notas longas. FET: agarra o ataque num instante e ganha corpo; bom para funk e rock. Clássico: o aperto dos pedais de sempre, com o estalo da palheta à frente; bom para country e solos. Bandas: graves, médios e agudos cada um por si; o bordão deixa de baixar as cordas agudas.",
+                               "Clean: as before, does not change the tone. Optical: smooth, lets half go at once and the rest slowly; good for arpeggios and long notes. FET: grabs the attack in an instant and adds body; good for funk and rock. Classic: the squeeze of the well-known pedals, with the pick snap up front; good for country and leads. Bands: lows, mids and highs each on their own; the bass string stops pulling the treble strings down." } },
             { "comp_sustain", { "Quanto comprime: mais Sustain, notas mais iguais e mais longas.", "How much it compresses: more Sustain, more even and longer notes." } },
             { "comp_level", { "O volume à saída do compressor. O Igualar volume acerta-o por ti.", "The output volume of the compressor. Match volume sets it for you." } },
             { "comp_attack", { "Quanto tempo deixa passar o ataque da palheta antes de comprimir.", "How long it lets the pick attack through before compressing." } },

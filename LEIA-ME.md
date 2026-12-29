@@ -13,6 +13,11 @@ histórico do git. Ficam no programa de testes as opções que ele usava (`--map
 
 Pedido: «avança com o chorus e os outros todos» (Chorus, Univibe, Tremolo e Reverb). Os botões novos deixam de origem o som como estava.
 
+- **Compressor: cinco modos** («melhora outro pedal, estuda o panorama e traz o topo da tecnologia»; 29/12; `comp_modo`,
+  `Source/CompressorModos.h`): **Limpo** (o `fx::Compressor` de sempre, amostra a amostra), **Ótico**, **FET**, **Clássico** e **Bandas** (três
+  faixas, cortes a 220 e 1800 Hz). O seletor fica por baixo do nome; os oito botões valem em todos, à volta do que é natural em cada um (com
+  5 e 150 ms, o Ótico ataca em 10 ms, o FET em 0,3 ms e o Clássico em 8 ms). Fontes e medidas em `docs/dsp/10-compressor-v1.23.md`; testes em
+  `Testes/TesteCompressorModos.h` (`BactoneTeste --compressor-modos`).
 - **Auto-wah mais simples** («o autowah é complicado de obter um bom som. dá para simplificar o layout?»; 29/12): seis **sons prontos** no lugar
   do tipo de filtro (`sonsWah`: Funk, Quá-quá, Gordo, Ao contrário, Fala, Vaivém), quatro botões à vista (Sensibilidade, Frequência, Ressonância,
   Volume) e os outros oito em «Mais». A **barra** por cima mostra o filtro a mexer-se, com a marca da palhetada mais forte e a zona onde ela deve

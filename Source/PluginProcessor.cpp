@@ -1059,6 +1059,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("cab_cone", "Coluna Altifalante", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
     layout.add (ranged ("cab_sala", "Coluna Sala", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
     layout.add (ranged ("cab_dobra", "Coluna Dobra", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
+    // v1.23: os modos do Compressor (de origem o Limpo, o de sempre).
+    layout.add (choice ("comp_modo", "Compressor Modo", StringArray { "Limpo", String::fromUTF8 ("Ótico"), "FET", String::fromUTF8 ("Clássico"), "Bandas" }, 0));
     layout.add (ranged ("loop_saida", "Loop Desvanecer ao parar", { 0.0f, 10.0f, 0.1f }, 0.0f, "s"));
     layout.add (ranged ("reverb_graves", "Reverb Graves", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     return layout;
@@ -1302,7 +1304,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     tunerMute.setCurrentAndTargetValue (pTunerOn->load() > 0.5f ? 0.0f : 1.0f);
     pitchTracker.prepare (sampleRate);
 
-    compressor.prepare (sampleRate);
+    compressor.prepare (sampleRate, samplesPerBlock);
     graphicEq.prepare (sampleRate);
     graphicEqR.prepare (sampleRate);
     eqPosSoa = juce::jlimit (0, 2, (int) rawParam ("geq_pos")->load());
@@ -4395,11 +4397,11 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 break;
             case pCompressor:
                 igualarComp.antes (mono.getChannelPointer (0), numSamples);
-                compressor.process (mono.getChannelPointer (0), numSamples, pCompOn->load() > 0.5f,
-                                    pCompSustain->load(), pCompLevel->load(), rawParam ("comp_attack")->load(),
-                                    rawParam ("comp_release")->load(), rawParam ("comp_mix")->load() * 0.01f,
-                                    rawParam ("comp_filtro")->load(),
-                                    std::array<float, 5> { 0.0f, 4.0f, 8.0f, 12.0f, 20.0f }[(size_t) juce::jlimit (0, 4, (int) rawParam ("comp_ratio")->load())]);
+                compressor.process (mono.getChannelPointer (0), numSamples, pCompOn->load() > 0.5f, (int) rawParam ("comp_modo")->load(),
+                                    { pCompSustain->load(), pCompLevel->load(), rawParam ("comp_attack")->load(),
+                                      rawParam ("comp_release")->load(), rawParam ("comp_mix")->load() * 0.01f,
+                                      rawParam ("comp_filtro")->load(),
+                                      std::array<float, 5> { 0.0f, 4.0f, 8.0f, 12.0f, 20.0f }[(size_t) juce::jlimit (0, 4, (int) rawParam ("comp_ratio")->load())] });
                 {
                     // (v1.18) O Tom: uma inclinação à saída do pedal (agudos para um lado, graves para o outro, metade); só com o
                     // pedal ligado, e a 5 não mexe em nada (as prateleiras a 0 dB deixam o som tal e qual).
