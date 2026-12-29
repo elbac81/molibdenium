@@ -62,7 +62,11 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - No mesmo dia: os logótipos do Windows e do Mac nos botões de download (pedido dele) e a linha por baixo deixou de ficar colada
   («pluginMac»: o script da versão escrevia o texto todo de uma vez e comia a quebra de linha e a ligação).
 
-## v1.22 (28/12/2026; por lançar, à espera de ele dizer): delay e booster «de luxo»
+## v1.22, lançada a 29/12/2026 (ele disse «Sim» a «Lanço a 1.22?»): delay e booster «de luxo»
+
+Windows no site (n.º 118, execução «Versão» 52423309288). O site diz «New in 1.22». **Mac**: o fluxo «Mac» falhou outra vez por falta de
+máquina macOS e foi pedido de novo; ver no fim desta secção se o zip da 1.22 já foi enviado.
+
 
 Pedido dele: «quero um delay de luxo», «e booster de luxo»; escolheu os três de cada (Modulação, 2.ª cabeça e Hold; Voz, Tight e Cor) e
 depois disse «Não só em features. Estuda a fundo o que o pessoal anda a fazer e traz para aqui». O que se estudou (circuitos e medidas
