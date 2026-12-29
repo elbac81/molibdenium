@@ -193,12 +193,12 @@ juce::StringArray PedalDesenhado::paramsNaCara (const juce::String& id)
     // (v1.18) O «200 Hz Nudge» faltava aqui: na 1.16 e na 1.17 o botão existia e não aparecia na gaveta.
     if (id == "OCTAVER")   l.addArray ({ "oct_nudge", "oct_mode" });   // (13/12/2026: o Dry Cut saiu)
     if (id == "COMPRESSOR") l.addArray ({ "comp_filtro", "comp_ratio", "comp_tom" });   // (v1.08: sem «Todos os ajustes ›» não se chegava a ele)
-    if (id == "TREMOLO")   l.addArray ({ "trem_wave", "trem_sync", "trem_modo" });
+    if (id == "TREMOLO")   l.addArray ({ "trem_simetria", "trem_dinamica", "trem_wave", "trem_sync", "trem_modo" });
     // (v1.08, pedido do utilizador: «põe à vista») Existiam desde as v0.95 a v0.97 e só o «Todos os ajustes ›», que saiu, os mostrava.
     if (id == "DELAY")     l.addArray ({ "delay_mod", "delay_modrate", "delay_cabeca2_nivel", "delay_sync", "delay_tipo", "delay_cabeca2", "delay_hold" });   // (v1.22: o delay de luxo)
     if (id == "BOOST")     l.addArray ({ "boost_tight", "boost_cor", "boost_voz" });   // (v1.22: o booster de luxo)   // (v1.12: a Sincronia primeiro, nas pílulas; o Tipo no 2.º seletor)
-    if (id == "CHORUS")    l.addArray ({ "chorus_cor", "chorus_modo", "chorus_sync" });   // (v1.10 e v1.11)
-    if (id == "REVERB")    l.addArray ({ "reverb_tom", "reverb_duck", "reverb_width", "reverb_tensao", "reverb_oitava", "reverb_hold", "reverb_mode2", "reverb_bal" });
+    if (id == "CHORUS")    l.addArray ({ "chorus_cor", "chorus_lowcut", "chorus_modo", "chorus_sync" });   // (v1.10 e v1.11)
+    if (id == "REVERB")    l.addArray ({ "reverb_tom", "reverb_duck", "reverb_width", "reverb_tensao", "reverb_oitava", "reverb_hold", "reverb_mode2", "reverb_bal", "reverb_mod", "reverb_graves" });
     if (id == "BOOST")     l.insert (1, "boost_graves");
     // (v0.88) O Corte de agudos e o Brilho: sem «Todos os ajustes ›», só na gaveta se chega a eles.
     if (id == "OVERDRIVE") l.addArray ({ "od_hicut", "od_bright" });

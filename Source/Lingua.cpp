@@ -241,6 +241,8 @@ namespace
         { "Tom", "Tone" }, { "Velocidade", "Rate" }, { "Profundidade", "Depth" }, { "Ressonância", "Resonance" }, { "Andares", "Stages" }, { "Centro", "Center" }, { "Forma", "Shape" }, { "Estéreo", "Stereo" }, { "Corte", "Cut" },
         { "Onda", "Wave" }, { "Sincronia", "Sync" }, { "Controlo", "Control" }, { "Velocidade (livre)", "Rate (free)" }, { "Tempo (livre)", "Time (free)" }, { "Tempo", "Time" }, { "Alcance", "Range" }, { "Q", "Q" },
         { "Repetições", "Feedback" }, { "Mistura", "Mix" }, { "Difusão", "Diffusion" }, { "Tipo", "Type" }, { "Tamanho", "Size" },
+        // (v1.23) Chorus, Tremolo e Reverb.
+        { "Ensemble", "Ensemble" }, { "Simetria", "Symmetry" }, { "Dinâmica", "Dynamics" },
         // (v1.22) O delay e o booster de luxo.
         { "Ritmo", "Rate" }, { "2.ª cabeça", "2nd head" }, { "Nível da 2.ª", "2nd level" }, { "Hold (segurar)", "Hold" },
         { "Desligada", "Off" }, { "Colcheia pontuada (3/4)", "Dotted eighth (3/4)" }, { "Tercina (2/3)", "Triplet (2/3)" },
@@ -823,6 +825,9 @@ namespace
         // v0.27
         { "Reverb Pré-atraso", "Reverb Pre-delay" }, { "Reverb Amortecimento", "Reverb Damping" },
         { "Reverb Shimmer", "Reverb Shimmer" }, { "Reverb Intervalo do shimmer", "Reverb Shimmer Interval" },
+        // (v1.23)
+        { "Chorus Corte de graves", "Chorus Low Cut" }, { "Tremolo Simetria", "Tremolo Symmetry" }, { "Tremolo Dinâmica", "Tremolo Dynamics" },
+        { "Reverb Modulação", "Reverb Modulation" }, { "Reverb Graves", "Reverb Bass" },
         // (v1.22) O delay e o booster de luxo.
         { "Delay Modulação", "Delay Modulation" }, { "Delay Ritmo da modulação", "Delay Modulation Rate" }, { "Delay 2.ª cabeça", "Delay 2nd Head" },
         { "Delay Nível da 2.ª cabeça", "Delay 2nd Head Level" }, { "Delay Hold", "Delay Hold" },

@@ -5823,7 +5823,8 @@ namespace
                                           { "peq_high_gain", "Agudos" }, { "peq_lp", "Passa-baixo (no máximo: desligado)" } } };
     }
     else if (key == "TREMOLO")      e = { "trem_on", { { "trem_modo", "Modo" }, { "trem_wave", "Onda" }, { "trem_sync", "Sincronia" },
-                                                                       { "trem_rate", "Velocidade (livre)" }, { "trem_depth", "Profundidade" } } };
+                                                                       { "trem_rate", "Velocidade (livre)" }, { "trem_depth", "Profundidade" },
+                                                                       { "trem_simetria", "Simetria" }, { "trem_dinamica", "Dinâmica" } } };
     else if (key == "DELAY")        e = { "delay_on", { { "delay_sync", "Sincronia" }, { "delay_tipo", "Tipo" }, { "delay_time", "Tempo (livre)" }, { "delay_fb", "Repetições" },
                                                                         { "delay_mix", "Mistura" }, { "delay_age", "Fita" },
                                                                         { "delay_lowcut", "Corte de graves" }, { "delay_highcut", "Corte de agudos" },
@@ -5836,9 +5837,10 @@ namespace
                                                                          { "reverb_predelay", "Pré-atraso extra" }, { "reverb_tom", "Tom" },
                                                                          { "reverb_duck", "Ducking" }, { "reverb_tensao", "Tensão (mola)" }, { "reverb_oitava", "Shimmer" },
                                                                          { "reverb_width", "Largura" }, { "reverb_mode2", "2.º modo" },
-                                                                         { "reverb_bal", "Equilíbrio (1.º · 2.º)" } } };
+                                                                         { "reverb_bal", "Equilíbrio (1.º · 2.º)" },
+                                                                         { "reverb_mod", "Modulação" }, { "reverb_graves", "Graves" } } };
     else if (key == "CHORUS")       e = { "chorus_on", { { "chorus_modo", "Modo" }, { "chorus_sync", "Sincronia" }, { "chorus_rate", "Velocidade (livre)" }, { "chorus_depth", "Profundidade" },
-                                                                         { "chorus_cor", "Cor" }, { "chorus_mix", "Mistura" } } };
+                                                                         { "chorus_cor", "Cor" }, { "chorus_lowcut", "Corte de graves" }, { "chorus_mix", "Mistura" } } };
     else if (key == "SINTETIZADOR") e = { "synth_on", { { "synth_wave", "Onda" }, { "synth_pos", "Posição" },
                                                                         { "synth_mix", "Mistura" }, { "synth_filter", "Filtro" },
                                                                         { "synth_reso", "Ressonância" }, { "synth_env", "Envelope" },
@@ -6182,15 +6184,15 @@ void PainelPropriedades::mostra (const juce::String& novo)
         passosArp = std::make_unique<PassosArpejo> (proc);
         addAndMakeVisible (*passosArp);
     }
-    if (id == "ARPEJO" || id == "DELAY")
+    if (id == "ARPEJO" || id == "DELAY" || id == "REVERB")
     {
         // (v1.22: também o Delay) Se os botões não chegam aos 44 px, vão a duas páginas e este botão troca de uma para a outra.
         paginaArp = std::make_unique<PilulaTexto> (juce::String::fromUTF8 ("MAIS ›"));
         paginaArp->botao = true;
-        paginaArp->setComponentID (id == "DELAY" ? "delay_pagina:" : "arp_pagina:");
+        paginaArp->setComponentID (id == "DELAY" ? "delay_pagina:" : id == "REVERB" ? "reverb_pagina:" : "arp_pagina:");
         paginaArp->onClick = [this]
         {
-            auto& vista = id == "DELAY" ? paginaDelayVista : paginaArpVista;
+            auto& vista = id == "DELAY" ? paginaDelayVista : id == "REVERB" ? paginaReverbVista : paginaArpVista;
             vista = 1 - vista;
             resized();
             repaint();
@@ -6210,7 +6212,7 @@ void PainelPropriedades::mostra (const juce::String& novo)
     {
         auto* par = param (pid.toRawUTF8());
         if (par == nullptr || feitos.contains (pid) || pid == onParam || (id == "PEDAL NAM" && ! mostraNoPedalNam (pid))
-            || (pid == "reverb_tensao" && ! reverbNoModo (3)) || (pid == "reverb_oitava" && ! reverbNoModo (5)) || (pid == "chorus_cor" && ! chorusLargo())
+            || (pid == "reverb_tensao" && ! reverbNoModo (3)) || (pid == "reverb_oitava" && ! reverbNoModo (5)) || ((pid == "chorus_cor" || pid == "chorus_lowcut") && ! chorusLargo())
             || (pid == "reverb_bal" && ! reverbComDois()))   // (v1.12) o Equilíbrio só com um 2.º modo
             return;
         feitos.add (pid);
@@ -7229,7 +7231,7 @@ void PainelPropriedades::resized()
             const bool cabem = (float) a.getWidth() / (float) knobs.size() - 22.0f >= 44.0f;
             // (v1.22) No Delay a 1.ª página são os nove de sempre; na 2.ª, a Modulação e a 2.ª cabeça.
             const size_t primeiros = id == "DELAY" ? 9 : 8;
-            const int vista = id == "DELAY" ? paginaDelayVista : paginaArpVista;
+            const int vista = id == "DELAY" ? paginaDelayVista : id == "REVERB" ? paginaReverbVista : paginaArpVista;
             paginaArp->setVisible (! cabem);
             if (! cabem && knobs.size() > primeiros)
             {
