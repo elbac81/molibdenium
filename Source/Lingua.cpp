@@ -356,6 +356,7 @@ namespace
         // --- v0.34: Flanger, Auto-wah, Pitch e Slicer ---
         { "Sentido", "Direction" }, { "Sensibilidade", "Sensitivity" }, { "Frequência", "Frequency" },
         { "Funk", "Funk" }, { "Ótico", "Optical" },
+        { "-1", "-1" }, { "0", "0" }, { "+1", "+1" },   // (a oitava do Synth: uma lista)
         { "Vapor", "Vapor" }, { "Aurora", "Aurora" }, { "Veludo", "Velvet" }, { "Vidro", "Glass" }, { "Coro", "Choir" },
         { "Nebulosa", "Nebula" }, { "Marés", "Tides" }, { "Orquestra", "Orchestra" }, { "Câmara", "Chamber" }, { "Máquina de cordas", "String machine" },
         { "Arcos escuros", "Dark bows" }, { "Pizzicato", "Pizzicato" }, { "Harpa", "Harp" }, { "Piano elétrico", "Electric piano" }, { "Piano digital", "Digital piano" },
