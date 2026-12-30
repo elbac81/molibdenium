@@ -1120,6 +1120,9 @@ namespace fx
             // fila (a do ouveGuitarra deste bloco) e filtra o som que lhe chega. Em frente do amp fica como sempre.
             bool pelaGuitarra = false;
             float mistura = 1.0f;          // (v1.23) 0 só o direto, 1 só o filtro (o de sempre)
+            // (v1.26) Volume estável: o pedal compara o que entra com o que sai (como o ouvido as pesa, em ~0,4 s) e acerta-se sozinho. O
+            // filtro muda 5 a 7 dB conforme se toca (um riff abafado ou um acorde). O Nível passa a contar a partir daí.
+            bool estavel = false;
             float cor = 0.0f;              // (v1.23) a ressonância satura (0 limpa, a de sempre): mais garganta e menos assobio
         };
         // (v1.23) fotocelula: a palheta, mas pela luz de uma fotorresistência: abre com ela e fecha depressa ao princípio e devagar no
@@ -1168,6 +1171,13 @@ namespace fx
         std::array<Lado, 2> lados;   // o meio e o lado
         bool haLado = false;
         float gV[2] {}, gVPasso[2] {}, luz = 0.0f, luzPico = 0.0f, luzMix = 0.0f;
+        // (v1.26) O Volume estável: a energia do que entra e do que sai, já com os agudos a pesar mais, e o ganho que as iguala.
+        struct Ouvido
+        {
+            float hp = 0.0f, hpAntes = 0.0f, alto = 0.0f, altoAntes = 0.0f, energia = 0.0f;
+        };
+        Ouvido ouveEntra, ouveSai;
+        float ganhoEstavel = 1.0f, estavelMix = 0.0f;
         juce::SmoothedValue<float> lfoMix;   // 0 = a palheta, 1 = o LFO (passagem de 50 ms)
         double fase = 0.0;
     };

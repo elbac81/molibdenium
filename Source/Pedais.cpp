@@ -4287,6 +4287,8 @@ void AutoWah::reset()
     haLado = false;
     gV[0] = gV[1] = gVPasso[0] = gVPasso[1] = 0.0f;
     fase = 0.0;
+    ouveEntra = ouveSai = {};
+    ganhoEstavel = 1.0f;
     g = gPasso = kPasso = 0.0f;
     k = 0.25f;
     for (int t = 0; t < numTipos; ++t)
@@ -4367,6 +4369,7 @@ void AutoWah::process (float* d, float* side, int n, bool on, const Ajustes& a)
         misturaNow.setCurrentAndTargetValue (juce::jlimit (0.0f, 1.0f, a.mistura));
         corNow.setCurrentAndTargetValue (juce::jlimit (0.0f, 1.0f, a.cor));
         luzMix = a.controlo == fotocelula ? 1.0f : 0.0f;
+        estavelMix = a.estavel ? 1.0f : 0.0f;
         hzAgora = frequencia (0.0f, baseHz, alcance, a.desce);
         g = gPara (hzAgora);
         k = 1.0f / q;
@@ -4395,6 +4398,19 @@ void AutoWah::process (float* d, float* side, int n, bool on, const Ajustes& a)
     const float desceCoef = 1.0f - std::exp (-1.0f / (juce::jlimit (5.0f, 3000.0f, a.libertacaoMs) * 0.001f * (float) rate));
     qNow.setTargetValue (q);   // (v1.03) o Q desliza, com o ganho que o acompanha, e a frequência também
     baseNow.setTargetValue (baseHz);
+    // O Volume estável: um passa-alto a 100 Hz e +4 dB acima dos 1,5 kHz, perto de como o ouvido pesa o volume (BS.1770).
+    const float cHp = std::exp (-juce::MathConstants<float>::twoPi * 100.0f / (float) rate), cAlto = std::exp (-juce::MathConstants<float>::twoPi * 1500.0f / (float) rate);
+    const float kEnergia = 1.0f - std::exp (-1.0f / (0.4f * (float) rate)), kGanho = 1.0f - std::exp (-1.0f / (0.12f * (float) rate)), passoEstavel = 1.0f / (0.05f * (float) rate);
+    const auto pesa = [cHp, cAlto, kEnergia] (Ouvido& o, float x)
+    {
+        o.hp = cHp * (o.hp + x - o.hpAntes);
+        o.hpAntes = x;
+        o.alto = cAlto * (o.alto + o.hp - o.altoAntes);
+        o.altoAntes = o.hp;
+        const float y = o.hp + 0.58f * o.alto;
+        o.energia += kEnergia * (y * y - o.energia);
+    };
+    const bool comEstavel = a.estavel || estavelMix > 0.0f;
     float qAgora = qNow.getCurrentValue(), gBP = ganhoDoTipo (passaBanda, qAgora), gLP = ganhoDoTipo (passaBaixo, qAgora),
           gHP = ganhoDoTipo (passaAlto, qAgora), gVo = ganhoDoTipo (vogal, qAgora);
     for (int i = 0; i < n; ++i)
@@ -4460,6 +4476,14 @@ void AutoWah::process (float* d, float* side, int n, bool on, const Ajustes& a)
         const float mist = misturaNow.getNextValue(), co = corNow.getNextValue(), nivel = nivelNow.getNextValue(), b = bypass.next();
         // (o corte tira volume à ressonância: devolve-se)
         const float kV = 1.0f / (3.0f + qAgora), sobeCor = 1.0f + 0.2f * co;
+        if (comEstavel)
+        {
+            estavelMix = a.estavel ? juce::jmin (1.0f, estavelMix + passoEstavel) : juce::jmax (0.0f, estavelMix - passoEstavel);
+            // Só com som que se ouça: no silêncio o ganho fica onde estava. Até 9 dB para cada lado.
+            const float quer = ouveEntra.energia > 1.0e-8f && ouveSai.energia > 1.0e-10f
+                                   ? juce::jlimit (0.355f, 2.82f, std::sqrt (ouveEntra.energia / ouveSai.energia)) : ganhoEstavel;
+            ganhoEstavel += kGanho * (quer - ganhoEstavel);
+        }
         for (int c = 0; c < (haLado ? 2 : 1); ++c)
         {
             auto& l = lados[(size_t) c];
@@ -4484,11 +4508,22 @@ void AutoWah::process (float* d, float* side, int n, bool on, const Ajustes& a)
                         l.v1[f] = dobraBranda (l.v1[f], co, 0.5f * forcaCor);   // (os formantes ressoam mais)
                     wet += pVo * gVo * (f == 0 ? 1.0f : 1.4f) * kV * u1;
                 }
-            wet *= nivel;
             if (co > 0.0f)
                 wet *= sobeCor;
+            const float semNivel = wet;
+            wet *= nivel;
             if (mist < 1.0f)
                 wet = xc + mist * (wet - xc);
+            if (comEstavel)
+            {
+                const float tudo = mist < 1.0f ? xc + mist * (semNivel - xc) : semNivel;
+                if (c == 0)
+                {
+                    pesa (ouveEntra, xc);
+                    pesa (ouveSai, tudo);
+                }
+                wet += estavelMix * (ganhoEstavel * nivel * tudo - wet);
+            }
             s = xc + b * (wet - xc);
         }
     }
