@@ -11,6 +11,15 @@ histórico do git. Ficam no programa de testes as opções que ele usava (`--map
 
 ## Novidades da v1.26 (por lançar)
 
+- **Slicer** (30/12): seis sons prontos (`sonsSlicer`), cada um com o seu padrão de acentos; **Filtro** (o passo fechado desce um passa-baixo dos 18 kHz aos
+  220 Hz em vez de calar), **Balanço** (até à tercina) e **Volume estável** (`fx::VolumeIgual`, o mesmo do Auto-wah, mas pelas partes mais fortes: igualar a
+  média punha os ataques altos de mais). Antes, os padrões espaçados subiam 2,6 dB e o Crescendo descia 6. Tudo desligado de origem: os sons guardados
+  não mudam. Duas páginas no ecrã. Testes: `Testes/TesteSlicerSons.h` (`--slicer`).
+- **Outboard com Volume estável** (`outb1_estavel`, no menu da unidade; `VolumeIgual`, devagar para não desfazer a compressão, até 18 dB). Entra ligado numa
+  unidade vazia; nos sons guardados fica desligado.
+- **O peso de cada parte** (`getPartesDaCarga`): no menu do medidor do DSP, em média; o medidor continua a mostrar o pior bloco.
+- **Automática pelas falhas** (`verificaCarga`): três segundos com blocos fora de tempo, em dez, descem um degrau; antes só contava a média.
+- **CPU alto**: o aviso propõe baixar a qualidade um degrau (antes, só a poupança, que não mexe nos modelos).
 - **Qualidade** (pedido do utilizador, 30/12: «como num jogo se definem os gráficos»): uma escolha só, nas Opções e a tocar no medidor do DSP.
   Automática (de origem), Baixa (1x, A2 Lite, poupança), Média (2x, Lite), Alta (2x, Full), Máxima (4x, Full), cada uma com o peso previsto dos modelos
   carregados neste PC (`setQualidade`, `cargaDaQualidade`). Mudar só uma das peças no menu do amp dá «A minha». É do PC, não do preset.

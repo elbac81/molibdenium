@@ -6251,10 +6251,11 @@ namespace
     else if (key == "FLANGER")      e = { "flanger_on", { { "flanger_sync", "Sincronia (lento: jato)" }, { "flanger_rate", "Velocidade (livre)" },
                                                                           { "flanger_depth", "Profundidade" }, { "flanger_fb", "Realimentação" },
                                                                           { "flanger_delay", "Atraso" }, { "flanger_mix", "Mistura" } } };
-    else if (key == "SLICER")       e = { "slicer_on", { { "slicer_div", "Divisão" }, { "slicer_pattern", "Padrão" },
-                                                                         { "slicer_depth", "Profundidade" }, { "slicer_smooth", "Suavidade" },
-                                                                         { "slicer_forma", "Forma" }, { "slicer_estereo", "Estéreo" }, { "slicer_duty", "Duração" },
-                                                                         { "slicer_ao_tocar", "Recomeça ao tocar" }, { "slicer_meu", "Meu padrão" } } };
+    else if (key == "SLICER")       e = { "slicer_on", { { "slicer_div", "Divisão" }, { "slicer_depth", "Profundidade" },   // (v1.26: a 1.ª página são os quatro primeiros)
+                                                                         { "slicer_filtro", "Filtro" }, { "slicer_balanco", "Balanço" },
+                                                                         { "slicer_pattern", "Padrão" }, { "slicer_forma", "Forma" }, { "slicer_smooth", "Suavidade" },
+                                                                         { "slicer_duty", "Duração" }, { "slicer_estereo", "Estéreo" },
+                                                                         { "slicer_ao_tocar", "Recomeça ao tocar" }, { "slicer_estavel", "Volume estável" }, { "slicer_meu", "Meu padrão" } } };
     else if (key == "PARAM EQ")
     {
         e = { "peq_on", { // (v1.23) Três páginas: os ganhos ao lado da curva; onde fica cada coisa; e o que mexe em tudo.
@@ -6648,15 +6649,15 @@ void PainelPropriedades::mostra (const juce::String& novo)
         curvaViva = std::make_unique<CurvaViva> (proc);
         addAndMakeVisible (*curvaViva);
     }
-    if (id == "ARPEJO" || id == "DELAY" || id == "REVERB" || id == "AUTO-WAH" || id == "PARAM EQ" || id == "SINTETIZADOR")
+    if (id == "ARPEJO" || id == "DELAY" || id == "REVERB" || id == "AUTO-WAH" || id == "PARAM EQ" || id == "SINTETIZADOR" || id == "SLICER")
     {
         // (v1.22: também o Delay) Se os botões não chegam aos 44 px, vão a duas páginas e este botão troca de uma para a outra.
         paginaArp = std::make_unique<PilulaTexto> (juce::String::fromUTF8 ("MAIS ›"));
         paginaArp->botao = true;
-        paginaArp->setComponentID (id == "DELAY" ? "delay_pagina:" : id == "REVERB" ? "reverb_pagina:" : id == "AUTO-WAH" ? "awah_pagina:" : id == "SINTETIZADOR" ? "synth_pagina:" : id == "PARAM EQ" ? "peq_pagina:" : "arp_pagina:");
+        paginaArp->setComponentID (id == "DELAY" ? "delay_pagina:" : id == "REVERB" ? "reverb_pagina:" : id == "AUTO-WAH" ? "awah_pagina:" : id == "SINTETIZADOR" ? "synth_pagina:" : id == "SLICER" ? "slicer_pagina:" : id == "PARAM EQ" ? "peq_pagina:" : "arp_pagina:");
         paginaArp->onClick = [this]
         {
-            auto& vista = id == "DELAY" ? paginaDelayVista : id == "REVERB" ? paginaReverbVista : id == "AUTO-WAH" ? paginaWahVista : id == "SINTETIZADOR" ? paginaSynthVista : id == "PARAM EQ" ? paginaEqVista : paginaArpVista;
+            auto& vista = id == "DELAY" ? paginaDelayVista : id == "REVERB" ? paginaReverbVista : id == "AUTO-WAH" ? paginaWahVista : id == "SINTETIZADOR" ? paginaSynthVista : id == "SLICER" ? paginaSlicerVista : id == "PARAM EQ" ? paginaEqVista : paginaArpVista;
             vista = (vista + 1) % (id == "PARAM EQ" || id == "ARPEJO" ? 3 : 2);
             resized();
             repaint();
@@ -6702,13 +6703,13 @@ void PainelPropriedades::mostra (const juce::String& novo)
         }
         // A primeira lista curta em pílulas (a voz); as outras são seletores rotativos (cabem).
         // (v0.91: o modo e os díodos do Overdrive têm mais posições, mas continuam nos seletores)
-        if ((eVoz (par) || pid == "od_voice") && id != "ARPEJO" && id != "LOOPER" && id != "AUTO-WAH" && id != "SINTETIZADOR" && vozParam.isEmpty())
+        if ((eVoz (par) || pid == "od_voice") && id != "ARPEJO" && id != "LOOPER" && id != "AUTO-WAH" && id != "SINTETIZADOR" && id != "SLICER" && vozParam.isEmpty())
         {
             vozParam = pid;
             return;
         }
         // (13/12/2026, pedido do utilizador) A 2.ª lista curta num seletor como o do modo, e não num botão.
-        if ((eVoz (par) || pid == "od_diode") && id != "LOOPER" && id != "AUTO-WAH" && id != "SINTETIZADOR" && id != "EQ" && id != "ARPEJO" && seletor2Param.isEmpty()
+        if ((eVoz (par) || pid == "od_diode") && id != "LOOPER" && id != "AUTO-WAH" && id != "SINTETIZADOR" && id != "EQ" && id != "ARPEJO" && id != "SLICER" && seletor2Param.isEmpty()
             && dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (vozParam)) != nullptr)
         {
             seletor2Param = pid;
@@ -6718,6 +6719,8 @@ void PainelPropriedades::mostra (const juce::String& novo)
         k->fader = id == "EQ";   // (v0.85) as bandas do EQ são faders de consola
         k->onRightClick = midiMenu;
         k->setTooltip (ajuda::parametro (pid));
+        if (pid == "slicer_pattern")   // escolher um padrão feito sai do «Meu padrão»
+            k->onChange = [this] { escreveParam ("slicer_meu", 0.0f); };
         addAndMakeVisible (*k);
         knobs.push_back (std::move (k));
     };
@@ -7141,6 +7144,15 @@ void PainelPropriedades::refazVozes()
         seletor->onEscolhe = [this] (int i) { proc.aplicaSomSynth (i); };
         addAndMakeVisible (*seletor);
     }
+    if (id == "SLICER" && ! compacto)   // (v1.26) o mesmo; os padrões feitos estão em «MAIS ›»
+    {
+        seletor = std::make_unique<SeletorRotativo>();
+        for (const auto& som : BactoneProcessor::sonsSlicer())
+            seletor->nomes.add (som.nome);
+        seletor->escolhido = proc.somSlicerAgora();
+        seletor->onEscolhe = [this] (int i) { proc.aplicaSomSlicer (i); };
+        addAndMakeVisible (*seletor);
+    }
     if (id == "AUTO-WAH" && ! compacto)
     {
         seletor = std::make_unique<SeletorRotativo>();
@@ -7484,8 +7496,8 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
             seletor->repaint();
         }
     }
-    if ((id == "SINTETIZADOR" || id == "ARPEJO") && seletor != nullptr)
-        if (const int som = id == "ARPEJO" ? proc.somArpAgora() : proc.somSynthAgora(); seletor->escolhido != som)
+    if ((id == "SINTETIZADOR" || id == "ARPEJO" || id == "SLICER") && seletor != nullptr)
+        if (const int som = id == "SLICER" ? proc.somSlicerAgora() : id == "ARPEJO" ? proc.somArpAgora() : proc.somSynthAgora(); seletor->escolhido != som)
         {
             seletor->escolhido = som;
             seletor->repaint();
@@ -7983,10 +7995,10 @@ void PainelPropriedades::resized()
             vistos.push_back (kn.get());
         if (paginaArp != nullptr)
         {
-            const bool cabem = id != "ARPEJO" && id != "AUTO-WAH" && id != "SINTETIZADOR" && id != "PARAM EQ" && (float) a.getWidth() / (float) knobs.size() - 22.0f >= 44.0f;
+            const bool cabem = id != "ARPEJO" && id != "AUTO-WAH" && id != "SINTETIZADOR" && id != "SLICER" && id != "PARAM EQ" && (float) a.getWidth() / (float) knobs.size() - 22.0f >= 44.0f;
             // (v1.22) No Delay a 1.ª página são os nove de sempre; na 2.ª, a Modulação e a 2.ª cabeça.
-            const size_t primeiros = id == "DELAY" ? 9 : id == "AUTO-WAH" || id == "SINTETIZADOR" ? 4 : 8;
-            const int vista = id == "DELAY" ? paginaDelayVista : id == "REVERB" ? paginaReverbVista : id == "AUTO-WAH" ? paginaWahVista : id == "SINTETIZADOR" ? paginaSynthVista : id == "PARAM EQ" ? paginaEqVista : paginaArpVista;
+            const size_t primeiros = id == "DELAY" ? 9 : id == "AUTO-WAH" || id == "SINTETIZADOR" || id == "SLICER" ? 4 : 8;
+            const int vista = id == "DELAY" ? paginaDelayVista : id == "REVERB" ? paginaReverbVista : id == "AUTO-WAH" ? paginaWahVista : id == "SINTETIZADOR" ? paginaSynthVista : id == "SLICER" ? paginaSlicerVista : id == "PARAM EQ" ? paginaEqVista : paginaArpVista;
             paginaArp->setVisible (! cabem);
             if (! cabem && knobs.size() > primeiros)
             {
@@ -8007,6 +8019,13 @@ void PainelPropriedades::resized()
                     paginaArp->setBounds (faixa.removeFromRight (wP).withSizeKeepingCentre (wP, juce::roundToInt (28.0f * k)));
                     faixa.removeFromRight (juce::roundToInt (8.0f * k));
                     passosArp->setBounds (faixa);
+                }
+                else if (passosSlicer != nullptr)
+                {
+                    auto faixa = passosSlicer->getBounds();
+                    paginaArp->setBounds (faixa.removeFromRight (wP).withSizeKeepingCentre (wP, juce::roundToInt (28.0f * k)));
+                    faixa.removeFromRight (juce::roundToInt (8.0f * k));
+                    passosSlicer->setBounds (faixa);
                 }
                 else   // (o Delay: no canto de cima, à direita, por cima dos botões)
                     paginaArp->setBounds (direita.getRight() - wP, juce::roundToInt (5.0f * k), wP, juce::roundToInt (26.0f * k));
@@ -10603,6 +10622,8 @@ bool StageView::poePedal (const juce::String& id)
         proc.aplicaSomArp (0);
     if (id == "SINTETIZADOR" && proc.synthDeOrigem())
         proc.aplicaSomSynth (1);   // (v1.25) entra no Lead
+    if (id == "SLICER" && proc.slicerDeOrigem())
+        proc.aplicaSomSlicer (0);
     if (id == "AUTO-WAH" && proc.wahDeOrigem())   // (v1.23) entra logo com um som que se use
         proc.aplicaSomWah (0);
     proc.setNaFila (id, true);
@@ -10926,6 +10947,23 @@ namespace
         }
         if (agora == BactoneProcessor::aMinha)
             menu.addItem (StageView::idDaQualidade + agora, T ("A minha (escolhida no menu do amp)"), false, true);
+        // O que gasta cada parte agora, em média (o medidor do DSP mostra o pior bloco).
+        if (const float total = p.getCargaMedia(); total > 0.005f)
+        {
+            const auto partes = p.getPartesDaCarga();
+            const juce::String nomesP[] { "Amp", N ("Pedal NAM"), "Outboard", T ("Coluna") };
+            float resto = total;
+            juce::StringArray linha;
+            for (size_t q = 0; q < partes.size(); ++q)
+            {
+                resto -= partes[q];
+                if (partes[q] >= 0.005f)
+                    linha.add (nomesP[q] + " " + juce::String (juce::roundToInt (partes[q] * 100.0f)) + " %");
+            }
+            linha.add (T ("Pedais") + " " + juce::String (juce::jmax (0, juce::roundToInt (resto * 100.0f))) + " %");
+            menu.addSectionHeader (T ("AGORA, EM MÉDIA: {p} %").replace ("{p}", juce::String (juce::roundToInt (total * 100.0f))));
+            menu.addItem (StageView::idDaQualidade + 9, linha.joinIntoString ("  "), false, false);
+        }
         menu.addSeparator();
         juntaInterruptor (menu, StageView::idDaPoupanca, T ("Poupança de CPU (portáteis)"), poupanca);
     }
@@ -11083,8 +11121,16 @@ std::vector<juce::File> StageView::capturasDoOutboard (int unidade) const
 // Carrega a captura e liga a unidade (como o pedal NAM).
 static bool poeOutboard (BactoneProcessor& proc, int unidade, const juce::File& f, juce::String& erro)
 {
+    const bool vazia = proc.getOutboardFile (unidade) == juce::File();
     if (! proc.loadOutboard (unidade, f, erro))
         return false;
+    // (v1.26) Numa unidade vazia entra com o Volume estável: ouve-se a cor do aparelho, e não o volume dele.
+    if (auto* par = proc.params.getParameter (BactoneProcessor::outboardParam (unidade, "estavel")); par != nullptr && vazia && par->getValue() < 0.5f)
+    {
+        par->beginChangeGesture();
+        par->setValueNotifyingHost (1.0f);
+        par->endChangeGesture();
+    }
     if (auto* par = proc.params.getParameter (BactoneProcessor::outboardParam (unidade, "on")); par != nullptr && par->getValue() < 0.5f)
     {
         par->beginChangeGesture();
@@ -11134,6 +11180,7 @@ StageView::Menu StageView::outboardMenu (int unidade)
             niveis.addItem (nivelDoMenu + db, (db > 0 ? "+" : "") + juce::String (db) + " dB", true, std::abs (agora - (float) db) < 1.0f);
         resultado.menu.addSubMenu (T ("Nível"), niveis);
     }
+    juntaInterruptor (resultado.menu, 2, T ("Volume estável"), proc.params.getRawParameterValue (BactoneProcessor::outboardParam (unidade, "estavel"))->load() > 0.5f);
     constexpr int primeira = 100, maximo = 60;
     for (int i = 0; i < juce::jmin (maximo, (int) lista.size()); ++i)
         resultado.menu.addItem (primeira + i, lista[(size_t) i].getFileNameWithoutExtension(), true, lista[(size_t) i] == atual);
@@ -11145,6 +11192,11 @@ StageView::Menu StageView::outboardMenu (int unidade)
     {
         if (escolha == 1)
             proc.clearOutboard (unidade);
+        else if (escolha == 2)
+        {
+            const auto pid = BactoneProcessor::outboardParam (unidade, "estavel");
+            setParam (pid.toRawUTF8(), proc.params.getRawParameterValue (pid)->load() > 0.5f ? 0.0f : 1.0f);
+        }
         else if (escolha >= nivelDoMenu - 12 && escolha <= nivelDoMenu + 12)
             setParam (BactoneProcessor::outboardParam (unidade, "level").toRawUTF8(), 5.0f + (float) (escolha - nivelDoMenu) / 2.4f);
         else if (escolha == 14)
@@ -14748,7 +14800,8 @@ void StageView::verificaPrimeiraVez (double segundos)
 bool StageView::notaCarga (float carga)
 {
     cargaAltaSeguida = carga >= 0.8f ? cargaAltaSeguida + 1 : 0;
-    if (cargaAltaSeguida < 40 || layout.poupanca || layout.poupancaSugerida)
+    const int qual = proc.getQualidade();
+    if (cargaAltaSeguida < 40 || (qual == BactoneProcessor::baixa && layout.poupanca) || layout.poupancaSugerida)
         return false;
     layout.poupancaSugerida = true;   // uma vez só
     layout.grava (layoutFile);
@@ -14757,16 +14810,19 @@ bool StageView::notaCarga (float carga)
         onSugerePoupanca();
         return true;
     }
+    // (v1.26) O degrau abaixo do de agora; a Automática já desceu o que podia, por isso vai para a Baixa.
+    const bool pesam = proc.cargaDaQualidade (BactoneProcessor::alta) > proc.cargaDaQualidade (BactoneProcessor::media) + 1.0e-6;
+    const int nova = pesam && (qual == BactoneProcessor::alta || qual == BactoneProcessor::maxima || qual == BactoneProcessor::aMinha) ? BactoneProcessor::media
+                                                                                                                                      : BactoneProcessor::baixa;
     juce::Component::SafePointer<StageView> safe (this);
     juce::AlertWindow::showOkCancelBox (juce::MessageBoxIconType::QuestionIcon, T ("CPU alto"),
-                                        T ("O processador está acima de 80 % há algum tempo e o som pode estalar. Ligar a poupança de CPU? "
-                                           "(O Overdrive passa à Qualidade Leve, o Fuzz à Normal, a Mola usa um tanque só e o ecrã repinta menos vezes. "
-                                           "Muda-se no menu Estilo.)"),
-                                        T ("Ligar"), T ("Agora não"), this,
-                                        juce::ModalCallbackFunction::create ([safe] (int r)
+                                        T ("O processador está acima de 80 % há algum tempo e o som pode estalar. Baixar a qualidade? "
+                                           "Muda-se quando quiseres, a tocar no medidor do DSP."),
+                                        T ("Qualidade: {q}").replace ("{q}", nomeDaQualidade (nova)), T ("Agora não"), this,
+                                        juce::ModalCallbackFunction::create ([safe, nova] (int r)
                                         {
                                             if (r == 1 && safe != nullptr)
-                                                safe->setPoupanca (true);
+                                                safe->setQualidade (nova);
                                         }));
     return true;
 }

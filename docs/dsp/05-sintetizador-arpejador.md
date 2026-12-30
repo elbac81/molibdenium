@@ -100,3 +100,9 @@ O «Tom» passa a ser o corte do filtro.
 - **S6.** Pad de acordes: usar o NNLS do arpejador para um pad polifónico. Entra com ~150 a 200 ms, por isso só para sons lentos.
 
 O S1 e o S6 é que precisam de ser ouvidos com guitarra para afinar. Os outros medem-se aqui com a guitarra sintética dos testes.
+
+## 30/12/2026: os silêncios do Synth nas palhetadas abafadas
+
+Num riff abafado (74 e 147 Hz) o Synth cala-se ~70 ms em cada palhetada, à espera de uma altura certa. Experimentou-se pedir menos certeza quando a nota é a
+de antes (pouco ou nada muda) e perguntar só se o som condiz com a nota de antes (calado de 32 para 23 a 27 % do tempo, mas as notas erradas sobem de 5,8
+para 8,5 a 10,8 %). Ficou como estava: nos primeiros 50 ms a palhetada abafada ainda não tem altura.

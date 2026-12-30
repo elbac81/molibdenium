@@ -20,8 +20,18 @@ namespace novidades
     {
         static const std::vector<Versao> l {
             { "1.26", {
+                { "Slicer novo: seis sons prontos com acentos, Filtro (os passos escurecem em vez de calar), Balanço e Volume estável.",
+                  "New Slicer: six ready-made sounds with accents, Filter (steps go dark instead of quiet), Swing and Steady volume." },
                 { "Qualidade como nos jogos: Automática, Baixa, Média, Alta ou Máxima, com o que cada uma gasta no teu PC. Nas Opções, ou a tocar no medidor do DSP.",
                   "Quality like in a game: Automatic, Low, Medium, High or Maximum, with what each one costs on your PC. In Options, or tap the DSP meter." },
+                { "Outboard com Volume estável, no menu de cada unidade: ouves a cor do aparelho e não o volume dele, com qualquer Drive. Liga-se sozinho ao pores uma captura numa unidade vazia.",
+                  "Outboard with Steady volume, in each unit's menu: you hear the unit's colour, not its loudness, at any Drive. It turns itself on when you load a capture into an empty unit." },
+                { "Ao tocar no medidor do DSP vês o que gasta cada parte: amp, pedal NAM, outboard, coluna e pedais.",
+                  "Tap the DSP meter to see what each part costs: amp, NAM pedal, outboard, cabinet and pedals." },
+                { "A qualidade Automática passa a descer também quando o som falha, mesmo com o processador folgado em média.",
+                  "Automatic quality now also steps down when the sound drops out, even if the processor looks free on average." },
+                { "Quando o processador não chega, o programa propõe baixar a qualidade.",
+                  "When the processor can't keep up, the program offers to lower the quality." },
                 { "Modelos NAM mais leves nos processadores sem AVX2, com o mesmo som.",
                   "Lighter NAM models on processors without AVX2, with the same sound." },
                 { "Auto-wah com Volume estável: o pedal fica ao volume da guitarra, seja num riff abafado, num acorde ou num solo. Os seis sons prontos já o trazem ligado; os teus sons guardados ficam como estavam.",

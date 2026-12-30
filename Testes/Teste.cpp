@@ -1311,6 +1311,7 @@ namespace
 #include "TesteSynth.h"
 #include "TesteArp.h"
 #include "TesteWahEstavel.h"
+#include "TesteSlicerSons.h"
 #include "TesteCustoNam.h"
 #include "TesteNamRapido.h"
 #include "TesteCaptura.h"
@@ -1707,6 +1708,19 @@ int main (int argc, char** argv)
     if (argc >= 2 && juce::String (argv[1]) == "--automatico")
     {
         testaAutomatico (sr, bloco);
+        return falhas == 0 ? 0 : 1;
+    }
+    // BactoneTeste --outboard-som (v1.26).
+    if (argc >= 2 && juce::String (argv[1]) == "--outboard-som")
+    {
+        testaOutboard (sr, bloco);
+        testaOutboardNoEcra (sr, bloco);
+        return falhas == 0 ? 0 : 1;
+    }
+    // BactoneTeste --slicer (v1.26).
+    if (argc >= 2 && juce::String (argv[1]) == "--slicer")
+    {
+        testaSlicerSons (sr, bloco);
         return falhas == 0 ? 0 : 1;
     }
     // BactoneTeste --wah (v1.26).
@@ -3208,6 +3222,9 @@ int main (int argc, char** argv)
                     auto* s = e->getStageView();
                     auto& aspeto = s->getMenuLook();
                     // (--menu-amp: o de MAIS OPÇÕES; --menu-linha: o do botão direito num modelo da lista, com --lista-nam)
+                    if (qual == "--menu-qualidade")   // (com som a passar, para se ver o que gasta cada parte)
+                        if (auto* pr = dynamic_cast<BactoneProcessor*> (editor->getAudioProcessor()))
+                            processaFrase (*pr, pr->getSampleRate(), 256);
                     auto menu = qual == "--menu-qualidade" ? s->menuDaQualidade().menu : qual == "--menu-amp" ? s->ampMenu (0, true).menu
                               : qual == "--menu-linha" && s->getNamPanel() != nullptr ? s->getNamPanel()->menuDaLinha (0) : s->styleMenu().menu;
                     struct Linha { const juce::PopupMenu::Item* item; int h; };
@@ -11952,6 +11969,7 @@ int main (int argc, char** argv)
             testaSynth (sr, bloco);
             testaArp (sr, bloco);
             testaWahEstavel (sr, bloco);
+            testaSlicerSons (sr, bloco);
         }
 
         {
@@ -17431,6 +17449,7 @@ int main (int argc, char** argv)
         for (const auto& [id, v] : { std::pair<const char*, float> { "amp", 1.0f }, { "od_on", 1.0f }, { "delay_on", 1.0f }, { "od_drive", 7.5f }, { "slicer_on", 1.0f } })
             liga (ref, id, v);
         ref.setNaFila ("TREMOLO", false);
+        ref.aplicaSomSlicer (0);   // (v1.26: o poePedal põe-lhe um som pronto)
         ref.setNaFila ("SLICER", true);
         ref.prepareToPlay (sr, bloco);
         const auto somRef = processaFrase (ref, sr, bloco);
@@ -17463,8 +17482,8 @@ int main (int argc, char** argv)
                      sugerido.toRawUTF8(), (int) gravou, (int) limpo, (int) alterado, (int) numero, (double) dif, filasMeu.toRawUTF8(),
                      (int) outroIntacto, (int) substituido, (int) caixa, (int) concerto);
         verifica (sugerido == juce::String::fromUTF8 ("Brit 59 · Overdrive + Delay"), "patch: o nome sugerido é o modelo do canal e os pedais ligados");
-        verifica (gravou && dif == 0.0f && filasMeu == "EQ,CHORUS,SLICER,DELAY,REVERB",
-                  "patch: gravar e voltar a carregar dá o mesmo som, amostra a amostra, e os mesmos pedais nas filas");
+        verifica (gravou && dif < 1.0e-6f && filasMeu == "EQ,CHORUS,SLICER,DELAY,REVERB",
+                  "patch: gravar e voltar a carregar dá o mesmo som (a menos de -120 dB: os valores vão em texto) e os mesmos pedais nas filas");
         verifica (numero && outroIntacto && substituido, "patch: gravar como novo não estraga outro com o mesmo nome; substituir só muda esse");
         verifica (limpo && alterado, "patch: o indicador de alterado liga depois de mexer e desliga ao gravar");
         verifica (caixa && concerto, "patch: Ctrl+S abre a caixa com o nome sugerido (e Substituir num patch do utilizador); no Live mode não");

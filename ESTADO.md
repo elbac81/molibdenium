@@ -7,7 +7,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 ## Onde está (30/12/2026)
 
 - **1.25 lançada** (Windows, Mac e site). **1.26 no `main`, por lançar** (só quando ele disser): Volume estável do Auto-wah, Synth nos graves abafados,
-  escolha da Qualidade (Automática a Máxima, nas Opções e no medidor do DSP) e motor NAM sem AVX2 8 a 9 % mais leve.
+  Slicer (seis sons, Filtro, Balanço, Volume estável), Volume estável do Outboard, a Automática desce também com as falhas, aviso de CPU alto, o peso de cada parte no menu do DSP, escolha da Qualidade (Automática a Máxima, nas Opções e no medidor do DSP) e motor NAM sem AVX2 8 a 9 % mais leve.
 - **HS1 (sem AVX2)**: com a 1.24 marcava 76 % de DSP, já em poupança (NAM no amp e no outboard, Octaver, EQ, Delay). À espera do número com a 1.25,
   do bloco da placa e de saber se há estalos. Dividir por núcleos ficou de fora (docs/dsp/12). O caminho leve para ele: Qualidade Média ou Baixa.
 - Por ouvir por ele: se o Synth se cala nas palhetadas abafadas (sem nota 12 % do tempo, antes 5,5 %).

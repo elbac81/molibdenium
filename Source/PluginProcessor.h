@@ -216,6 +216,11 @@ public:
     void aplicaSomArp (int indice);
     int somArpAgora() const;
     bool arpDeOrigem() const;
+    // (v1.26) Os do Slicer.
+    static const std::vector<SomWah>& sonsSlicer();
+    void aplicaSomSlicer (int indice);
+    int somSlicerAgora() const;
+    bool slicerDeOrigem() const;
     // (v1.25) Os do Synth.
     static const std::vector<SomWah>& sonsSynth();
     void aplicaSomSynth (int indice);
@@ -322,7 +327,10 @@ public:
     static constexpr float cargaAlta = 0.75f;
     static constexpr float gateLimiarMax = -62.0f;   // o máximo do botão do gate (dB)
     static constexpr float cargaFolga = 0.5f;
-    bool verificaCarga (float carga, bool calado = true);
+    // (v1.26) falhou: neste segundo houve blocos que passaram do tempo. Com a média em baixo o som estala na mesma por causa dos piores
+    // blocos: com 'falhasParaDescer' segundos desses em dez, desce também.
+    static constexpr int falhasParaDescer = 3;
+    bool verificaCarga (float carga, bool calado = true, bool falhou = false);
     int getEsperaSubir() const { return esperaSubir; }
     // (v1.23) O que os modelos carregados devem gastar neste PC (parte de um núcleo), pelo custo medido em cada um, com
     // o teto e o Full / Lite dados. Ao carregar um modelo que não caiba em 'cargaFolga', o automático desce logo, antes
@@ -525,6 +533,10 @@ public:
     // um estalido), a taxa de amostragem e o tamanho do último bloco.
     struct Carga { float media = 0.0f, pico = 0.0f; int estouros = 0; double taxa = 0.0; int bloco = 0; };
     Carga getCarga();   // lê e repõe o pico
+    // (v1.26) O que gasta cada parte, em média (parte do tempo de cada bloco); os pedais são o resto da cargaMedia.
+    enum Parte { parteAmp = 0, partePedalNam, parteOutboard, parteColuna, numPartes };
+    std::array<float, numPartes> getPartesDaCarga() const;
+    float getCargaMedia() const { return cargaMedia.load(); }
 
     // Poupança de CPU (v0.34, para portáteis): uma preferência do programa (Estilo › Poupança de
     // CPU, guardada no Palco.json), não do preset. Ligada: a Qualidade do Overdrive e do Fuzz fica
@@ -892,7 +904,10 @@ private:
         juce::File ficheiro;                                   // com o capturaLock
         std::atomic<bool> a2 { false }, lite { false };
         std::atomic<double> custo { 0.0 };                     // o do Full a 1x (v1.23)
-        std::atomic<float>* on = nullptr, *drive = nullptr, *mix = nullptr, *level = nullptr;
+        std::atomic<float>* on = nullptr, *drive = nullptr, *mix = nullptr, *level = nullptr, *estavel = nullptr;
+        fx::VolumeIgual igual;                                 // (v1.26) o Volume estável
+        float estavelMix = 0.0f;
+        std::vector<float> entrou;
     };
     std::array<Outboard, numOutboards> outboards;
     void processaOutboards (float* d, int numSamples);
@@ -928,6 +943,9 @@ private:
     // Pedais
     // A carga do áudio (ver getCarga): escrita na thread de áudio, lida pela janela.
     struct MedeCarga;
+    struct MedeParte;
+    std::array<juce::int64, numPartes> partesGasto {};   // (só na thread de áudio)
+    std::array<std::atomic<float>, numPartes> partesMedia {};
     std::atomic<float> cargaMedia { 0.0f }, cargaPico { 0.0f };
     std::atomic<bool> poupanca { false };
     int qualidadeEfetiva (const std::atomic<float>* q) const { return poupanca.load (std::memory_order_relaxed) ? 0 : (int) q->load(); }
@@ -1075,6 +1093,8 @@ private:
     std::atomic<int> cargaBlocos { 0 };        // blocos tocados (parado, a carga é antiga)
     std::atomic<float> picoDoAutomatico { 0.0f };
     int blocosVistos = 0;
+    int estourosVistos = 0;                    // (v1.26) as falhas de áudio já contadas pelo automático
+    unsigned falhasRecentes = 0;               // um bit por segundo, o de agora à direita
     // Subir quando os modelos passam a gastar menos CPU: esquece o que o automático aprendeu com o motor de antes.
     static constexpr int versaoDoMotorNam = 3;   // 2: v1.04, NamWaveNetRapido.cpp; 3: v1.26, os pesos repetidos
     int aprendidoSessoes = 0;       // em quantas sessões o automático teve de descer neste PC (até 2; v1.03)

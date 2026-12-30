@@ -193,3 +193,9 @@ Nas medidas sintéticas (`--oitava-medidas`) o Clássico ganha no bend da oitava
 nos estalos, e perde algum corpo (77 % em vez de 81–92 % abaixo de 1,2 f0) e no legato sintético (12 →
 16 % de janelas más); o ataque da oitava acima do Clássico passou de 22 para 41 ms (o filtro de banda
 espera pelos detetores). O CPU do Clássico sobe de 0,13 % para ~1,4 % de um núcleo (os detetores).
+
+## 30/12/2026: a oitava acima por sub-bandas (ERB-PS2) contra a nossa
+
+Protótipo em Python (60 a 100 bandas ERB, 2.ª e 3.ª ordem, três larguras) contra a voz de agora (saltos + `VozDoAcorde`), com quatro gravações de guitarra
+direta. Energia fora das notas certas nos acordes sustentados: a nossa −17 dB, as sub-bandas −5 a −8. Semelhança com o ideal (a entrada lida ao dobro da
+velocidade) nos primeiros 100 ms: acordes 0,78 contra 0,60 a 0,67; notas soltas empatadas. **Não trocar.**

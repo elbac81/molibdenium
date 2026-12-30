@@ -206,6 +206,7 @@ BactoneProcessor::BactoneProcessor()
         o.drive = params.getRawParameterValue (outboardParam (u, "drive"));
         o.mix = params.getRawParameterValue (outboardParam (u, "mix"));
         o.level = params.getRawParameterValue (outboardParam (u, "level"));
+        o.estavel = params.getRawParameterValue (outboardParam (u, "estavel"));
     }
 
     pDelayOn   = raw ("delay_on");
@@ -1016,6 +1017,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (knob ("outb1_drive", "Outboard 1 Drive", 5.0f));
     layout.add (ranged ("outb1_mix", "Outboard 1 Mistura", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));
     layout.add (knob ("outb1_level", juce::String::fromUTF8 ("Outboard 1 Nível").toRawUTF8(), 5.0f));
+    layout.add (toggle ("outb1_estavel", juce::String::fromUTF8 ("Outboard 1 Volume estável").toRawUTF8(), false));   // v1.26 (ao pôr uma captura numa unidade vazia, liga-se)
+    layout.add (toggle ("outb2_estavel", juce::String::fromUTF8 ("Outboard 2 Volume estável").toRawUTF8(), false));
     layout.add (toggle ("outb2_on", "Outboard 2", false));
     layout.add (knob ("outb2_drive", "Outboard 2 Drive", 5.0f));
     layout.add (ranged ("outb2_mix", "Outboard 2 Mistura", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));
@@ -1049,6 +1052,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // v1.23: o Phaser com o varrimento medido, o vibrato e o sem fim; o passo a passo do Slicer; a Desafinação e o filtro de 24 dB do
     // Sintetizador; o Ataque e a Desafinação do Octaver; o Looper ao contrário, com desgaste e a desvanecer. De origem, tudo como antes.
     layout.add (choice ("phaser_modo", "Phaser Modo", phaserModoNames, 0));
+    layout.add (ranged ("slicer_filtro", "Slicer Filtro", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));   // v1.26, os três: a 0 e desligado, o som de antes
+    layout.add (ranged ("slicer_balanco", juce::String::fromUTF8 ("Slicer Balanço").toRawUTF8(), { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
+    layout.add (toggle ("slicer_estavel", juce::String::fromUTF8 ("Slicer Volume estável").toRawUTF8(), false));
     layout.add (toggle ("slicer_meu", juce::String::fromUTF8 ("Slicer Meu padrão").toRawUTF8(), false));
     for (int i = 1; i <= 16; ++i)
         layout.add (choice (("slicer_p" + juce::String (i)).toRawUTF8(), "Slicer Passo " + juce::String (i), slicerPassoNames, i % 2 == 1 ? 0 : 3));
@@ -1109,6 +1115,9 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     samplesPerBlock = juce::jmax (1, samplesPerBlock);   // um anfitrião estranho pode dizer 0
     prepared = true;
     cargaMedia = 0.0f;
+    partesGasto.fill (0);
+    for (auto& p : partesMedia)
+        p = 0.0f;
     cargaPico = 0.0f;
     cargaEstouros = 0;
     currentSampleRate = sampleRate;
@@ -1282,7 +1291,12 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
             o.captura.prepare (sampleRate, samplesPerBlock);
     }
     for (auto& o : outboards)
+    {
         o.motor.prepare (sampleRate, samplesPerBlock);
+        o.igual.prepare (sampleRate, 0.0f, 0.5f, 18.0f, 3.0f);   // (a média de 3 s: devagar, para não desfazer a compressão do aparelho)
+        o.estavelMix = 0.0f;
+        o.entrou.assign ((size_t) samplesPerBlock, 0.0f);
+    }
     odParalelo.assign ((size_t) juce::jmax (1, samplesPerBlock), 0.0f);
     pedalLatency = latenciaPedais();
     updateLatency();
@@ -2499,7 +2513,25 @@ void BactoneProcessor::processaOutboards (float* d, int numSamples)
         // O Drive empurra o aparelho (2,4 dB por ponto) e o Nível desce o mesmo: muda a cor, não o volume.
         const float drive = juce::jlimit (0.0f, 10.0f, o.drive->load());
         const float nivel = juce::jlimit (0.0f, 10.0f, o.level->load()) - (drive - 5.0f);
-        o.motor.process (d, numSamples, o.on->load() > 0.5f, drive, 5.0f, nivel, fx::Overdrive::captura, 5.0f, 0, e);
+        const bool ligada = o.on->load() > 0.5f;
+        // (v1.26) O Volume estável: a unidade fica ao volume do que lhe chega, com qualquer Drive; o Nível conta a partir daí.
+        const bool estavel = ligada && o.estavel->load() > 0.5f && o.captura.temModelo() && numSamples <= (int) o.entrou.size();
+        const bool conta = (estavel || o.estavelMix > 0.0f) && numSamples <= (int) o.entrou.size();
+        if (conta)
+            std::copy (d, d + numSamples, o.entrou.begin());
+        o.motor.process (d, numSamples, ligada, drive, 5.0f, nivel, fx::Overdrive::captura, 5.0f, 0, e);
+        if (! conta)
+        {
+            o.estavelMix = 0.0f;
+            continue;
+        }
+        const float semNivel = juce::Decibels::decibelsToGain (-2.4f * (juce::jlimit (0.0f, 10.0f, o.level->load()) - 5.0f)), passo = (float) (1.0 / (0.05 * currentSampleRate));
+        for (int i = 0; i < numSamples; ++i)
+        {
+            o.estavelMix = estavel ? juce::jmin (1.0f, o.estavelMix + passo) : juce::jmax (0.0f, o.estavelMix - passo);
+            o.igual.ouve (o.entrou[(size_t) i], d[i] * semNivel);
+            d[i] *= 1.0f + o.estavelMix * (o.igual.ganho() - 1.0f);
+        }
     }
 }
 
@@ -2802,19 +2834,26 @@ void BactoneProcessor::timerCallback()
     if (! toca || isNonRealtime() || NamModel::custoDeTeste.load() >= 0.0)
         return;
     ajustaAoPc();   // ligar o pedal NAM ou uma unidade do outboard também pesa
-    verificaCarga (cargaMedia.load(), pico < 0.003f);
+    const int estouros = cargaEstouros.load();
+    const bool falhou = estouros > 0 && estouros != estourosVistos;   // (o prepareToPlay põe a conta a zero)
+    estourosVistos = estouros;
+    verificaCarga (cargaMedia.load(), pico < 0.003f, falhou);
 }
 
-bool BactoneProcessor::verificaCarga (float carga, bool calado)
+bool BactoneProcessor::verificaCarga (float carga, bool calado, bool falhou)
 {
     // Só mexe com um modelo a tocar e com algum automático ligado.
     int teto = namTetoAuto.load();
     bool lite = namA2Lite.load();
     // Acima de 100 % o som já está a falhar: conta a dobrar (desce em 2 s, não em 3).
     cargaAltaSegundos = carga > cargaAlta ? cargaAltaSegundos + (carga > 1.0f ? 2 : 1) : 0;
-    if (cargaAltaSegundos >= 3)
+    falhasRecentes = ((falhasRecentes << 1) | (falhou ? 1u : 0u)) & 0x3ffu;   // os últimos dez segundos
+    if (falhou)
+        folgaSegundos = 0;
+    if (cargaAltaSegundos >= 3 || juce::countNumberOfBits (falhasRecentes) >= falhasParaDescer)
     {
         cargaAltaSegundos = folgaSegundos = 0;
+        falhasRecentes = 0;
         if (! degrauAbaixo (teto, lite))
             return false;
         if (subiuNesta)   // a subida não chegou a servir: a próxima espera mais
@@ -4020,6 +4059,67 @@ bool BactoneProcessor::arpDeOrigem() const
     return true;
 }
 // (v1.25) Os sons prontos do Synth. A Mistura é de quem toca: mudá-la não tira o som escolhido.
+// (v1.26) Os sons prontos do Slicer: cada um traz o seu padrão, com acentos (no «Meu padrão»), e o Volume estável. A Divisão e a Profundidade são de quem
+// toca: mudá-las não tira o som escolhido.
+const std::vector<BactoneProcessor::SomWah>& BactoneProcessor::sonsSlicer()
+{
+    // Os passos: A cheio, m meio, f fraco, . mudo.
+    auto som = [] (const char* nome, float divisao, const char* passos, float forma, float suavidade, float duracao, float estereo, float filtro, float balanco)
+    {
+        static constexpr const char* ids[] { "slicer_p1", "slicer_p2", "slicer_p3", "slicer_p4", "slicer_p5", "slicer_p6", "slicer_p7", "slicer_p8",
+                                             "slicer_p9", "slicer_p10", "slicer_p11", "slicer_p12", "slicer_p13", "slicer_p14", "slicer_p15", "slicer_p16" };
+        SomWah s { juce::String::fromUTF8 (nome), { { "slicer_div", divisao }, { "slicer_depth", 100.0f }, { "slicer_forma", forma }, { "slicer_smooth", suavidade },
+                                                    { "slicer_duty", duracao }, { "slicer_estereo", estereo }, { "slicer_filtro", filtro },
+                                                    { "slicer_balanco", balanco }, { "slicer_estavel", 1.0f }, { "slicer_ao_tocar", 1.0f } } };
+        for (int i = 0; i < 16; ++i)
+            s.valores.push_back ({ ids[i], passos[i] == 'A' ? 0.0f : passos[i] == 'm' ? 1.0f : passos[i] == 'f' ? 2.0f : 3.0f });
+        s.valores.push_back ({ "slicer_meu", 1.0f });
+        return s;
+    };
+    //                                            div.  passos              forma suav.  dur.    est.   filtro bal.
+    static const std::vector<SomWah> lista { som ("Trance",   4.0f, "A.m.A.mmA.m.Am.m", 0.0f,  3.0f, 100.0f, 25.0f,  0.0f,  0.0f),
+                                             som ("Galope",   4.0f, "A.mmA.mmA.mmA.mm", 1.0f,  2.0f,  90.0f,  0.0f, 20.0f,  0.0f),
+                                             som ("Máquina",  4.0f, "AmmmAmmmAmmmAmAm", 0.0f,  1.5f,  45.0f,  0.0f,  0.0f,  0.0f),
+                                             som ("Balanço",  2.0f, "AmAmAmAmAmAmAmAm", 1.0f,  4.0f, 100.0f,  0.0f, 30.0f, 80.0f),
+                                             som ("Maré",     2.0f, "A.A.A.A.A.A.A.A.", 2.0f, 15.0f, 100.0f, 40.0f, 50.0f,  0.0f),
+                                             som ("Sombra",   4.0f, "A..A..A.A..A..A.", 1.0f,  8.0f, 100.0f, 20.0f, 85.0f,  0.0f) };
+    return lista;
+}
+void BactoneProcessor::aplicaSomSlicer (int indice)
+{
+    if (indice < 0 || indice >= (int) sonsSlicer().size())
+        return;
+    for (const auto& [id, v] : sonsSlicer()[(size_t) indice].valores)
+        if (auto* p = params.getParameter (id))
+        {
+            p->beginChangeGesture();
+            p->setValueNotifyingHost (p->convertTo0to1 (v));
+            p->endChangeGesture();
+        }
+}
+int BactoneProcessor::somSlicerAgora() const
+{
+    for (int i = 0; i < (int) sonsSlicer().size(); ++i)
+    {
+        bool este = true;
+        for (const auto& [id, v] : sonsSlicer()[(size_t) i].valores)
+            if (const juce::String s (id); este && s != "slicer_div" && s != "slicer_depth")
+                este = std::abs (params.getParameter (id)->getValue() - params.getParameter (id)->convertTo0to1 (v)) < 0.004f;
+        if (este)
+            return i;
+    }
+    return -1;
+}
+bool BactoneProcessor::slicerDeOrigem() const
+{
+    if (std::abs (params.getParameter ("slicer_pattern")->getValue() - params.getParameter ("slicer_pattern")->getDefaultValue()) > 0.004f)
+        return false;
+    for (const auto& [id, v] : sonsSlicer().front().valores)
+        if (std::abs (params.getParameter (id)->getValue() - params.getParameter (id)->getDefaultValue()) > 0.004f)
+            return false;
+    return true;
+}
+
 const std::vector<BactoneProcessor::SomWah>& BactoneProcessor::sonsSynth()
 {
     auto som = [] (const char* nome, float onda, float mistura, float filtro, float reso, float env, float ataque, float queda, float sustem, float sub, float desafina, float polos)
@@ -4440,6 +4540,11 @@ struct BactoneProcessor::MedeCarga
         const double orcamento = (double) amostras / juce::jmax (1.0, proc.currentSampleRate);
         const float carga = (float) (gasto / orcamento);
         proc.cargaMedia.store (proc.cargaMedia.load() + 0.05f * (carga - proc.cargaMedia.load()));
+        for (size_t p = 0; p < proc.partesGasto.size(); ++p)
+        {
+            const float parte = (float) (juce::Time::highResolutionTicksToSeconds (std::exchange (proc.partesGasto[p], 0)) / orcamento);
+            proc.partesMedia[p].store (proc.partesMedia[p].load() + 0.05f * (parte - proc.partesMedia[p].load()));
+        }
         if (carga > proc.cargaPico.load())
             proc.cargaPico.store (carga);
         if (carga > 1.0f)
@@ -4451,6 +4556,23 @@ struct BactoneProcessor::MedeCarga
     int amostras;
     juce::int64 inicio;
 };
+
+// (v1.26) O mesmo para uma parte da cadeia, a somar durante o bloco.
+struct BactoneProcessor::MedeParte
+{
+    MedeParte (BactoneProcessor& p, Parte q) : gasto (p.partesGasto[(size_t) q]), inicio (juce::Time::getHighResolutionTicks()) {}
+    ~MedeParte() { gasto += juce::Time::getHighResolutionTicks() - inicio; }
+    juce::int64& gasto;
+    juce::int64 inicio;
+};
+
+std::array<float, BactoneProcessor::numPartes> BactoneProcessor::getPartesDaCarga() const
+{
+    std::array<float, numPartes> r {};
+    for (size_t p = 0; p < r.size(); ++p)
+        r[p] = partesMedia[p].load();
+    return r;
+}
 
 BactoneProcessor::Carga BactoneProcessor::getCarga()
 {
@@ -4956,6 +5078,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 float* d = mono.getChannelPointer (0);
                 const bool on = rawParam ("nam_on")->load() > 0.5f;
                 igualarNam.antes (d, numSamples);
+                const MedeParte mede (*this, partePedalNam);
                 pedalNam.process (d, numSamples, on, rawParam ("nam_drive")->load(), valor ("nam_tone", 5.0f, 0.005f),
                                   rawParam ("nam_level")->load(), fx::Overdrive::captura, 5.0f, 0, e);
                 if (igualarNam.depois (d, numSamples, on, getSampleRate()))
@@ -5255,7 +5378,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
             }
             slicer.process (mono.getChannelPointer (0), chorusSide.getWritePointer (0), numSamples, v ("slicer_on") > 0.5f,
                             slicerPassoHz (hostBpmNow), meuPadrao ? fx::Slicer::meu : (int) v ("slicer_pattern"), v ("slicer_depth") * 0.01f, v ("slicer_smooth"),
-                            (int) v ("slicer_forma"), numOut >= 2 ? v ("slicer_estereo") * 0.01f : 0.0f, v ("slicer_duty") * 0.01f);
+                            (int) v ("slicer_forma"), numOut >= 2 ? v ("slicer_estereo") * 0.01f : 0.0f,
+                            { v ("slicer_duty") * 0.01f, v ("slicer_filtro") * 0.01f, v ("slicer_balanco") * 0.01f, v ("slicer_estavel") > 0.5f });
             slicerPasso = slicer.isActive() ? slicer.getPasso() : -1;
         }
         else
@@ -5360,10 +5484,11 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         std::fill (d, d + numSamples, 0.0f);
         namBlocosDormidos.fetch_add (1, std::memory_order_relaxed);
     }
-    const bool modelo = dormir || processNam (d, numSamples, amp);
+    const bool modelo = dormir || [&] { const MedeParte mede (*this, parteAmp); return processNam (d, numSamples, amp); }();
     bool modeloSaindo = false;
     if (saindo >= 0)
     {
+        const MedeParte mede (*this, parteAmp);
         modeloSaindo = processNam (canalSaida.data(), n, saindo);
         for (int i = 0; i < n; ++i)
         {
@@ -5488,6 +5613,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
             irSaidaLado.copyFrom (0, 0, lado, n);
             ladoSaindo = irSaidaLado.getWritePointer (0);
         }
+        const MedeParte mede (*this, parteColuna);
         processaCabine (saindo, modeloSaindo, irSaida.getWritePointer (0), n, ladoSaindo);
         processaCabine (amp, modelo, d, numSamples, lado);
         const float* s = irSaida.getReadPointer (0);
@@ -5499,7 +5625,10 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         canalFade = juce::jmax (0, canalFade - n);
     }
     else
+    {
+        const MedeParte mede (*this, parteColuna);
         processaCabine (amp, modelo, d, numSamples, lado);
+    }
     if (lado != nullptr)
         ladoResta = juce::jmax (0, ladoResta - numSamples);
 
@@ -5507,7 +5636,10 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
 
     // (v1.19) O outboard: a seguir à coluna e antes do Master (o que se empurra o aparelho não muda com o Master). Aqui o som é
     // mono; com o loop antes da coluna há um lado estéreo, que passa ao lado do outboard (como passa ao lado do amp).
-    processaOutboards (mono.getChannelPointer (0), numSamples);
+    {
+        const MedeParte mede (*this, parteOutboard);
+        processaOutboards (mono.getChannelPointer (0), numSamples);
+    }
 
     outputGain.setGainDecibels (pMaster->load());
     if (loopAntesSoa)
