@@ -6829,6 +6829,15 @@ void PainelPropriedades::mostra (const juce::String& novo)
     }
     if (id == "EQ")
     {
+        // (v1.24) Os sons prontos, num menu; o Exato (cada fader dá o que marca) entra ligado em quem ainda não mexeu em nada.
+        proc.poeGeqExatoSePlano();
+        auto ex = std::make_unique<PilulaTexto> (N ("EXATO"));
+        ex->peso = 800;
+        ex->traduzido = true;
+        ex->setComponentID ("geq_exato");   // (acende com o parâmetro)
+        ex->onClick = [this] { escreveParam ("geq_exato", proc.params.getRawParameterValue ("geq_exato")->load() > 0.5f ? 0.0f : 1.0f); };
+        addAndMakeVisible (*ex);
+        acoes.push_back (std::move (ex));
         // (v0.85, pedido do utilizador) «Modo fino»: liga-se e desliga-se com o dedo (no ecrã tátil
         // não há Shift); ligado, os faders andam 4 vezes menos.
         auto b = std::make_unique<PilulaTexto> (N ("MODO FINO"));
@@ -6858,6 +6867,27 @@ void PainelPropriedades::mostra (const juce::String& novo)
         };
         addAndMakeVisible (*d);
         acoes.push_back (std::move (d));
+        // (o último, para o layout o pôr na fila de cima, ao lado do Post)
+        auto sons = std::make_unique<PilulaTexto> (upper (T ("Sons")) + juce::String::fromUTF8 (" ▾"));
+        sons->peso = 800;
+        sons->traduzido = true;
+        sons->setComponentID ("geq_som:");
+        auto* alvo = sons.get();
+        sons->onClick = [this, alvo]
+        {
+            juce::PopupMenu m;
+            for (int i = 0; i < (int) BactoneProcessor::sonsGeq().size(); ++i)
+                m.addItem (i + 1, N (BactoneProcessor::sonsGeq()[(size_t) i].nome), true, i == proc.somGeqAgora());
+            juce::Component::SafePointer<PainelPropriedades> eu (this);
+            m.setLookAndFeel (aspetoDosMenus (*this));
+            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (alvo), [eu] (int r)
+            {
+                if (eu != nullptr && r > 0)
+                    eu->proc.aplicaSomGeq (r - 1);
+            });
+        };
+        addAndMakeVisible (*sons);
+        acoes.push_back (std::move (sons));
     }
     if (id == "LOOPER")
     {
@@ -7285,6 +7315,27 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
                 b->repaint();
             }
         }
+    if (id == "EQ" && ! compacto)
+    {
+        // (v1.24) O som pronto escolhido, e a curva por trás dos faders quando mexe.
+        const int som = proc.somGeqAgora();
+        const auto t = upper (som > 0 ? N (BactoneProcessor::sonsGeq()[(size_t) som].nome) : T ("Sons")) + juce::String::fromUTF8 (" ▾");
+        for (auto& b : acoes)
+            if (b != nullptr && b->getComponentID() == "geq_som:" && (b->texto != t || b->escolhida != (som > 0)))
+            {
+                b->texto = t;
+                b->escolhida = som > 0;
+                b->repaint();
+            }
+        const auto agora = proc.getGeqFaders();
+        const bool exato = proc.params.getRawParameterValue ("geq_exato")->load() > 0.5f;
+        if (agora != geqDesenhado || exato != geqExatoDesenhado)
+        {
+            geqDesenhado = agora;
+            geqExatoDesenhado = exato;
+            repaint (direita);
+        }
+    }
     for (auto& b : acoes)
         if (b != nullptr && b->getComponentID() == "phaser_modo:")
         {
@@ -7770,6 +7821,13 @@ void PainelPropriedades::resized()
         }
         else if (! acoes.empty() && id != "LOOPER")
             poeLinhas (acoes, vozes.empty() ? juce::roundToInt (96.0f * k) : yFim + juce::roundToInt (8.0f * k));
+        // (v1.24) Os sons prontos do EQ: ao lado de FRENTE · LOOP · POST (o nome escolhido pode ser comprido e empurrava as pílulas de baixo).
+        if (id == "EQ" && ! vozes.empty() && ! acoes.empty() && acoes.back()->getComponentID() == "geq_som:")
+        {
+            const auto v = vozes.back()->getBounds();
+            const int x = v.getRight() + juce::roundToInt (8.0f * k);
+            acoes.back()->setBounds (x, v.getY(), juce::jmax (40, divisoria - juce::roundToInt (12.0f * k) - x), v.getHeight());
+        }
     }
     if (! bandas.empty())
     {
@@ -7967,6 +8025,40 @@ void PainelPropriedades::resized()
     }
 }
 
+// (v1.24) A curva verdadeira do EQ gráfico, por trás dos faders e à escala deles: com o Exato passa no meio das tampas.
+void PainelPropriedades::pintaCurvaDoGeq (juce::Graphics& g) const
+{
+    const int modo = proc.eqModo(), n = fx::GraphicEq::bandCount (modo);
+    if ((int) knobs.size() < n || n < 2)
+        return;
+    const double taxa = proc.getCurrentSampleRate() > 0.0 ? proc.getCurrentSampleRate() : 48000.0;
+    const auto certos = geqExatoDesenhado ? fx::GraphicEq::ganhosCertos (taxa, modo, geqDesenhado) : geqDesenhado;
+    const auto calha = knobs[0]->calha().translated ((float) knobs[0]->getX(), (float) knobs[0]->getY());
+    auto xDe = [&] (int b) { return (float) knobs[(size_t) b]->getBounds().getCentreX(); };
+    const float porDb = calha.getHeight() * 0.5f / fx::GraphicEq::maxDb (modo);
+    juce::Path linha;
+    for (int b = 0; b + 1 < n; ++b)
+        for (int i = b == 0 ? 0 : 1; i <= 12; ++i)
+        {
+            const float t = (float) i / 12.0f;
+            const double hz = fx::GraphicEq::frequency (modo, b) * std::pow ((double) fx::GraphicEq::frequency (modo, b + 1) / fx::GraphicEq::frequency (modo, b), (double) t);
+            const float x = xDe (b) + (xDe (b + 1) - xDe (b)) * t;
+            const float y = calha.getCentreY() - juce::jlimit (-calha.getHeight() * 0.62f, calha.getHeight() * 0.62f, (float) fx::GraphicEq::responseDb (taxa, modo, certos, hz) * porDb);
+            if (b == 0 && i == 0)   // (o isEmpty do Path só conta linhas)
+                linha.startNewSubPath (x, y);
+            else
+                linha.lineTo (x, y);
+        }
+    auto area = linha;
+    area.lineTo (xDe (n - 1), calha.getCentreY());
+    area.lineTo (xDe (0), calha.getCentreY());
+    area.closeSubPath();
+    g.setColour (colours::ac.withAlpha (0.10f));
+    g.fillPath (area);
+    g.setColour (colours::ac.withAlpha (0.65f));
+    g.strokePath (linha, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+}
+
 void PainelPropriedades::paint (juce::Graphics& g)
 {
     const auto r = getLocalBounds().toFloat();
@@ -7991,6 +8083,8 @@ void PainelPropriedades::paint (juce::Graphics& g)
         g.fillRect (juce::Rectangle<float> ((float) divisoria, 20.0f * k, 1.0f, r.getHeight() - 40.0f * k));
     if (id.isEmpty())
         return;
+    if (id == "EQ")
+        pintaCurvaDoGeq (g);
     const float x0 = 24.0f * k;
     // O nome (v0.88: 23 px, 600, como numa frase), até onde começam os botões.
     const float fim = tirar.isVisible() ? (float) tirar.getX() : ligar.isVisible() ? (float) ligar.getX() : (float) divisoria - x0;

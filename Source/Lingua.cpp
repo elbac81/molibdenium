@@ -356,6 +356,7 @@ namespace
         // --- v0.34: Flanger, Auto-wah, Pitch e Slicer ---
         { "Sentido", "Direction" }, { "Sensibilidade", "Sensitivity" }, { "Frequência", "Frequency" },
         { "Funk", "Funk" }, { "Ótico", "Optical" },
+        { "Corpo", "Body" }, { "Presença", "Presence" }, { "Macio", "Soft" }, { "EXATO", "EXACT" }, { "Sons", "Sounds" },
         { "Plano", "Flat" }, { "Sem lama", "No mud" }, { "Sem aspereza", "Smooth" }, { "Cavado", "Scooped" }, { "Telefone", "Telephone" },
         { "Médios: dinâmica", "Mid dyn" }, { "Médios 2: dinâmica", "Mid 2 dyn" }, { "Cortes de 24 dB", "24 dB cuts" },
         { "ACHAR ASPEREZA", "FIND HARSHNESS" }, { "Toca durante uns segundos…", "Play for a few seconds…" }, { "Corte posto a {n} Hz", "Cut set at {n} Hz" },
@@ -827,7 +828,7 @@ namespace
         { "Metrónomo", "Metronome" }, { "Metrónomo Nível", "Metronome Level" }, { "Metrónomo Andamento", "Metronome Tempo" },
         { "Canal", "Channel" }, { "Entrada", "Input" }, { "Drive", "Drive" }, { "Graves", "Bass" }, { "Médios", "Mid" },
         { "Agudos", "Treble" }, { "Master", "Master" }, { "Output", "Output" }, { "Cabine", "Cabinet" }, { "Loop antes da coluna", "Loop before the cabinet" }, { "Amp Aperto", "Amp Tight" },
-        { "EQ gráfico", "Graphic EQ" }, { "EQ gráfico Bandas", "Graphic EQ Bands" }, { "EQ gráfico 10 bandas", "Graphic EQ 10 bands" }, { "EQ gráfico Posição", "Graphic EQ Position" }, { "EQ gráfico Nível", "Graphic EQ Level" },
+        { "EQ gráfico", "Graphic EQ" }, { "EQ gráfico Bandas", "Graphic EQ Bands" }, { "EQ gráfico 10 bandas", "Graphic EQ 10 bands" }, { "EQ gráfico Exato", "Graphic EQ Exact" }, { "EQ gráfico Posição", "Graphic EQ Position" }, { "EQ gráfico Nível", "Graphic EQ Level" },
         { "EQ gráfico 80 Hz", "Graphic EQ 80 Hz" }, { "EQ gráfico 240 Hz", "Graphic EQ 240 Hz" },
         { "EQ gráfico 750 Hz", "Graphic EQ 750 Hz" }, { "EQ gráfico 2,2 kHz", "Graphic EQ 2.2 kHz" },
         { "EQ gráfico 6,6 kHz", "Graphic EQ 6.6 kHz" },

@@ -19,6 +19,11 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "1.24", {
+                { "EQ gráfico que diz a verdade: com o Exato, cada fader dá mesmo o que marca (antes, dez faders a +6 davam quase +10). A curva desenha-se por trás dos faders e há seis sons prontos: Solo, Corpo, Sem lama, Presença, Cavado e Macio. Os teus sons guardados ficam como estavam; liga o Exato neles se quiseres.",
+                  "A graphic EQ that tells the truth: with Exact on, each fader gives just what it shows (before, ten faders at +6 gave almost +10). The curve is drawn behind the faders and there are six ready-made sounds: Solo, Body, No mud, Presence, Scooped and Soft. Your saved sounds stay as they were; turn Exact on in them if you like." },
+                { "Auto-wah: o volume do Funk, Quá-quá, Fala e Ao contrário foi acertado com gravações de guitarra a sério.",
+                  "Auto-wah: the volume of Funk, Quack, Talk and Reverse was set with real guitar recordings." } } },
             { "1.23", {
                 { "Mais leve em qualquer PC: o Tonedraw mede o processador ao carregar os modelos e começa logo na melhor qualidade que ele aguenta. Baixa se o processador ficar ocupado e volta a subir, com a guitarra calada, quando há folga.",
                   "Lighter on any PC: Tonedraw measures the processor when it loads the models and starts straight at the best quality it can take. It steps down if the processor gets busy and climbs back, while the guitar is silent, when there is room." },

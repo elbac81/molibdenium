@@ -211,6 +211,12 @@ public:
     static const std::vector<SomWah>& sonsEq();
     void aplicaSomEq (int indice);
     int somEqAgora() const;
+    // (v1.24) Os do EQ gráfico, os faders de agora, e o Exato ligado em quem ainda tem tudo a zero (o som não muda).
+    static const std::vector<SomWah>& sonsGeq();
+    void aplicaSomGeq (int indice);
+    int somGeqAgora() const;
+    fx::GraphicEq::Gains getGeqFaders() const;
+    void poeGeqExatoSePlano();
     float getEqAtua (int sino) const { return parametricEq.getAtua (sino); }
     void poeCorteDeAspereza (const fx::AchaAspereza::Resultado& r);   // no segundo sino, dinâmico
     fx::EscutaEq escutaEq;

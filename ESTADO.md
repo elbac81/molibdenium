@@ -44,6 +44,9 @@ feito e lançado. Nada decidido por fazer, a não ser:
   sozinho cai mesmo no que incomoda, e se 50 % de dinâmica chega.
 - **Compressor** (29/12, «melhora outro pedal, estuda o panorama»): cinco modos. **Por ouvir com guitarra**: a cor do FET e do Clássico (3.º
   harmónico a −38 dB) e os agudos macios do Clássico.
+- **EQ gráfico exato** (30/12, «melhora outro pedal»; **v1.24, por lançar**): cada fader dá o que marca (`fx::GraphicEq::Acerto`; antes dez faders a
+  +6 davam +9,7), a curva por trás dos faders e seis sons prontos (`sonsGeq`). `geq_exato` desligado nos sons já feitos. Por ouvir com guitarra.
+- **Mac da 1.23** (30/12): o GitHub esteve sem máquinas; saiu do ramo do pull request 271 (com o Auto-wah já acertado, ao contrário do Windows).
 - **Gravações dele de 30/12** (seis DI e um «Som», só no chat; nunca vão para o git): entrada muito limpa (−95 dB com a guitarra no máximo). O nível
   do Funk, Quá-quá, Fala e Ao contrário foi acertado a meio caminho entre riff, acordes, notas soltas e solo (**depois da 1.23**; o volume muda
   5 a 7 dB conforme se toca). O botão de nível do Auto-wah vale ~2 dB por ponto.

@@ -3440,7 +3440,103 @@ void GraphicEq::prepare (double sampleRate)
     nivel.reset (sampleRate, 0.05);
     nivel.setCurrentAndTargetValue (1.0f);
     primeiro = true;
+    for (int m = 0; m < 3; ++m)
+        acertos[(size_t) m].prepare (sampleRate, m);
     reset();
+}
+
+double GraphicEq::Acerto::banda (int b, double db, double cosW) const
+{
+    // |H|² de um sino (o makePeakFilter do JUCE) direto pelo cosseno: sem números complexos.
+    const double a = std::pow (10.0, db / 40.0), al = alfa[(size_t) b], c = cosseno[(size_t) b], s2 = (1.0 - cosW * cosW);
+    const double comum = 4.0 * (cosW - c) * (cosW - c);
+    const double cima = comum + 4.0 * al * al * a * a * s2, baixo = comum + 4.0 * al * al / (a * a) * s2;
+    return 10.0 * std::log10 (juce::jmax (1.0e-20, cima) / juce::jmax (1.0e-20, baixo));
+}
+
+void GraphicEq::Acerto::prepare (double sampleRate, int m)
+{
+    rate = sampleRate;
+    modo = m;
+    bandas = bandCount (m);
+    for (int b = 0; b < bandas; ++b)
+    {
+        const double w = juce::MathConstants<double>::twoPi * juce::jmin ((double) frequency (m, b), sampleRate * 0.49) / sampleRate;
+        cosseno[(size_t) b] = std::cos (w);
+        alfa[(size_t) b] = std::sin (w) / (2.0 * qFor (m));
+    }
+    // A matriz da influência (por dB, medida com 6 dB) e a inversa dela (Gauss-Jordan com a melhor linha).
+    std::array<std::array<double, 2 * maxBands>, maxBands> t {};
+    for (int i = 0; i < bandas; ++i)
+    {
+        for (int j = 0; j < bandas; ++j)
+            t[(size_t) i][(size_t) j] = banda (j, 6.0, cosseno[(size_t) i]) / 6.0;
+        t[(size_t) i][(size_t) (bandas + i)] = 1.0;
+    }
+    for (int k = 0; k < bandas; ++k)
+    {
+        int melhor = k;
+        for (int i = k + 1; i < bandas; ++i)
+            if (std::abs (t[(size_t) i][(size_t) k]) > std::abs (t[(size_t) melhor][(size_t) k]))
+                melhor = i;
+        std::swap (t[(size_t) k], t[(size_t) melhor]);
+        const double d = t[(size_t) k][(size_t) k];
+        for (auto& v : t[(size_t) k])
+            v /= d;
+        for (int i = 0; i < bandas; ++i)
+            if (i != k)
+            {
+                const double f = t[(size_t) i][(size_t) k];
+                for (int j = 0; j < 2 * bandas; ++j)
+                    t[(size_t) i][(size_t) j] -= f * t[(size_t) k][(size_t) j];
+            }
+    }
+    for (int i = 0; i < bandas; ++i)
+        for (int j = 0; j < bandas; ++j)
+            inversa[(size_t) i][(size_t) j] = t[(size_t) i][(size_t) (bandas + j)];
+}
+
+GraphicEq::Gains GraphicEq::Acerto::certos (const Gains& pedidos) const
+{
+    std::array<double, maxBands> g {}, falta {};
+    bool plano = true;
+    for (int b = 0; b < bandas; ++b)
+    {
+        falta[(size_t) b] = pedidos[(size_t) b];
+        plano = plano && std::abs (pedidos[(size_t) b]) < 1.0e-4f;
+    }
+    Gains saida {};
+    if (plano)
+        return saida;
+    for (int volta = 0; volta < 6; ++volta)
+    {
+        for (int i = 0; i < bandas; ++i)
+            for (int j = 0; j < bandas; ++j)
+                g[(size_t) i] += inversa[(size_t) i][(size_t) j] * falta[(size_t) j];
+        for (auto& v : g)
+            v = juce::jlimit (-(double) acertoMaxDb, (double) acertoMaxDb, v);
+        double pior = 0.0;
+        for (int i = 0; i < bandas; ++i)
+        {
+            double soma = 0.0;
+            for (int j = 0; j < bandas; ++j)
+                soma += banda (j, g[(size_t) j], cosseno[(size_t) i]);
+            falta[(size_t) i] = pedidos[(size_t) i] - soma;
+            pior = juce::jmax (pior, std::abs (falta[(size_t) i]));
+        }
+        if (pior < 0.05)
+            break;
+    }
+    for (int b = 0; b < bandas; ++b)
+        saida[(size_t) b] = (float) g[(size_t) b];
+    return saida;
+}
+
+GraphicEq::Gains GraphicEq::ganhosCertos (double sampleRate, int modo, const Gains& gainsDb)
+{
+    Acerto a;
+    a.prepare (sampleRate, juce::jlimit (0, 2, modo));
+    return a.certos (gainsDb);
 }
 
 void GraphicEq::reset()
@@ -3452,10 +3548,10 @@ void GraphicEq::reset()
 BiquadSuave::Coefs GraphicEq::coefs (int modo, int b, float db) const
 {
     return BiquadSuave::deJuce (juce::dsp::IIR::ArrayCoefficients<float>::makePeakFilter (
-        rate, frequency (modo, b), qFor (modo), juce::Decibels::decibelsToGain (juce::jlimit (-maxDb (modo), maxDb (modo), db))));
+        rate, frequency (modo, b), qFor (modo), juce::Decibels::decibelsToGain (juce::jlimit (-acertoMaxDb, acertoMaxDb, db))));
 }
 
-void GraphicEq::process (float* d, int n, bool on, int modo, const Gains& gainsDb, float nivelDb)
+void GraphicEq::process (float* d, int n, bool on, int modo, const Gains& pedidosAgora, float nivelDb, bool exato)
 {
     const bool estava = bypass.isActive();
     bypass.setOn (on);
@@ -3470,6 +3566,17 @@ void GraphicEq::process (float* d, int n, bool on, int modo, const Gains& gainsD
     const bool comNivel = nivel.isSmoothing() || alvo != 1.0f;
 
     const int bands = bandCount (modo);
+    // Só se refaz a conta quando um fader mexe (ou se liga ou desliga o Exato).
+    if (primeiro || modo != lastModo || exato != exatoAntes || pedidosAgora != pedidos)
+    {
+        pedidos = pedidosAgora;
+        exatoAntes = exato;
+        Gains dentro {};
+        for (int b = 0; b < bands; ++b)
+            dentro[(size_t) b] = juce::jlimit (-maxDb (modo), maxDb (modo), pedidos[(size_t) b]);
+        alvos = exato ? acertos[(size_t) juce::jlimit (0, 2, modo)].certos (dentro) : dentro;
+    }
+    const auto& gainsDb = alvos;
     if (modo != lastModo || primeiro)
     {
         // Mudou o número de bandas (ou é a primeira vez): os filtros passam a outras frequências,
