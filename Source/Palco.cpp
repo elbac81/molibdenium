@@ -6286,11 +6286,13 @@ namespace
                                                                          { "reverb_mod", "Modulação" }, { "reverb_graves", "Graves" } } };
     else if (key == "CHORUS")       e = { "chorus_on", { { "chorus_modo", "Modo" }, { "chorus_sync", "Sincronia" }, { "chorus_rate", "Velocidade (livre)" }, { "chorus_depth", "Profundidade" },
                                                                          { "chorus_cor", "Cor" }, { "chorus_lowcut", "Corte de graves" }, { "chorus_mix", "Mistura" } } };
-    else if (key == "SINTETIZADOR") e = { "synth_on", { { "synth_mix", "Mistura" }, { "synth_filter", "Filtro" }, { "synth_env", "Envelope" },   // (v1.25: a 1.ª página são os quatro primeiros)
-                                                                        { "synth_sustain", "Sustentação" },
+    else if (key == "SINTETIZADOR") e = { "synth_on", { { "synth_mix", "Mistura" },   // (v1.26: a 1.ª página são os quatro primeiros que o motor de agora tem)
+                                                                        { "synth_brilho", "Brilho" }, { "synth_espaco", "Espaço" },
+                                                                        { "synth_filter", "Filtro" }, { "synth_env", "Envelope" }, { "synth_sustain", "Sustentação" },
                                                                         { "synth_wave", "Onda" }, { "synth_pos", "Posição" }, { "synth_reso", "Ressonância" },
-                                                                        { "synth_attack", "Ataque" }, { "synth_queda", "Queda" }, { "synth_sub", "Sub" },
-                                                                        { "synth_detune", "Desafinação" }, { "synth_polos", "24 dB" } } };
+                                                                        { "synth_attack", "Ataque" }, { "synth_larga", "Largada" }, { "synth_oitava", "Oitava" },
+                                                                        { "synth_queda", "Queda" }, { "synth_sub", "Sub" },
+                                                                        { "synth_detune", "Desafinação" }, { "synth_polos", "24 dB" }, { "synth_novo", "Polifónico" } } };
     else if (key == "ARPEJO")       e = { "arp_on", { { "arp_division", "Divisão" }, { "arp_oitavas", "Oitavas" },   // (v1.25: a 1.ª página são os quatro primeiros)
                                                                       { "arp_tone", "Tom" }, { "arp_mix", "Mistura" },
                                                                       { "arp_pattern", "Padrão" }, { "arp_wave", "Som" }, { "arp_passos", "Passos" },
@@ -6678,7 +6680,8 @@ void PainelPropriedades::mostra (const juce::String& novo)
         auto* par = param (pid.toRawUTF8());
         if (par == nullptr || feitos.contains (pid) || pid == onParam || (id == "PEDAL NAM" && ! mostraNoPedalNam (pid))
             || (pid == "reverb_tensao" && ! reverbNoModo (3)) || (pid == "reverb_oitava" && ! reverbNoModo (5)) || ((pid == "chorus_cor" || pid == "chorus_lowcut") && ! chorusLargo())
-            || (pid == "reverb_bal" && ! reverbComDois()))   // (v1.12) o Equilíbrio só com um 2.º modo
+            || (pid == "reverb_bal" && ! reverbComDois())
+            || (id == "SINTETIZADOR" && ! synthMostra (pid)))   // (v1.12) o Equilíbrio só com um 2.º modo
             return;
         feitos.add (pid);
         if (dynamic_cast<juce::AudioParameterBool*> (par) != nullptr)
@@ -6690,6 +6693,11 @@ void PainelPropriedades::mostra (const juce::String& novo)
             b->setComponentID (pid);
             b->onClick = [this, pid]
             {
+                if (pid == "synth_novo" && proc.somPoliAgora() < 0)   // (v1.26) entra já com um som pronto
+                {
+                    proc.aplicaSomPoli ((int) proc.params.getRawParameterValue ("synth_som")->load());
+                    return;
+                }
                 if (auto* q = proc.params.getParameter (pid))
                 {
                     q->beginChangeGesture();
@@ -7138,10 +7146,36 @@ void PainelPropriedades::refazVozes()
     if (id == "SINTETIZADOR" && ! compacto)   // (v1.25) também com sons prontos; a onda e o resto em «MAIS ›»
     {
         seletor = std::make_unique<SeletorRotativo>();
-        for (const auto& som : BactoneProcessor::sonsSynth())
-            seletor->nomes.add (som.nome);
-        seletor->escolhido = proc.somSynthAgora();
-        seletor->onEscolhe = [this] (int i) { proc.aplicaSomSynth (i); };
+        const bool novo = proc.params.getRawParameterValue ("synth_novo")->load() > 0.5f;
+        if (novo)
+        {
+            // (v1.26) O polifónico: à esquerda as famílias, à direita os sons da escolhida. Mudar de família põe o primeiro dela.
+            using Poli = synth::SintePoli;
+            synthFamilia = Poli::categoriaDoSom (proc.somPoliAgora());
+            for (int c = 0; c < Poli::numCategorias; ++c)
+                seletor->nomes.add (juce::String::fromUTF8 (Poli::nomeDaCategoria (c)));
+            seletor->escolhido = synthFamilia;
+            auto daFamilia = [] (int familia) { std::vector<int> r; for (int i = 0; i < Poli::numSons(); ++i) if (Poli::categoriaDoSom (i) == familia) r.push_back (i); return r; };
+            seletor->onEscolhe = [this, daFamilia] (int c)
+            {
+                if (const auto sons = daFamilia (c); ! sons.empty() && c != synthFamilia)
+                    proc.aplicaSomPoli (sons.front());
+            };
+            synthSons = daFamilia (synthFamilia);
+            seletor2 = std::make_unique<SeletorRotativo>();
+            for (int i : synthSons)
+                seletor2->nomes.add (BactoneProcessor::sonsPoliNomes[i]);
+            seletor2->escolhido = (int) (std::find (synthSons.begin(), synthSons.end(), proc.somPoliAgora()) - synthSons.begin());
+            seletor2->onEscolhe = [this] (int i) { if (i >= 0 && i < (int) synthSons.size()) proc.aplicaSomPoli (synthSons[(size_t) i]); };
+            addAndMakeVisible (*seletor2);
+        }
+        else
+        {
+            for (const auto& som : BactoneProcessor::sonsSynth())
+                seletor->nomes.add (som.nome);
+            seletor->escolhido = proc.somSynthAgora();
+            seletor->onEscolhe = [this] (int i) { proc.aplicaSomSynth (i); };
+        }
         addAndMakeVisible (*seletor);
     }
     if (id == "SLICER" && ! compacto)   // (v1.26) o mesmo; os padrões feitos estão em «MAIS ›»
@@ -7222,6 +7256,14 @@ std::vector<AmpKnob*> PainelPropriedades::getKnobs() const
     return l;
 }
 
+bool PainelPropriedades::synthMostra (const juce::String& pid) const
+{
+    // Os botões que cada motor do Synth usa.
+    static const juce::StringArray soDoNovo { "synth_brilho", "synth_espaco", "synth_larga", "synth_oitava" },
+                                   soDoAntigo { "synth_filter", "synth_env", "synth_wave", "synth_reso", "synth_queda", "synth_sub", "synth_detune", "synth_polos" };
+    return ! (proc.params.getRawParameterValue ("synth_novo")->load() > 0.5f ? soDoAntigo : soDoNovo).contains (pid);
+}
+
 void PainelPropriedades::refresh (const juce::String& learningId, const juce::StringArray& learnedIds)
 {
     if (id.isEmpty())
@@ -7231,6 +7273,24 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
     {
         mostra (id);
         return;
+    }
+    if (id == "SINTETIZADOR" && getKnobIds().contains ("synth_brilho") != (proc.params.getRawParameterValue ("synth_novo")->load() > 0.5f))
+    {
+        mostra (id);   // o outro motor tem outros botões
+        return;
+    }
+    if (const int som = id == "SINTETIZADOR" ? proc.somPoliAgora() : -1; som >= 0 && seletor2 != nullptr)
+    {
+        if (synth::SintePoli::categoriaDoSom (som) != synthFamilia)
+        {
+            mostra (id);   // outra família, outros sons
+            return;
+        }
+        if (const int qual = (int) (std::find (synthSons.begin(), synthSons.end(), som) - synthSons.begin()); seletor2->escolhido != qual)
+        {
+            seletor2->escolhido = qual;
+            seletor2->repaint();
+        }
     }
     if (id == "REVERB")
         if (const auto ids = getKnobIds(); ids.contains ("reverb_tensao") != reverbNoModo (3) || ids.contains ("reverb_oitava") != reverbNoModo (5)
@@ -7497,7 +7557,7 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
         }
     }
     if ((id == "SINTETIZADOR" || id == "ARPEJO" || id == "SLICER") && seletor != nullptr)
-        if (const int som = id == "SLICER" ? proc.somSlicerAgora() : id == "ARPEJO" ? proc.somArpAgora() : proc.somSynthAgora(); seletor->escolhido != som)
+        if (const int som = id == "SLICER" ? proc.somSlicerAgora() : id == "ARPEJO" ? proc.somArpAgora() : proc.somPoliAgora() >= 0 ? synthFamilia : proc.somSynthAgora(); seletor->escolhido != som)
         {
             seletor->escolhido = som;
             seletor->repaint();
@@ -7708,7 +7768,7 @@ void PainelPropriedades::resized()
         if (knobs.size() >= 10 && seletor == nullptr && seletor2 == nullptr && visorNam == nullptr && acoes.empty())
             divisoria = juce::jmin (divisoria, juce::jmax (precisa, juce::roundToInt (170.0f * k)));
         // (v1.12) Uma 2.ª lista comprida (os doze padrões do Slicer) com poucos botões: a coluna vai até mais de metade.
-        if (seletor2 != nullptr && seletor2->nomes.size() >= 8 && knobs.size() <= 5)
+        if (seletor2 != nullptr && ((seletor2->nomes.size() >= 8 && knobs.size() <= 5) || id == "SINTETIZADOR"))
             divisoria = juce::jmax (divisoria, juce::jmin (juce::roundToInt (660.0f * k), juce::roundToInt ((float) r.getWidth() * 0.56f)));
     }
     int direitaDoNome = divisoria - x0;
@@ -7786,7 +7846,9 @@ void PainelPropriedades::resized()
         // (v0.72) O seletor rotativo por baixo do nome; os interruptores (o HOLD) como botões à direita dele.
         seletor->k = k;
         int wBotoes = 0;
-        if (id != "LOOPER")
+        // (v1.26) Com as duas listas do Synth, o «Polifónico» vai para a linha do nome.
+        const bool acaoEmCima = id == "SINTETIZADOR" && seletor2 != nullptr;
+        if (id != "LOOPER" && ! acaoEmCima)
             for (auto& b : acoes)
             {
                 b->botao = true;
@@ -7827,14 +7889,22 @@ void PainelPropriedades::resized()
             seletor2->k = k;
             // (v1.10) As divisões são mais e precisam de mais lugar: quase dois terços.
             const int gapS = juce::roundToInt (10.0f * k);
-            const float parte = ! seletor->ordem.empty() ? 0.62f : ! seletor2->ordem.empty() ? 0.38f : seletor2->nomes.size() >= 8 ? 0.3f : 0.5f;
+            const float parte = ! seletor->ordem.empty() ? 0.62f : ! seletor2->ordem.empty() ? 0.38f : seletor2->nomes.size() >= 8 || id == "SINTETIZADOR" ? 0.3f : 0.5f;
             const int wS = juce::roundToInt ((float) (wLivre - gapS) * parte);
             seletor->setBounds (x0, yS, wS, hS);
             seletor2->setBounds (x0 + wS + gapS, yS, wLivre - gapS - wS, hS);
         }
         else
             seletor->setBounds (x0, yS, wLivre, hS);
-        if (id != "LOOPER" && id != "COMPRESSOR")
+        if (acaoEmCima)
+            for (auto& b : acoes)
+            {
+                b->botao = true;
+                b->px = 12.0f * k;
+                const int w = b->larguraPara() + juce::roundToInt (18.0f * k);
+                b->setBounds (divisoria - x0 - w, ligar.getY(), w, hBotao);
+            }
+        else if (id != "LOOPER" && id != "COMPRESSOR")
         {
             // (v0.93) Só os botões à vista contam, e encolhem para caberem na altura do painel.
             const int gapB = juce::roundToInt (8.0f * k);
@@ -10627,7 +10697,7 @@ bool StageView::poePedal (const juce::String& id)
     if (id == "ARPEJO" && proc.arpDeOrigem())
         proc.aplicaSomArp (0);
     if (id == "SINTETIZADOR" && proc.synthDeOrigem())
-        proc.aplicaSomSynth (1);   // (v1.25) entra no Lead
+        proc.aplicaSomPoli (0);   // (v1.26) entra no polifónico, no Vapor
     if (id == "SLICER" && proc.slicerDeOrigem())
         proc.aplicaSomSlicer (0);
     if (id == "AUTO-WAH" && proc.wahDeOrigem())   // (v1.23) entra logo com um som que se use

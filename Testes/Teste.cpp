@@ -1311,6 +1311,7 @@ namespace
 #include "TesteSynth.h"
 #include "TesteArp.h"
 #include "TesteWahEstavel.h"
+#include "TesteSintePoli.h"
 #include "TesteCompEstavel.h"
 #include "TesteSlicerSons.h"
 #include "TesteCustoNam.h"
@@ -1722,6 +1723,12 @@ int main (int argc, char** argv)
     if (argc >= 2 && juce::String (argv[1]) == "--comp-estavel")
     {
         testaCompEstavel (sr, bloco);
+        return falhas == 0 ? 0 : 1;
+    }
+    // BactoneTeste --synth-poli (v1.26).
+    if (argc >= 2 && juce::String (argv[1]) == "--synth-poli")
+    {
+        testaSintePoli (sr, bloco);
         return falhas == 0 ? 0 : 1;
     }
     // BactoneTeste --slicer (v1.26).
@@ -11976,6 +11983,7 @@ int main (int argc, char** argv)
             testaSynth (sr, bloco);
             testaArp (sr, bloco);
             testaWahEstavel (sr, bloco);
+            testaSintePoli (sr, bloco);
             testaCompEstavel (sr, bloco);
             testaSlicerSons (sr, bloco);
         }

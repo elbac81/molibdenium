@@ -1233,13 +1233,16 @@ namespace stage
         juce::String ruido;                     // (v1.06) «Ruído +4 dB», ao lado do ON do Overdrive
         bool mostraNoPedalNam (const juce::String& paramId) const;
         // Os botões que só mexem num modo do reverb: a Tensão (Mola) e o Shimmer.
-        bool seletoresEmpilhados() const { return seletor2 != nullptr && knobs.size() >= 8; }   // (v1.12) o Delay: Sincronia por cima do Tipo
+        bool seletoresEmpilhados() const { return seletor2 != nullptr && knobs.size() >= 8 && id != "SINTETIZADOR"; }   // (v1.12) o Delay: Sincronia por cima do Tipo
         bool semColuna = false;   // (v1.13) muitos botões: o nome por cima e os botões a toda a largura
         bool reverbComDois() const { return proc.params.getRawParameterValue ("reverb_mode2")->load() > 0.5f; }   // (v1.12)
         bool chorusLargo() const { return proc.params.getRawParameterValue ("chorus_modo")->load() > 0.5f; }   // a Cor do Chorus só mexe no Largo
         bool reverbNoModo (int modo) const { return (int) proc.params.getRawParameterValue ("reverb_mode")->load() == modo; }
         std::unique_ptr<CurvaViva> curvaViva;         // (v1.23) só no EQ paramétrico
         std::unique_ptr<BarraWah> barraWah;           // (v1.23) só no Auto-wah
+        bool synthMostra (const juce::String& pid) const;   // (v1.26)
+        int synthFamilia = 0;
+        std::vector<int> synthSons;   // os da família à vista
         std::unique_ptr<PassosSlicer> passosSlicer;   // (v1.23) só no Slicer
         std::unique_ptr<juce::FileChooser> escolheLoop;
         void menuDoLooper (juce::Component* alvo);

@@ -184,6 +184,8 @@ target_sources(Bactone PRIVATE
     Source/Faixa.cpp
     Source/Gravador.cpp
     Source/Sintetizador.cpp
+    Source/OuvidoCordas.cpp
+    Source/SintePoli.cpp
     Source/Oitava.cpp
     Source/Lingua.cpp
     Source/Ajuda.cpp

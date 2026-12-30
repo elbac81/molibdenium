@@ -123,6 +123,14 @@ const std::array<const char*, 7> BactoneProcessor::pedaisLoop { "PARAM EQ", "PHA
 const juce::StringArray BactoneProcessor::flangerSyncNames { "Do TAP", "1/4", "1/2", "1 compasso", "2 compassos", "4 compassos" };
 const juce::StringArray BactoneProcessor::movimentoSyncNames { "Do TAP", "1/8", "1/4", "1/2", "1 compasso", "2 compassos", "4 compassos",
                                                                 "1/4 pont.", "1/4 terc.", "1/8 pont.", "1/8 terc.", "1/16" };
+const juce::StringArray BactoneProcessor::sonsPoliNomes = []
+{
+    juce::StringArray nomes;
+    for (int i = 0; i < synth::SintePoli::numSons(); ++i)
+        nomes.add (juce::String::fromUTF8 (synth::SintePoli::nomeDoSom (i)));
+    return nomes;
+}();
+const juce::StringArray BactoneProcessor::synthOitavaNames { "-1", "0", "+1" };
 const juce::StringArray BactoneProcessor::slicerDivNames { "1/4", "1/8 pont.", "1/8", "1/8 terc.",
                                                            "1/16", "1/16 terc." };
 const juce::StringArray BactoneProcessor::slicerPassoNames { "Cheio", "Meio", "Fraco", "Mudo" };
@@ -1059,6 +1067,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (toggle ("slicer_meu", juce::String::fromUTF8 ("Slicer Meu padrão").toRawUTF8(), false));
     for (int i = 1; i <= 16; ++i)
         layout.add (choice (("slicer_p" + juce::String (i)).toRawUTF8(), "Slicer Passo " + juce::String (i), slicerPassoNames, i % 2 == 1 ? 0 : 3));
+    // (v1.26) O Synth polifónico. Desligado de origem: os sons guardados ficam com o de antes; um Synth novo entra com ele.
+    layout.add (toggle ("synth_novo", juce::String::fromUTF8 ("Sintetizador Polifónico").toRawUTF8(), false));
+    layout.add (choice ("synth_som", "Sintetizador Som", sonsPoliNomes, 0));
+    layout.add (knob ("synth_brilho", "Sintetizador Brilho", 5.0f));
+    layout.add (knob ("synth_larga", "Sintetizador Largada", 5.0f));
+    layout.add (knob ("synth_espaco", juce::String::fromUTF8 ("Sintetizador Espaço").toRawUTF8(), 5.0f));
+    layout.add (choice ("synth_oitava", "Sintetizador Oitava", synthOitavaNames, 1));
     layout.add (toggle ("synth_polos", "Sintetizador 24 dB", false));
     // v1.25: a Sustentação, o Sub e a Queda do filtro (a zero, o som de sempre).
     layout.add (ranged ("synth_sustain", juce::String::fromUTF8 ("Sintetizador Sustentação").toRawUTF8(), { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
@@ -1346,8 +1361,9 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     ordemSoa = ordemPedida.le();
     metronome.prepare (sampleRate);
     guitarSynth.prepare (sampleRate);
+    synthPoli.prepare (sampleRate);
     synthBypass.prepare (sampleRate);
-    synthOut.setSize (1, samplesPerBlock);
+    synthOut.setSize (2, samplesPerBlock);
     arpSeco.reset (sampleRate, 0.05);
     arpMolhado.reset (sampleRate, 0.05);
     arpSeco.setCurrentAndTargetValue (1.0f);
@@ -4157,6 +4173,31 @@ const std::vector<BactoneProcessor::SomWah>& BactoneProcessor::sonsSynth()
                                              som ("Muralha",   4.0f, 60.0f, 7.0f, 2.0f, 2.0f, 0.5f, 0.0f, 65.0f, 30.0f, 45.0f, 0.0f) };
     return lista;
 }
+// (v1.26) Um som do Synth polifónico: põe o som e os botões a meio (o que o som traz). A Mistura e a Posição são de quem toca.
+static constexpr std::pair<const char*, float> botoesDoPoli[] { { "synth_brilho", 5.0f }, { "synth_attack", 0.0f }, { "synth_larga", 5.0f }, { "synth_espaco", 5.0f },
+                                                                { "synth_sustain", 80.0f }, { "synth_oitava", 1.0f }, { "synth_novo", 1.0f } };
+void BactoneProcessor::aplicaSomPoli (int indice)
+{
+    if (indice < 0 || indice >= sonsPoliNomes.size())
+        return;
+    auto poe = [this] (const char* id, float v)
+    {
+        if (auto* p = params.getParameter (id))
+        {
+            p->beginChangeGesture();
+            p->setValueNotifyingHost (p->convertTo0to1 (v));
+            p->endChangeGesture();
+        }
+    };
+    poe ("synth_som", (float) indice);
+    for (const auto& [id, v] : botoesDoPoli)
+        poe (id, v);
+}
+int BactoneProcessor::somPoliAgora() const
+{
+    // (o som escolhido fica à vista mesmo com os botões mexidos: são dele)
+    return rawParam ("synth_novo")->load() > 0.5f ? juce::jlimit (0, sonsPoliNomes.size() - 1, (int) rawParam ("synth_som")->load()) : -1;
+}
 void BactoneProcessor::aplicaSomSynth (int indice)
 {
     if (indice < 0 || indice >= (int) sonsSynth().size())
@@ -4359,16 +4400,20 @@ void BactoneProcessor::handleAsyncUpdate()
 
 // --- Processamento ---
 
-void BactoneProcessor::blendSynth (float* d, int n, float wetGain)
+void BactoneProcessor::blendSynth (float* d, int n, float wetGain, float* lado)
 {
     // Mistura de potência constante: a 50 % ouvem-se os dois sem o volume subir.
+    // (v1.26) O polifónico é estéreo: o canal 1 é o meio e o 2 a metade da diferença entre os lados.
     const auto* s = synthOut.getReadPointer (0);
+    const auto* sl = synthOut.getReadPointer (1);
     for (int i = 0; i < n; ++i)
     {
         const float m = synthBypass.next() * synthTroca.getNextValue();
         const float angle = synthMix.getNextValue() * juce::MathConstants<float>::halfPi;
         const float dry = 1.0f - m + m * std::cos (angle), wet = m * std::sin (angle) * wetGain;
         d[i] = d[i] * dry + s[i] * wet;
+        if (lado != nullptr)
+            lado[i] = lado[i] * dry + sl[i] * wet;
     }
 }
 
@@ -4783,18 +4828,46 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     // Sintetizador: também ouve a guitarra crua.
     synthBypass.setOn (pSynthOn->load() > 0.5f);
     const bool synthActive = synthBypass.isActive();
-    if (const int quer = (int) pSynthPos->load(); ! synthActive || synthPosSoa < 0 || (quer != synthPosSoa && synthTroca.getCurrentValue() <= 0.0f))
+    // (o sítio e, a partir da v1.26, qual dos dois motores: mudar qualquer um cala-o primeiro)
+    if (const int quer = (int) pSynthPos->load() + (rawParam ("synth_novo")->load() > 0.5f ? 2 : 0); ! synthActive || synthPosSoa < 0 || (quer != synthPosSoa && synthTroca.getCurrentValue() <= 0.0f))
     {
         synthPosSoa = quer;
         synthTroca.setTargetValue (1.0f);
     }
     else
         synthTroca.setTargetValue (quer == synthPosSoa ? 1.0f : 0.0f);
-    const bool synthBeforeAmp = synthPosSoa == 0;
-    if (synthActive)
+    const bool synthBeforeAmp = (synthPosSoa & 1) == 0, synthNovo = synthPosSoa >= 2;
+    if (std::exchange (synthEraNovo, synthNovo) != synthNovo || ! synthWasActive)
     {
-        if (! synthWasActive)
+        if (synthActive && synthNovo)
+            synthPoli.reset();
+        else if (synthActive)
             guitarSynth.reset();
+    }
+    if (synthActive && synthNovo)
+    {
+        synth::SintePoli::Ajustes s;
+        s.som = juce::jlimit (0, synth::SintePoli::numSons() - 1, (int) rawParam ("synth_som")->load());
+        s.brilho = rawParam ("synth_brilho")->load();
+        s.ataque = pSynthAttack->load();
+        s.larga = rawParam ("synth_larga")->load();
+        s.sustentacao = rawParam ("synth_sustain")->load() * 0.01f;
+        s.espaco = rawParam ("synth_espaco")->load();
+        s.oitava = juce::jlimit (0, 2, (int) rawParam ("synth_oitava")->load()) - 1;
+        synthOut.setSize (2, numSamples, false, false, true);
+        float* e = synthOut.getWritePointer (0);
+        float* d = synthOut.getWritePointer (1);
+        synthPoli.process (arpInput.getReadPointer (0), e, d, numSamples, s);
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const float meio = 0.5f * (e[i] + d[i]);
+            d[i] = 0.5f * (e[i] - d[i]);
+            e[i] = meio;
+        }
+        synthMix.setTargetValue (juce::jlimit (0.0f, 1.0f, pSynthMix->load() * 0.01f));
+    }
+    else if (synthActive)
+    {
         synth::GuitarSynth::Settings s;
         s.wave = (synth::GuitarSynth::Wave) juce::jlimit (0, synthWaveNames.size() - 1, (int) pSynthWave->load());
         s.filter = pSynthFilter->load();
@@ -4806,7 +4879,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         s.sustentacao = rawParam ("synth_sustain")->load() * 0.01f;
         s.sub = rawParam ("synth_sub")->load() * 0.01f;
         s.queda = rawParam ("synth_queda")->load();
-        synthOut.setSize (1, numSamples, false, false, true);
+        synthOut.setSize (2, numSamples, false, false, true);
+        synthOut.clear (1, 0, numSamples);
         guitarSynth.process (arpInput.getReadPointer (0), synthOut.getWritePointer (0), numSamples, s);
         synthMix.setTargetValue (juce::jlimit (0.0f, 1.0f, pSynthMix->load() * 0.01f));
     }
@@ -4948,7 +5022,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         {
             case pSynth:   // o sintetizador "antes do amp" (v0.36: no seu lugar da ordem): passa pelos pedais e pelo amp
                 if (synthActive && synthBeforeAmp)
-                    blendSynth (mono.getChannelPointer (0), numSamples, synthPreGain);
+                    blendSynth (mono.getChannelPointer (0), numSamples, synthNovo ? synthPoliGain : synthPreGain);
                 break;
             case pArpejo:   // o arpejador (v0.36): o som dele entra aqui (v0.74: com a mistura)
                 misturaArpejo (mono.getChannelPointer (0), chorusSide.getWritePointer (0), numSamples, arpPos != 0);
@@ -5566,11 +5640,13 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     // A cadeia do loop (o corpo de sempre; v0.96: corre aqui ou antes da coluna, ver loopAntesSoa).
     // Devolve se o arpejo fica para o fim do loop.
     bool caudaDepois = false;
+    bool ladoDoSynth = false;   // (v1.26) o Synth polifónico, ao lado do amp, entra no loop já em estéreo
     auto correCadeiaLoop = [&]
     {
-        chorusSide.clear();
+        if (! ladoDoSynth)
+            chorusSide.clear();
         noLoop = true;   // daqui em diante há dois lados
-        bool estereo = false, arpNoFim = false;
+        bool estereo = ladoDoSynth, arpNoFim = false;
         for (int k = 0; k < ordem.n[1]; ++k)
         {
             const int qual = ordem.lista[1][(size_t) k];
@@ -5675,8 +5751,13 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     else
         outputGain.process (ctx);
 
+    if (synthActive && ! synthBeforeAmp && synthNovo && ! loopAntesSoa)
+    {
+        chorusSide.clear();
+        ladoDoSynth = numOut >= 2;
+    }
     if (synthActive && ! synthBeforeAmp)
-        blendSynth (mono.getChannelPointer (0), numSamples, synthSideGain);   // limpo, ao lado do amp
+        blendSynth (mono.getChannelPointer (0), numSamples, synthNovo ? synthPoliGain : synthSideGain, synthNovo && numOut >= 2 ? chorusSide.getWritePointer (0) : nullptr);   // limpo, ao lado do amp
 
     // --- Os pedais do loop, pela ordem do som (v0.29; o de sempre é EQ paramétrico, chorus,
     // tremolo, flanger e slicer, e v0.34: também os da frente que vieram para cá). O lado estéreo que

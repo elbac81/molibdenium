@@ -1,0 +1,147 @@
+#pragma once
+
+// (v1.26) O Synth polifónico: ouve as notas de um acorde, segue um bend, cala-se com a guitarra, e os sons ficam ao volume dela.
+static void testaSintePoli (double sr, int bloco)
+{
+    const double doisPi = juce::MathConstants<double>::twoPi;
+    // Uma corda: harmónicos que morrem (os agudos mais depressa), com um pouco de inarmonicidade.
+    auto corda = [&] (std::vector<float>& x, double nota, double de, double dura, double bend = 0.0)
+    {
+        double fase = 0.0;
+        for (int i = (int) (de * sr); i < juce::jmin ((int) x.size(), (int) ((de + dura) * sr)); ++i)
+        {
+            const double t = i / sr - de, f = 440.0 * std::pow (2.0, (nota + bend * juce::jlimit (0.0, 1.0, (t - 0.4) / 0.3) - 69.0) / 12.0);
+            fase += f / sr;
+            double y = 0.0;
+            for (int h = 1; h <= 12 && h * f < 5000.0; ++h)
+                y += std::sin (doisPi * h * fase * std::sqrt (1.0 + 3.0e-5 * h * h)) * std::sin (h * 0.45) / h * std::exp (-t * (0.6 + 0.35 * h));
+            x[(size_t) i] += (float) (0.12 * y * juce::jmin (1.0, t * 800.0) * juce::jlimit (0.0, 1.0, (dura - t) * 100.0));
+        }
+    };
+    using O = synth::OuvidoCordas;
+    // 1. Os acordes: as notas certas entre 0,1 e 1 s depois da última corda.
+    {
+        const std::vector<std::vector<int>> acordes { { 40, 47, 52, 56, 59, 64 }, { 45, 52, 57, 60, 64 }, { 50, 57, 62, 66 }, { 43, 47, 50, 55, 59, 67 }, { 48, 52, 55, 60, 64 }, { 40, 47, 52 }, { 57, 60, 64 }, { 45 }, { 64 }, { 76 } };
+        int certas = 0, todas = 0, aMais = 0, vezes = 0;
+        double demora = 0.0;
+        int contaDemora = 0;
+        for (const auto& a : acordes)
+        {
+            std::vector<float> x ((size_t) (1.6 * sr), 0.0f);
+            for (size_t c = 0; c < a.size(); ++c)
+                corda (x, a[c], 0.2 + 0.008 * (double) c, 1.3);
+            O o;
+            o.prepare (sr);
+            std::vector<double> quando (a.size(), -1.0);
+            for (size_t i = 0; i < x.size(); ++i)
+                if (o.push (x[i]))
+                {
+                    const double t = i / sr;
+                    for (size_t c = 0; c < a.size(); ++c)
+                        if (quando[c] < 0.0 && t > 0.2 && o.aSoar()[(size_t) (a[c] - O::notaMin)] > 0.5f)
+                            quando[c] = t - 0.2 - 0.008 * (double) c;
+                    if (t < 0.35 || t > 1.2)
+                        continue;
+                    ++vezes;
+                    for (int n = 0; n < O::numNotas; ++n)
+                    {
+                        const bool e = std::find (a.begin(), a.end(), n + O::notaMin) != a.end(), ouve = o.aSoar()[(size_t) n] > 0.5f;
+                        todas += e ? 1 : 0;
+                        certas += e && ouve ? 1 : 0;
+                        aMais += ! e && ouve ? 1 : 0;
+                    }
+                }
+            for (double q : quando)
+                if (q >= 0.0)
+                {
+                    demora += q;
+                    ++contaDemora;
+                }
+        }
+        const double c = 100.0 * certas / todas, m = 100.0 * aMais / todas, d = 1000.0 * demora / juce::jmax (1, contaDemora);
+        std::printf ("      Synth polifónico, acordes sintéticos: %.0f %% das notas certas, %.0f %% a mais, ouvidas ao fim de %.0f ms\n", c, m, d);
+        verifica (c > 85.0 && m < 20.0 && d < 60.0, "synth (v1.26): ouve as notas de um acorde inteiro, depressa e com poucas a mais");
+    }
+    // 2. Um bend de um tom: a altura segue-o.
+    {
+        std::vector<float> x ((size_t) (1.8 * sr), 0.0f);
+        corda (x, 64.0, 0.1, 1.6, 2.0);
+        O o;
+        o.prepare (sr);
+        for (size_t i = 0; i < (size_t) (1.2 * sr); ++i)
+            o.push (x[i]);
+        const float cents = 1200.0f * std::log2 (o.frequencia (66 - O::notaMin) / 369.99f);
+        std::printf ("      Synth polifónico, no fim de um bend de um tom: %+.0f cents\n", cents);
+        verifica (std::abs (cents) < 12.0f, "synth (v1.26): segue um bend");
+    }
+    // 3. Todos os sons, no programa inteiro.
+    {
+        std::vector<float> x ((size_t) (6.0 * sr), 0.0f);
+        const int notas[][4] { { 45, 52, 57, 61 }, { 50, 57, 62, 66 }, { 40, 47, 52, 56 } };
+        for (int a = 0; a < 3; ++a)
+            for (int c = 0; c < 4; ++c)
+                corda (x, notas[a][c], 0.1 + 1.2 * a + 0.01 * c, 1.15);
+        auto corre = [&] (int som, float mistura, int b)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, b);
+            liga (p, "gate_on", 0.0f);
+            if (som >= 0)
+            {
+                p.aplicaSomPoli (som);
+                liga (p, "synth_mix", mistura);
+                liga (p, "synth_on", 1.0f);
+            }
+            p.prepareToPlay (sr, b);
+            juce::AudioBuffer<float> tudo (2, (int) x.size() / b * b), buf (2, b);
+            juce::MidiBuffer midi;
+            for (int pos = 0; pos < tudo.getNumSamples(); pos += b)
+            {
+                buf.clear();
+                buf.copyFrom (0, 0, x.data() + pos, b);
+                p.processBlock (buf, midi);
+                for (int ch = 0; ch < 2; ++ch)
+                    tudo.copyFrom (ch, pos, buf, ch, 0, b);
+            }
+            return tudo;
+        };
+        const auto seco = corre (-1, 0.0f, bloco);
+        const double base = sintetica::volumeK (seco, 0, sr);
+        bool finitos = true, cala = true, reconhece = true;
+        double pior = 0.0, estereo = 0.0;
+        juce::String linha, fim;
+        for (int s = 0; s < synth::SintePoli::numSons(); ++s)
+        {
+            const auto y = corre (s, 100.0f, bloco);
+            const double v = sintetica::volumeK (y, 0, sr) - base;
+            pior = juce::jmax (pior, std::abs (v));
+            linha << BactoneProcessor::sonsPoliNomes[s] << " " << juce::String (v, 1) << "  ";
+            for (int i = 0; i < y.getNumSamples(); ++i)
+            {
+                finitos = finitos && std::isfinite (y.getSample (0, i)) && std::abs (y.getSample (0, i)) <= 1.0f;
+                estereo = juce::jmax (estereo, (double) std::abs (y.getSample (0, i) - y.getSample (1, i)));
+            }
+            if (const float resto = y.getMagnitude (0, y.getNumSamples() - (int) (0.05 * sr), (int) (0.05 * sr)); resto >= 0.02f)
+            {
+                cala = false;
+                fim << BactoneProcessor::sonsPoliNomes[s] << " " << juce::String (resto, 3) << "  ";
+            }
+            BactoneProcessor p;
+            reconhece = reconhece && p.somPoliAgora() == -1;
+            p.aplicaSomPoli (s);
+            reconhece = reconhece && p.somPoliAgora() == s;
+        }
+        std::printf ("      Synth polifónico, volume contra a guitarra (dB): %s\n", linha.toRawUTF8());
+        if (fim.isNotEmpty())
+            std::printf ("      ainda soam no fim: %s\n", fim.toRawUTF8());
+        verifica (finitos && cala && pior < 4.0, "synth (v1.26): os sons ficam perto do volume da guitarra e calam-se com ela");
+        std::printf ("      reconhece %d, maior diferença entre os lados %.3f\n", (int) reconhece, estereo);
+        verifica (reconhece && estereo > 0.05, "synth (v1.26): os sons escolhem-se e reconhecem-se, e saem em estéreo");
+        const auto a = corre (0, 60.0f, 64), b = corre (0, 60.0f, 512);
+        float dif = 0.0f;
+        for (int i = 0; i < juce::jmin (a.getNumSamples(), b.getNumSamples()); ++i)
+            dif = juce::jmax (dif, std::abs (a.getSample (0, i) - b.getSample (0, i)));
+        verifica (dif < 0.02f, "synth (v1.26): soa igual com blocos de 64 e de 512");
+        std::printf ("      Synth polifónico, blocos de 64 contra 512: diferença máxima %.4f\n", dif);
+    }
+}

@@ -356,6 +356,17 @@ namespace
         // --- v0.34: Flanger, Auto-wah, Pitch e Slicer ---
         { "Sentido", "Direction" }, { "Sensibilidade", "Sensitivity" }, { "Frequência", "Frequency" },
         { "Funk", "Funk" }, { "Ótico", "Optical" },
+        { "Vapor", "Vapor" }, { "Aurora", "Aurora" }, { "Veludo", "Velvet" }, { "Vidro", "Glass" }, { "Coro", "Choir" },
+        { "Nebulosa", "Nebula" }, { "Marés", "Tides" }, { "Orquestra", "Orchestra" }, { "Câmara", "Chamber" }, { "Máquina de cordas", "String machine" },
+        { "Arcos escuros", "Dark bows" }, { "Pizzicato", "Pizzicato" }, { "Harpa", "Harp" }, { "Piano elétrico", "Electric piano" }, { "Piano digital", "Digital piano" },
+        { "Clavinete", "Clavinet" }, { "Órgão de jazz", "Jazz organ" }, { "Órgão de rock", "Rock organ" }, { "Órgão de igreja", "Church organ" }, { "Cravo", "Harpsichord" },
+        { "Polissíntese", "Polysynth" }, { "Cristal", "Crystal" }, { "Sinos", "Bells" }, { "Vibrafone", "Vibraphone" }, { "Kalimba", "Kalimba" },
+        { "Constelação", "Constellation" }, { "Lead clássico", "Classic lead" }, { "Lead de sync", "Sync lead" }, { "Theremin", "Theremin" }, { "Flauta", "Flute" },
+        { "Lead ácido", "Acid lead" }, { "Metais dos 80", "80s brass" }, { "Secção de metais", "Brass section" }, { "Trompas", "Horns" }, { "Harmónio", "Harmonium" },
+        { "Baixo analógico", "Analog bass" }, { "Baixo profundo", "Deep bass" }, { "Baixo ácido", "Acid bass" }, { "Baixo FM", "FM bass" }, { "Baixo rasgado", "Torn bass" },
+        { "Baixo de dedos", "Finger bass" }, { "Pads", "Pads" }, { "Teclas", "Keys" }, { "Leads", "Leads" }, { "Metais", "Brass" },
+        { "Baixos", "Basses" },
+        { "Cordas", "Strings" }, { "Largada", "Release" }, { "Polifónico", "Polyphonic" }, { "Oitava", "Octave" },
         { "Volume estável", "Steady volume" }, { "Trance", "Trance" }, { "Máquina", "Machine" }, { "Balanço", "Swing" }, { "Maré", "Tide" }, { "Sombra", "Shadow" },
         { "Cascata", "Cascade" }, { "Caixa de música", "Music box" }, { "Pulsar", "Pulse" }, { "Baixo vivo", "Live bass" }, { "Nuvem", "Cloud" }, { "Consola", "Console" },
         { "Dedilhado", "Pluck" }, { "Muralha", "Wall" }, { "Sustentação", "Sustain" }, { "Queda", "Decay" }, { "Sub", "Sub" },
@@ -853,7 +864,8 @@ namespace
         { "Reverb Shimmer", "Reverb Shimmer" }, { "Reverb Intervalo do shimmer", "Reverb Shimmer Interval" },
         // (v1.23)
         { "Chorus Corte de graves", "Chorus Low Cut" }, { "Tremolo Simetria", "Tremolo Symmetry" }, { "Tremolo Dinâmica", "Tremolo Dynamics" },
-        { "Reverb Modulação", "Reverb Modulation" }, { "Reverb Graves", "Reverb Bass" }, { "Auto-wah Volume estável", "Auto-wah Steady volume" }, { "Slicer Volume estável", "Slicer Steady volume" }, { "Compressor Volume estável", "Compressor Steady volume" }, { "Outboard 1 Volume estável", "Outboard 1 Steady volume" }, { "Outboard 2 Volume estável", "Outboard 2 Steady volume" }, { "Slicer Filtro", "Slicer Filter" }, { "Slicer Balanço", "Slicer Swing" }, { "Auto-wah Mistura", "Auto-wah Mix" }, { "Auto-wah Cor", "Auto-wah Color" },
+        { "Reverb Modulação", "Reverb Modulation" }, { "Reverb Graves", "Reverb Bass" }, { "Sintetizador Polifónico", "Synth Polyphonic" }, { "Sintetizador Som", "Synth Sound" }, { "Sintetizador Brilho", "Synth Brightness" },
+        { "Sintetizador Largada", "Synth Release" }, { "Sintetizador Espaço", "Synth Space" }, { "Sintetizador Oitava", "Synth Octave" }, { "Auto-wah Volume estável", "Auto-wah Steady volume" }, { "Slicer Volume estável", "Slicer Steady volume" }, { "Compressor Volume estável", "Compressor Steady volume" }, { "Outboard 1 Volume estável", "Outboard 1 Steady volume" }, { "Outboard 2 Volume estável", "Outboard 2 Steady volume" }, { "Slicer Filtro", "Slicer Filter" }, { "Slicer Balanço", "Slicer Swing" }, { "Auto-wah Mistura", "Auto-wah Mix" }, { "Auto-wah Cor", "Auto-wah Color" },
         // (v1.22) O delay e o booster de luxo.
         { "Delay Modulação", "Delay Modulation" }, { "Delay Ritmo da modulação", "Delay Modulation Rate" }, { "Delay 2.ª cabeça", "Delay 2nd Head" },
         { "Delay Nível da 2.ª cabeça", "Delay 2nd Head Level" }, { "Delay Hold", "Delay Hold" },
