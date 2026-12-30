@@ -2834,19 +2834,26 @@ void BactoneProcessor::timerCallback()
     if (! toca || isNonRealtime() || NamModel::custoDeTeste.load() >= 0.0)
         return;
     ajustaAoPc();   // ligar o pedal NAM ou uma unidade do outboard também pesa
-    verificaCarga (cargaMedia.load(), pico < 0.003f);
+    const int estouros = cargaEstouros.load();
+    const bool falhou = estouros > 0 && estouros != estourosVistos;   // (o prepareToPlay põe a conta a zero)
+    estourosVistos = estouros;
+    verificaCarga (cargaMedia.load(), pico < 0.003f, falhou);
 }
 
-bool BactoneProcessor::verificaCarga (float carga, bool calado)
+bool BactoneProcessor::verificaCarga (float carga, bool calado, bool falhou)
 {
     // Só mexe com um modelo a tocar e com algum automático ligado.
     int teto = namTetoAuto.load();
     bool lite = namA2Lite.load();
     // Acima de 100 % o som já está a falhar: conta a dobrar (desce em 2 s, não em 3).
     cargaAltaSegundos = carga > cargaAlta ? cargaAltaSegundos + (carga > 1.0f ? 2 : 1) : 0;
-    if (cargaAltaSegundos >= 3)
+    falhasRecentes = ((falhasRecentes << 1) | (falhou ? 1u : 0u)) & 0x3ffu;   // os últimos dez segundos
+    if (falhou)
+        folgaSegundos = 0;
+    if (cargaAltaSegundos >= 3 || juce::countNumberOfBits (falhasRecentes) >= falhasParaDescer)
     {
         cargaAltaSegundos = folgaSegundos = 0;
+        falhasRecentes = 0;
         if (! degrauAbaixo (teto, lite))
             return false;
         if (subiuNesta)   // a subida não chegou a servir: a próxima espera mais

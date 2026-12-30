@@ -18,6 +18,7 @@ histórico do git. Ficam no programa de testes as opções que ele usava (`--map
 - **Outboard com Volume estável** (`outb1_estavel`, no menu da unidade; `VolumeIgual`, devagar para não desfazer a compressão, até 18 dB). Entra ligado numa
   unidade vazia; nos sons guardados fica desligado.
 - **O peso de cada parte** (`getPartesDaCarga`): no menu do medidor do DSP, em média; o medidor continua a mostrar o pior bloco.
+- **Automática pelas falhas** (`verificaCarga`): três segundos com blocos fora de tempo, em dez, descem um degrau; antes só contava a média.
 - **CPU alto**: o aviso propõe baixar a qualidade um degrau (antes, só a poupança, que não mexe nos modelos).
 - **Qualidade** (pedido do utilizador, 30/12: «como num jogo se definem os gráficos»): uma escolha só, nas Opções e a tocar no medidor do DSP.
   Automática (de origem), Baixa (1x, A2 Lite, poupança), Média (2x, Lite), Alta (2x, Full), Máxima (4x, Full), cada uma com o peso previsto dos modelos

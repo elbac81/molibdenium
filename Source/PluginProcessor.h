@@ -327,7 +327,10 @@ public:
     static constexpr float cargaAlta = 0.75f;
     static constexpr float gateLimiarMax = -62.0f;   // o máximo do botão do gate (dB)
     static constexpr float cargaFolga = 0.5f;
-    bool verificaCarga (float carga, bool calado = true);
+    // (v1.26) falhou: neste segundo houve blocos que passaram do tempo. Com a média em baixo o som estala na mesma por causa dos piores
+    // blocos: com 'falhasParaDescer' segundos desses em dez, desce também.
+    static constexpr int falhasParaDescer = 3;
+    bool verificaCarga (float carga, bool calado = true, bool falhou = false);
     int getEsperaSubir() const { return esperaSubir; }
     // (v1.23) O que os modelos carregados devem gastar neste PC (parte de um núcleo), pelo custo medido em cada um, com
     // o teto e o Full / Lite dados. Ao carregar um modelo que não caiba em 'cargaFolga', o automático desce logo, antes
@@ -1090,6 +1093,8 @@ private:
     std::atomic<int> cargaBlocos { 0 };        // blocos tocados (parado, a carga é antiga)
     std::atomic<float> picoDoAutomatico { 0.0f };
     int blocosVistos = 0;
+    int estourosVistos = 0;                    // (v1.26) as falhas de áudio já contadas pelo automático
+    unsigned falhasRecentes = 0;               // um bit por segundo, o de agora à direita
     // Subir quando os modelos passam a gastar menos CPU: esquece o que o automático aprendeu com o motor de antes.
     static constexpr int versaoDoMotorNam = 3;   // 2: v1.04, NamWaveNetRapido.cpp; 3: v1.26, os pesos repetidos
     int aprendidoSessoes = 0;       // em quantas sessões o automático teve de descer neste PC (até 2; v1.03)

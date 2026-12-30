@@ -28,6 +28,8 @@ namespace novidades
                   "Outboard with Steady volume, in each unit's menu: you hear the unit's colour, not its loudness, at any Drive. It turns itself on when you load a capture into an empty unit." },
                 { "Ao tocar no medidor do DSP vês o que gasta cada parte: amp, pedal NAM, outboard, coluna e pedais.",
                   "Tap the DSP meter to see what each part costs: amp, NAM pedal, outboard, cabinet and pedals." },
+                { "A qualidade Automática passa a descer também quando o som falha, mesmo com o processador folgado em média.",
+                  "Automatic quality now also steps down when the sound drops out, even if the processor looks free on average." },
                 { "Quando o processador não chega, o programa propõe baixar a qualidade.",
                   "When the processor can't keep up, the program offers to lower the quality." },
                 { "Modelos NAM mais leves nos processadores sem AVX2, com o mesmo som.",

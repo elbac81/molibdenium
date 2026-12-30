@@ -168,6 +168,28 @@ static void testaAutomatico (double sr, int bloco)
         verifica (nivel (*p) == fundo, "automático (v1.23): sem folga para o degrau de cima, fica onde está");
     }
 
+    // 5b. (v1.26) Com a média em baixo, mas com blocos a passar do tempo: uma falha isolada não mexe, três segundos em dez descem um degrau, e
+    // enquanto houver falhas não se volta a subir.
+    {
+        ficheiro.deleteFile();
+        auto p = novo (0.02);
+        p->loadNamModel (0, a2, erro);
+        const auto topo = nivel (*p);
+        for (int s = 0; s < 60; ++s)
+            p->verificaCarga (0.3f, true, s % 8 == 0);   // uma de vez em quando
+        const bool ficou = nivel (*p) == topo;
+        int desceuEm = 0;
+        for (int s = 1; s <= 12 && desceuEm == 0; ++s)
+            if (p->verificaCarga (0.3f, true, s % 3 == 0))
+                desceuEm = s;
+        const auto depois = nivel (*p);
+        for (int s = 0; s < 100; ++s)
+            p->verificaCarga (0.04f, true, s % 9 == 0);
+        std::printf ("      Falhas com a média a 30 %%: desceu ao fim de %d s\n", desceuEm);
+        verifica (ficou && desceuEm > 0 && desceuEm <= 9 && ! (depois == topo) && nivel (*p) == depois,
+                  "automático (v1.26): desce também quando o som falha com a média em baixo, e não sobe enquanto falhar");
+    }
+
     // 6. A medida a sério: finita, positiva, e o Lite mais leve do que o Full.
     {
         NamModel::custoDeTeste = -1.0;
