@@ -2659,6 +2659,7 @@ void BactoneProcessor::setNamQualityFile (const juce::File& file)
         namQualidade = f >= 4 ? 4 : f >= 2 ? 2 : f >= 1 ? 1 : 0;
         const auto a2 = xml->getStringAttribute ("a2");
         namA2Modo = a2 == "lite" ? 2 : a2 == "full" ? 1 : 0;
+        synthLeveAuto = juce::jlimit (0, 2, xml->getIntAttribute ("synthLeve", 0));
     }
     namTetoAuto = 4;
     cargaAltaSegundos = 0;
@@ -2694,6 +2695,8 @@ void BactoneProcessor::gravaQualidade()
         xml.setAttribute ("aprendidoTeto", namTetoAuto.load());
         xml.setAttribute ("aprendidoLite", a2 == 0 && namA2Lite.load());
     }
+    if (synthLeveAuto.load() > 0)
+        xml.setAttribute ("synthLeve", synthLeveAuto.load());
     namQualityFile.getParentDirectory().createDirectory();
     xml.writeTo (namQualityFile);
 }
@@ -2799,6 +2802,7 @@ void BactoneProcessor::setQualidade (int qual)
     if (qual == automatica)
     {
         namTetoAuto = 4;   // recomeça do topo, como ao escolher cada automático
+        synthLeveAuto = 0;
         aprendidoSessoes = 0;
         aprendidoNesta = false;
     }
@@ -2813,6 +2817,20 @@ int BactoneProcessor::getQualidade() const
         if (namQualidade.load() == asQualidades[q][0] && namA2Modo.load() == asQualidades[q][1])
             return q;
     return aMinha;
+}
+
+int BactoneProcessor::getSynthLeve() const
+{
+    if (poupanca.load())
+        return 2;
+    const int q = getQualidade();
+    return q == baixa ? 2 : q == media ? 1 : q == alta || q == maxima ? 0 : synthLeveAuto.load();
+}
+
+bool BactoneProcessor::synthAdapta() const
+{
+    const int q = getQualidade();
+    return ! poupanca.load() && (q == automatica || q == aMinha) && rawParam ("synth_on")->load() > 0.5f && rawParam ("synth_novo")->load() > 0.5f;
 }
 
 double BactoneProcessor::cargaDaQualidade (int qual) const
@@ -2890,7 +2908,17 @@ bool BactoneProcessor::verificaCarga (float carga, bool calado, bool falhou)
     {
         cargaAltaSegundos = folgaSegundos = 0;
         falhasRecentes = 0;
-        if (! degrauAbaixo (teto, lite))
+        folgaSynth = 0;
+        // Primeiro o Synth, que muda sem se dar por isso; depois os modelos; e só no fim o Synth no mínimo.
+        const bool synth = synthAdapta();
+        const int leve = synthLeveAuto.load();
+        if (synth && leve == 0)
+            synthLeveAuto = 1;
+        else if (degrauAbaixo (teto, lite))
+            ;
+        else if (synth && leve == 1)
+            synthLeveAuto = 2;
+        else
             return false;
         if (subiuNesta)   // a subida não chegou a servir: a próxima espera mais
             esperaSubir = juce::jmin (1800, esperaSubir * 5);
@@ -2901,8 +2929,20 @@ bool BactoneProcessor::verificaCarga (float carga, bool calado, bool falhou)
             aprendidoSessoes = juce::jmin (2, aprendidoSessoes + 1);
         aprendidoNesta = true;
         gravaQualidade();
-        recarregaModelos();
+        if (synthLeveAuto.load() == leve)
+            recarregaModelos();
         return true;
+    }
+
+    // O Synth volta a subir com folga, mesmo a meio de uma nota: só as que começam a seguir é que mudam.
+    folgaSynth = synthAdapta() && synthLeveAuto.load() > 0 && carga * 1.3f < cargaFolga && ! falhou ? folgaSynth + 1 : 0;
+    if (folgaSynth >= esperaSubir)
+    {
+        folgaSynth = 0;
+        subiuNesta = true;
+        --synthLeveAuto;
+        gravaQualidade();
+        return false;
     }
 
     // Há folga para o degrau de cima? Pela carga medida (como se tudo fosse o modelo, o pior caso) e pelo custo dele.
@@ -4854,6 +4894,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         s.sustentacao = rawParam ("synth_sustain")->load() * 0.01f;
         s.espaco = rawParam ("synth_espaco")->load();
         s.oitava = juce::jlimit (0, 2, (int) rawParam ("synth_oitava")->load()) - 1;
+        s.leve = getSynthLeve();
+        const MedeParte mede (*this, parteSynth);
         synthOut.setSize (2, numSamples, false, false, true);
         float* e = synthOut.getWritePointer (0);
         float* d = synthOut.getWritePointer (1);
@@ -4881,6 +4923,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         s.queda = rawParam ("synth_queda")->load();
         synthOut.setSize (2, numSamples, false, false, true);
         synthOut.clear (1, 0, numSamples);
+        const MedeParte mede (*this, parteSynth);
         guitarSynth.process (arpInput.getReadPointer (0), synthOut.getWritePointer (0), numSamples, s);
         synthMix.setTargetValue (juce::jlimit (0.0f, 1.0f, pSynthMix->load() * 0.01f));
     }

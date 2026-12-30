@@ -347,6 +347,9 @@ public:
     enum Qualidade { automatica = 0, baixa, media, alta, maxima, numQualidades, aMinha = numQualidades };
     void setQualidade (int qual);
     int getQualidade() const;
+    // (v1.26) O Synth polifónico também obedece à Qualidade: 0 tudo, 1 menos osciladores por nota, 2 ainda menos e a rede a metade do ritmo. Na
+    // Automática (e na «minha») começa em 0 e vai-se adaptando no 'verificaCarga'; a Poupança põe-no em 2.
+    int getSynthLeve() const;
     double cargaDaQualidade (int qual) const;   // o que os modelos carregados devem gastar nela (parte de um núcleo)
     int getNamTetoAuto() const { return namTetoAuto.load(); }
     double getNamDistorcao (int amp) const;   // a medida ao carregar o modelo do canal (0 sem modelo)
@@ -540,7 +543,7 @@ public:
     struct Carga { float media = 0.0f, pico = 0.0f; int estouros = 0; double taxa = 0.0; int bloco = 0; };
     Carga getCarga();   // lê e repõe o pico
     // (v1.26) O que gasta cada parte, em média (parte do tempo de cada bloco); os pedais são o resto da cargaMedia.
-    enum Parte { parteAmp = 0, partePedalNam, parteOutboard, parteColuna, numPartes };
+    enum Parte { parteAmp = 0, partePedalNam, parteOutboard, parteColuna, parteSynth, numPartes };
     std::array<float, numPartes> getPartesDaCarga() const;
     float getCargaMedia() const { return cargaMedia.load(); }
 
@@ -1099,6 +1102,9 @@ private:
     std::atomic<int> namA2Modo { 0 };
     std::atomic<int> namTetoAuto { 4 };
     int cargaAltaSegundos = 0;
+    std::atomic<int> synthLeveAuto { 0 };
+    int folgaSynth = 0;
+    bool synthAdapta() const;   // a tocar, e com o degrau entregue ao automático
     int folgaSegundos = 0, esperaSubir = 20;   // (v1.23) subir: há quanto tempo há folga, e quanto se espera por ela
     bool subiuNesta = false;
     std::array<std::atomic<double>, numAmps> namCustos {};   // o do Full a 1x
