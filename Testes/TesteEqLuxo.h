@@ -115,9 +115,10 @@ static void testaEqLuxo (double sr, int bloco)
         c.mouseDrag (rato (de.translated (-60.0f, 30.0f), de, true));
         c.mouseUp (rato (de.translated (-60.0f, 30.0f), de, true));
         const float hz = v ("peq_mid_freq"), db = v ("peq_mid_gain");
-        const bool arrasta = hz > 300.0f && hz < 500.0f && db < -5.0f && db > -8.0f && v ("peq_low_gain") == 0.0f && v ("peq_mid2_gain") == 0.0f;
+        const bool arrasta = hz > 300.0f && hz < 500.0f && db < -5.0f && db > -8.0f && std::abs (v ("peq_low_gain")) < 0.001f && std::abs (v ("peq_mid2_gain")) < 0.001f;
         c.mouseDoubleClick (rato (c.pontoDe (2), c.pontoDe (2), false));
-        const bool repoe = v ("peq_mid_gain") == 0.0f && std::abs (v ("peq_mid_freq") - hz) < 1.0f;
+        // (no ARM do Mac, passar o valor de origem de 0..1 para dB não dá zero exato)
+        const bool repoe = std::abs (v ("peq_mid_gain")) < 0.001f && std::abs (v ("peq_mid_freq") - hz) < 1.0f;
 
         const auto antes = c.createComponentSnapshot (c.getLocalBounds());
         c.procuraAspereza();
