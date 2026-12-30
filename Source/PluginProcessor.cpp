@@ -3823,7 +3823,8 @@ const std::vector<BactoneProcessor::ReceitaOd>& BactoneProcessor::receitasOd()
     return lista;
 }
 
-// (v1.23) Afinados com a guitarra de referência e a sintética: o volume do som direto (±1 dB; a Fala −2,4) e os graves da guitarra lá. Com
+// (v1.23) Afinados com a guitarra de referência e a sintética, com os graves da guitarra lá. (v1.24) O nível foi acertado a meio caminho entre
+// quatro gravações do utilizador (riff abafado, acordes, notas soltas, solo): o volume destes sons depende muito de como se toca. Com
 // os valores de origem do pedal (só o passa-banda, sem som direto) os 80 a 200 Hz desciam 17 a 19 dB: era por isso que soava fino.
 const std::vector<BactoneProcessor::SomWah>& BactoneProcessor::sonsWah()
 {
@@ -3834,11 +3835,11 @@ const std::vector<BactoneProcessor::SomWah>& BactoneProcessor::sonsWah()
                                                          { "awah_release", libertacao }, { "awah_level", nivel } } };
     };
     //                                        tipo  sent. contr. sens  base    alc.  Q     cor    mist.   ataque libert. nível
-    static const std::vector<SomWah> lista { som ("Funk",         0.0f, 0.0f, 0.0f, 5.0f, 350.0f, 2.3f, 3.5f, 25.0f, 62.0f, 6.0f, 170.0f, 5.2f),
-                                             som ("Quá-quá",      0.0f, 0.0f, 0.0f, 5.5f, 480.0f, 1.8f, 5.5f, 35.0f, 70.0f, 3.0f, 80.0f, 5.6f),
+    static const std::vector<SomWah> lista { som ("Funk",         0.0f, 0.0f, 0.0f, 5.0f, 350.0f, 2.3f, 3.5f, 25.0f, 62.0f, 6.0f, 170.0f, 4.15f),
+                                             som ("Quá-quá",      0.0f, 0.0f, 0.0f, 5.5f, 480.0f, 1.8f, 5.5f, 35.0f, 70.0f, 3.0f, 80.0f, 4.3f),
                                              som ("Gordo",        1.0f, 0.0f, 7.0f, 5.0f, 220.0f, 3.0f, 3.5f, 30.0f, 100.0f, 8.0f, 260.0f, 4.3f),
-                                             som ("Ao contrário", 1.0f, 1.0f, 0.0f, 4.0f, 450.0f, 2.6f, 3.5f, 20.0f, 90.0f, 12.0f, 200.0f, 4.5f),
-                                             som ("Fala",         3.0f, 0.0f, 0.0f, 5.0f, 350.0f, 2.5f, 5.0f, 20.0f, 75.0f, 10.0f, 220.0f, 6.2f),
+                                             som ("Ao contrário", 1.0f, 1.0f, 0.0f, 4.0f, 450.0f, 2.6f, 3.5f, 20.0f, 90.0f, 12.0f, 200.0f, 5.6f),
+                                             som ("Fala",         3.0f, 0.0f, 0.0f, 5.0f, 350.0f, 2.5f, 5.0f, 20.0f, 75.0f, 10.0f, 220.0f, 5.45f),
                                              som ("Vaivém",       0.0f, 0.0f, 3.0f, 5.0f, 420.0f, 2.0f, 3.5f, 20.0f, 65.0f, 8.0f, 150.0f, 4.6f) };
     return lista;
 }
