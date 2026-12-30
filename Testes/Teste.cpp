@@ -3215,6 +3215,9 @@ int main (int argc, char** argv)
                     auto* s = e->getStageView();
                     auto& aspeto = s->getMenuLook();
                     // (--menu-amp: o de MAIS OPÇÕES; --menu-linha: o do botão direito num modelo da lista, com --lista-nam)
+                    if (qual == "--menu-qualidade")   // (com som a passar, para se ver o que gasta cada parte)
+                        if (auto* pr = dynamic_cast<BactoneProcessor*> (editor->getAudioProcessor()))
+                            processaFrase (*pr, pr->getSampleRate(), 256);
                     auto menu = qual == "--menu-qualidade" ? s->menuDaQualidade().menu : qual == "--menu-amp" ? s->ampMenu (0, true).menu
                               : qual == "--menu-linha" && s->getNamPanel() != nullptr ? s->getNamPanel()->menuDaLinha (0) : s->styleMenu().menu;
                     struct Linha { const juce::PopupMenu::Item* item; int h; };
@@ -17439,6 +17442,7 @@ int main (int argc, char** argv)
         for (const auto& [id, v] : { std::pair<const char*, float> { "amp", 1.0f }, { "od_on", 1.0f }, { "delay_on", 1.0f }, { "od_drive", 7.5f }, { "slicer_on", 1.0f } })
             liga (ref, id, v);
         ref.setNaFila ("TREMOLO", false);
+        ref.aplicaSomSlicer (0);   // (v1.26: o poePedal põe-lhe um som pronto)
         ref.setNaFila ("SLICER", true);
         ref.prepareToPlay (sr, bloco);
         const auto somRef = processaFrase (ref, sr, bloco);

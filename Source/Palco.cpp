@@ -10947,6 +10947,23 @@ namespace
         }
         if (agora == BactoneProcessor::aMinha)
             menu.addItem (StageView::idDaQualidade + agora, T ("A minha (escolhida no menu do amp)"), false, true);
+        // O que gasta cada parte agora, em média (o medidor do DSP mostra o pior bloco).
+        if (const float total = p.getCargaMedia(); total > 0.005f)
+        {
+            const auto partes = p.getPartesDaCarga();
+            const juce::String nomesP[] { "Amp", N ("Pedal NAM"), "Outboard", T ("Coluna") };
+            float resto = total;
+            juce::StringArray linha;
+            for (size_t q = 0; q < partes.size(); ++q)
+            {
+                resto -= partes[q];
+                if (partes[q] >= 0.005f)
+                    linha.add (nomesP[q] + " " + juce::String (juce::roundToInt (partes[q] * 100.0f)) + " %");
+            }
+            linha.add (T ("Pedais") + " " + juce::String (juce::jmax (0, juce::roundToInt (resto * 100.0f))) + " %");
+            menu.addSectionHeader (T ("AGORA, EM MÉDIA: {p} %").replace ("{p}", juce::String (juce::roundToInt (total * 100.0f))));
+            menu.addItem (StageView::idDaQualidade + 9, linha.joinIntoString ("  "), false, false);
+        }
         menu.addSeparator();
         juntaInterruptor (menu, StageView::idDaPoupanca, T ("Poupança de CPU (portáteis)"), poupanca);
     }

@@ -24,6 +24,8 @@ namespace novidades
                   "New Slicer: six ready-made sounds with accents, Filter (steps go dark instead of quiet), Swing and Steady volume." },
                 { "Qualidade como nos jogos: Automática, Baixa, Média, Alta ou Máxima, com o que cada uma gasta no teu PC. Nas Opções, ou a tocar no medidor do DSP.",
                   "Quality like in a game: Automatic, Low, Medium, High or Maximum, with what each one costs on your PC. In Options, or tap the DSP meter." },
+                { "Ao tocar no medidor do DSP vês o que gasta cada parte: amp, pedal NAM, outboard, coluna e pedais.",
+                  "Tap the DSP meter to see what each part costs: amp, NAM pedal, outboard, cabinet and pedals." },
                 { "Quando o processador não chega, o programa propõe baixar a qualidade.",
                   "When the processor can't keep up, the program offers to lower the quality." },
                 { "Modelos NAM mais leves nos processadores sem AVX2, com o mesmo som.",

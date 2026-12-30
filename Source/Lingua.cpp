@@ -356,7 +356,7 @@ namespace
         // --- v0.34: Flanger, Auto-wah, Pitch e Slicer ---
         { "Sentido", "Direction" }, { "Sensibilidade", "Sensitivity" }, { "Frequência", "Frequency" },
         { "Funk", "Funk" }, { "Ótico", "Optical" },
-        { "Volume estável", "Steady volume" }, { "Máquina", "Machine" }, { "Balanço", "Swing" }, { "Maré", "Tide" }, { "Sombra", "Shadow" },
+        { "Volume estável", "Steady volume" }, { "Trance", "Trance" }, { "Máquina", "Machine" }, { "Balanço", "Swing" }, { "Maré", "Tide" }, { "Sombra", "Shadow" },
         { "Cascata", "Cascade" }, { "Caixa de música", "Music box" }, { "Pulsar", "Pulse" }, { "Baixo vivo", "Live bass" }, { "Nuvem", "Cloud" }, { "Consola", "Console" },
         { "Dedilhado", "Pluck" }, { "Muralha", "Wall" }, { "Sustentação", "Sustain" }, { "Queda", "Decay" }, { "Sub", "Sub" },
         { "Corpo", "Body" }, { "Presença", "Presence" }, { "Macio", "Soft" }, { "EXATO", "EXACT" }, { "Sons", "Sounds" },
@@ -643,7 +643,7 @@ namespace
         { "CORES", "COLOURS" }, { "OLED", "OLED" },
         { "DEPOIS DO AMP", "AFTER THE AMP" }, { "Por canal", "Per channel" }, { "FUNDO", "BACKGROUND" }, { "Liso", "Plain" }, { "Madeira", "Wood" },
         { "BOTÕES ROTATIVOS", "KNOBS" }, { "Botão de aparelho", "Hardware knob" }, { "Anel com número", "Ring with number" },
-        { "DESEMPENHO", "PERFORMANCE" }, { "QUALIDADE", "QUALITY" }, { "Qualidade: {q}", "Quality: {q}" }, { "Baixa", "Low" }, { "Média", "Medium" }, { "A minha", "Custom" }, { "Automática: ajusta-se a este PC (recomendada)", "Automatic: adapts to this PC (recommended)" },
+        { "DESEMPENHO", "PERFORMANCE" }, { "QUALIDADE", "QUALITY" }, { "AGORA, EM MÉDIA: {p} %", "NOW, ON AVERAGE: {p} %" }, { "Qualidade: {q}", "Quality: {q}" }, { "Baixa", "Low" }, { "Média", "Medium" }, { "A minha", "Custom" }, { "Automática: ajusta-se a este PC (recomendada)", "Automatic: adapts to this PC (recommended)" },
         { "Baixa: o mínimo de CPU", "Low: the least CPU" }, { "Média: leve e com pouco aliasing", "Medium: light, with little aliasing" },
         { "Alta: o som mais fiel", "High: the most faithful sound" }, { "Máxima: a mais limpa nas notas agudas", "Maximum: the cleanest on high notes" },
         { "QUALIDADE: % DE UM NÚCLEO NOS MODELOS", "QUALITY: % OF ONE CORE FOR THE MODELS" }, { "A minha (escolhida no menu do amp)", "Custom (set in the amp's menu)" }, { "Poupança de CPU (portáteis)", "CPU saver (laptops)" },

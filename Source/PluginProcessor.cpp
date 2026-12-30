@@ -1112,6 +1112,9 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     samplesPerBlock = juce::jmax (1, samplesPerBlock);   // um anfitrião estranho pode dizer 0
     prepared = true;
     cargaMedia = 0.0f;
+    partesGasto.fill (0);
+    for (auto& p : partesMedia)
+        p = 0.0f;
     cargaPico = 0.0f;
     cargaEstouros = 0;
     currentSampleRate = sampleRate;
@@ -4504,6 +4507,11 @@ struct BactoneProcessor::MedeCarga
         const double orcamento = (double) amostras / juce::jmax (1.0, proc.currentSampleRate);
         const float carga = (float) (gasto / orcamento);
         proc.cargaMedia.store (proc.cargaMedia.load() + 0.05f * (carga - proc.cargaMedia.load()));
+        for (size_t p = 0; p < proc.partesGasto.size(); ++p)
+        {
+            const float parte = (float) (juce::Time::highResolutionTicksToSeconds (std::exchange (proc.partesGasto[p], 0)) / orcamento);
+            proc.partesMedia[p].store (proc.partesMedia[p].load() + 0.05f * (parte - proc.partesMedia[p].load()));
+        }
         if (carga > proc.cargaPico.load())
             proc.cargaPico.store (carga);
         if (carga > 1.0f)
@@ -4515,6 +4523,23 @@ struct BactoneProcessor::MedeCarga
     int amostras;
     juce::int64 inicio;
 };
+
+// (v1.26) O mesmo para uma parte da cadeia, a somar durante o bloco.
+struct BactoneProcessor::MedeParte
+{
+    MedeParte (BactoneProcessor& p, Parte q) : gasto (p.partesGasto[(size_t) q]), inicio (juce::Time::getHighResolutionTicks()) {}
+    ~MedeParte() { gasto += juce::Time::getHighResolutionTicks() - inicio; }
+    juce::int64& gasto;
+    juce::int64 inicio;
+};
+
+std::array<float, BactoneProcessor::numPartes> BactoneProcessor::getPartesDaCarga() const
+{
+    std::array<float, numPartes> r {};
+    for (size_t p = 0; p < r.size(); ++p)
+        r[p] = partesMedia[p].load();
+    return r;
+}
 
 BactoneProcessor::Carga BactoneProcessor::getCarga()
 {
@@ -5020,6 +5045,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 float* d = mono.getChannelPointer (0);
                 const bool on = rawParam ("nam_on")->load() > 0.5f;
                 igualarNam.antes (d, numSamples);
+                const MedeParte mede (*this, partePedalNam);
                 pedalNam.process (d, numSamples, on, rawParam ("nam_drive")->load(), valor ("nam_tone", 5.0f, 0.005f),
                                   rawParam ("nam_level")->load(), fx::Overdrive::captura, 5.0f, 0, e);
                 if (igualarNam.depois (d, numSamples, on, getSampleRate()))
@@ -5425,10 +5451,11 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         std::fill (d, d + numSamples, 0.0f);
         namBlocosDormidos.fetch_add (1, std::memory_order_relaxed);
     }
-    const bool modelo = dormir || processNam (d, numSamples, amp);
+    const bool modelo = dormir || [&] { const MedeParte mede (*this, parteAmp); return processNam (d, numSamples, amp); }();
     bool modeloSaindo = false;
     if (saindo >= 0)
     {
+        const MedeParte mede (*this, parteAmp);
         modeloSaindo = processNam (canalSaida.data(), n, saindo);
         for (int i = 0; i < n; ++i)
         {
@@ -5553,6 +5580,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
             irSaidaLado.copyFrom (0, 0, lado, n);
             ladoSaindo = irSaidaLado.getWritePointer (0);
         }
+        const MedeParte mede (*this, parteColuna);
         processaCabine (saindo, modeloSaindo, irSaida.getWritePointer (0), n, ladoSaindo);
         processaCabine (amp, modelo, d, numSamples, lado);
         const float* s = irSaida.getReadPointer (0);
@@ -5564,6 +5592,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         canalFade = juce::jmax (0, canalFade - n);
     }
     else
+        const MedeParte mede (*this, parteColuna);
         processaCabine (amp, modelo, d, numSamples, lado);
     if (lado != nullptr)
         ladoResta = juce::jmax (0, ladoResta - numSamples);
@@ -5572,7 +5601,10 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
 
     // (v1.19) O outboard: a seguir à coluna e antes do Master (o que se empurra o aparelho não muda com o Master). Aqui o som é
     // mono; com o loop antes da coluna há um lado estéreo, que passa ao lado do outboard (como passa ao lado do amp).
-    processaOutboards (mono.getChannelPointer (0), numSamples);
+    {
+        const MedeParte mede (*this, parteOutboard);
+        processaOutboards (mono.getChannelPointer (0), numSamples);
+    }
 
     outputGain.setGainDecibels (pMaster->load());
     if (loopAntesSoa)

@@ -104,6 +104,28 @@ static void testaAutomatico (double sr, int bloco)
                   "qualidade (v1.26): escolhe-se nas Opções e no medidor do DSP; a Baixa liga também a poupança, e sair dela desliga-a");
     }
 
+    // 3c. (v1.26) O peso de cada parte: com um modelo no amp e outro no outboard, as duas contam, e juntas não passam do total.
+    {
+        ficheiro.deleteFile();
+        auto p = novo (0.01);
+        p->loadNamModel (0, a2, erro);
+        liga (*p, "amp", 0.0f);
+        liga (*p, "gate_on", 0.0f);
+        liga (*p, BactoneProcessor::outboardParam (0, "on").toRawUTF8(), 1.0f);
+        p->loadOutboard (0, a2, erro);
+        processaFrase (*p, 48000.0, bloco);
+        const auto partes = p->getPartesDaCarga();
+        float soma = 0.0f;
+        for (float q : partes)
+            soma += q;
+        std::printf ("      O peso de cada parte: amp %.1f %%, outboard %.1f %%, total %.1f %%\n", 100.0f * partes[BactoneProcessor::parteAmp], 100.0f * partes[BactoneProcessor::parteOutboard],
+                     100.0f * p->getCargaMedia());
+        auto editor = abreEditor (*p);
+        const auto noMenu = dynamic_cast<BactoneEditor*> (editor.get())->getStageView()->menuDaQualidade().menu;
+        verifica (opcao (noMenu, "Outboard") == stage::StageView::idDaQualidade + 9 && partes[BactoneProcessor::parteAmp] > 0.0f && partes[BactoneProcessor::parteOutboard] > 0.0f && partes[BactoneProcessor::partePedalNam] < 0.002f
+                      && soma <= p->getCargaMedia() * 1.02f, "qualidade (v1.26): o menu diz o que gasta cada parte, e a soma bate certo");
+    }
+
     // 4. Desce com o PC ocupado, volta ao topo quando ele fica livre (só com a guitarra calada), e não anda para cima e para baixo.
     {
         ficheiro.deleteFile();

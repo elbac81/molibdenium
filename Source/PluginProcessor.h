@@ -530,6 +530,10 @@ public:
     // um estalido), a taxa de amostragem e o tamanho do último bloco.
     struct Carga { float media = 0.0f, pico = 0.0f; int estouros = 0; double taxa = 0.0; int bloco = 0; };
     Carga getCarga();   // lê e repõe o pico
+    // (v1.26) O que gasta cada parte, em média (parte do tempo de cada bloco); os pedais são o resto da cargaMedia.
+    enum Parte { parteAmp = 0, partePedalNam, parteOutboard, parteColuna, numPartes };
+    std::array<float, numPartes> getPartesDaCarga() const;
+    float getCargaMedia() const { return cargaMedia.load(); }
 
     // Poupança de CPU (v0.34, para portáteis): uma preferência do programa (Estilo › Poupança de
     // CPU, guardada no Palco.json), não do preset. Ligada: a Qualidade do Overdrive e do Fuzz fica
@@ -933,6 +937,9 @@ private:
     // Pedais
     // A carga do áudio (ver getCarga): escrita na thread de áudio, lida pela janela.
     struct MedeCarga;
+    struct MedeParte;
+    std::array<juce::int64, numPartes> partesGasto {};   // (só na thread de áudio)
+    std::array<std::atomic<float>, numPartes> partesMedia {};
     std::atomic<float> cargaMedia { 0.0f }, cargaPico { 0.0f };
     std::atomic<bool> poupanca { false };
     int qualidadeEfetiva (const std::atomic<float>* q) const { return poupanca.load (std::memory_order_relaxed) ? 0 : (int) q->load(); }

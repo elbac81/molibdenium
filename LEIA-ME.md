@@ -15,6 +15,7 @@ histórico do git. Ficam no programa de testes as opções que ele usava (`--map
   220 Hz em vez de calar), **Balanço** (até à tercina) e **Volume estável** (`fx::VolumeIgual`, o mesmo do Auto-wah, mas pelas partes mais fortes: igualar a
   média punha os ataques altos de mais). Antes, os padrões espaçados subiam 2,6 dB e o Crescendo descia 6. Tudo desligado de origem: os sons guardados
   não mudam. Duas páginas no ecrã. Testes: `Testes/TesteSlicerSons.h` (`--slicer`).
+- **O peso de cada parte** (`getPartesDaCarga`): no menu do medidor do DSP, em média; o medidor continua a mostrar o pior bloco.
 - **CPU alto**: o aviso propõe baixar a qualidade um degrau (antes, só a poupança, que não mexe nos modelos).
 - **Qualidade** (pedido do utilizador, 30/12: «como num jogo se definem os gráficos»): uma escolha só, nas Opções e a tocar no medidor do DSP.
   Automática (de origem), Baixa (1x, A2 Lite, poupança), Média (2x, Lite), Alta (2x, Full), Máxima (4x, Full), cada uma com o peso previsto dos modelos
