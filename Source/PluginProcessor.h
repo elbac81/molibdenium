@@ -22,6 +22,7 @@
 #include "Faixa.h"
 #include "Gravador.h"
 #include "Sintetizador.h"
+#include "SintePoli.h"
 #include "Lingua.h"
 
 class NamModel;
@@ -221,6 +222,10 @@ public:
     void aplicaSomSlicer (int indice);
     int somSlicerAgora() const;
     bool slicerDeOrigem() const;
+    // (v1.26) Os do Synth polifónico (SintePoli.h).
+    static const juce::StringArray sonsPoliNomes, synthOitavaNames;
+    void aplicaSomPoli (int indice);
+    int somPoliAgora() const;
     // (v1.25) Os do Synth.
     static const std::vector<SomWah>& sonsSynth();
     void aplicaSomSynth (int indice);
@@ -427,9 +432,10 @@ public:
     static const juce::StringArray synthWaveNames, synthPosNames, octModeNames;   // octModeNames: os modos do Octaver
     static const juce::StringArray octKeyNames;   // as teclas de oitava do Octaver: Segurar ou Trinco
     float getSynthHz() const { return guitarSynth.getTrackedHz(); }
+    int getSynthNotas() const { return synthPoli.notasASoar(); }   // (v1.26) as que o Synth polifónico está a tocar
     // Calibrados nos testes com a guitarra sintética (com o amp interno, que já não existe):
     // só o sintetizador soava como o Clean.
-    static constexpr float synthSideGain = 0.53f, synthPreGain = 0.55f;
+    static constexpr float synthSideGain = 0.53f, synthPreGain = 0.55f, synthPoliGain = 1.0f;
     // Os Agudos do Boost: dB por cada passo do botão a partir do 5 (v0.51: ±12 dB; era ±10).
     static constexpr float agudosDbPorPasso = 2.4f;
 
@@ -832,6 +838,7 @@ private:
 
     std::atomic<float> *pSynthOn, *pSynthWave, *pSynthPos, *pSynthMix, *pSynthFilter, *pSynthReso, *pSynthEnv, *pSynthAttack;
     synth::GuitarSynth guitarSynth;
+    synth::SintePoli synthPoli;
     fx::Bypass synthBypass;
     juce::AudioBuffer<float> synthOut;
     juce::SmoothedValue<float> synthMix;
@@ -843,8 +850,9 @@ private:
     std::array<float, numAmps> cabineMix {};
     juce::AudioBuffer<float> cabineSeca;
     fx::SemSalto odSalto;
+    bool synthEraNovo = false;
     bool synthWasActive = false;
-    void blendSynth (float* data, int numSamples, float wetGain);
+    void blendSynth (float* data, int numSamples, float wetGain, float* lado = nullptr);
 
     // Arpejador: ouve a guitarra crua (antes da cadeia) e o som entra antes do delay e do reverb.
     arp::Arpeggiator arpeggiator;

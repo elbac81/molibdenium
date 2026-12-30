@@ -11,6 +11,13 @@ histórico do git. Ficam no programa de testes as opções que ele usava (`--map
 
 ## Novidades da v1.26 (por lançar)
 
+- **Synth polifónico** (pedido do utilizador, 30/12: «quero um synth muito melhor do que este»). `OuvidoCordas`: uma rede de 17 442 pesos, treinada por nós
+  com o GuitarSet (CC BY 4.0; ver `treino/ouvido`), diz que notas soam, em acordes também: 94 % certas e 10 % a mais num guitarrista que nunca ouviu, ~41 ms.
+  `SintePoli`: até 8 vozes em estéreo e **46 sons em sete famílias** (pads, cordas, teclas, sinos, leads, metais e baixos; 2.º pedido, no mesmo dia: «muito mais sons e
+  muito melhores»). Cada som tem até duas camadas, com oscilador (serras, pulso, sync, FM, órgão, corda dedilhada, voz, sopro), filtro, dois envelopes e ondulação
+  próprios, e os efeitos dele (saturação, conjunto, chorus, phaser, altifalante rotativo, eco, espaço). A gaveta mostra as famílias à esquerda e os sons da escolhida à direita.
+  A altura fina vem da fase de um filtro por meio-tom (bends e vibrato). Gasta ~5 a 10 % de um núcleo, conforme o som, na máquina da sessão. O de antes fica («Polifónico» desligado):
+  os sons guardados não mudam, e um Synth novo entra já com o polifónico. Testes: `Testes/TesteSintePoli.h` (`--synth-poli`).
 - **Slicer** (30/12): seis sons prontos (`sonsSlicer`), cada um com o seu padrão de acentos; **Filtro** (o passo fechado desce um passa-baixo dos 18 kHz aos
   220 Hz em vez de calar), **Balanço** (até à tercina) e **Volume estável** (`fx::VolumeIgual`, o mesmo do Auto-wah, mas pelas partes mais fortes: igualar a
   média punha os ataques altos de mais). Antes, os padrões espaçados subiam 2,6 dB e o Crescendo descia 6. Tudo desligado de origem: os sons guardados
