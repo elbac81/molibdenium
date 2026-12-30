@@ -4,6 +4,13 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## Onde está (30/12/2026)
+
+- **1.25 lançada** (Windows, Mac e site). **1.26 no `main`, por lançar** (só quando ele disser): Volume estável do Auto-wah, Synth nos graves abafados.
+- **HS1 (sem AVX2)**: com a 1.24 marcava 76 % de DSP, já em poupança (NAM no amp e no outboard, Octaver, EQ, Delay). À espera do número com a 1.25,
+  do bloco da placa e de saber se há estalos. Proposto a seguir: o peso dos NAMs (dois núcleos, caminho sem AVX2, peso por peça no ecrã).
+- Por ouvir por ele: se o Synth se cala nas palhetadas abafadas (sem nota 12 % do tempo, antes 5,5 %).
+
 ## A seguir
 
 **Sem guitarra tão cedo** (dito a 21/12/2026). Combinado com o utilizador, por ordem: 1. ensaio de concerto e 2. CPU no PC de
