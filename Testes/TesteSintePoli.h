@@ -137,6 +137,36 @@ static void testaSintePoli (double sr, int bloco)
         verifica (finitos && cala && pior < 4.0, "synth (v1.26): os sons ficam perto do volume da guitarra e calam-se com ela");
         std::printf ("      reconhece %d, maior diferença entre os lados %.3f\n", (int) reconhece, estereo);
         verifica (reconhece && estereo > 0.05, "synth (v1.26): os sons escolhem-se e reconhecem-se, e saem em estéreo");
+        // Nos degraus de poupança: o mesmo volume, as mesmas notas, e trocar a meio não estala.
+        {
+            synth::SintePoli inteiro, leve, troca;
+            float saltoI = 0.0f, saltoT = 0.0f, antesI = 0.0f, antesT = 0.0f;
+            double eI = 0.0, eL = 0.0;
+            for (auto* q : { &inteiro, &leve, &troca })
+                q->prepare (sr);
+            for (int som : { 1, 30 })
+                for (int pos = 0; pos + 64 <= (int) x.size(); pos += 64)
+                {
+                    float e[3][64], d[64];
+                    synth::SintePoli::Ajustes aj;
+                    aj.som = som;
+                    inteiro.process (x.data() + pos, e[0], d, 64, aj);
+                    aj.leve = 2;
+                    leve.process (x.data() + pos, e[1], d, 64, aj);
+                    aj.leve = (pos / 12800) % 3;
+                    troca.process (x.data() + pos, e[2], d, 64, aj);
+                    for (int i = 0; i < 64; ++i)
+                    {
+                        eI += e[0][i] * e[0][i];
+                        eL += e[1][i] * e[1][i];
+                        saltoI = juce::jmax (saltoI, std::abs (e[0][i] - std::exchange (antesI, e[0][i])));
+                        saltoT = juce::jmax (saltoT, std::abs (e[2][i] - std::exchange (antesT, e[2][i])));
+                    }
+                }
+            const double dB = 10.0 * std::log10 (eL / eI);
+            std::printf ("      Synth polifónico, no degrau mais leve: %+.1f dB; maior salto entre amostras %.3f inteiro, %.3f a trocar\n", dB, saltoI, saltoT);
+            verifica (std::abs (dB) < 1.5 && saltoT < 1.5f * saltoI, "synth (v1.26): os degraus de poupança têm o mesmo volume e trocar entre eles não estala");
+        }
         const auto a = corre (0, 60.0f, 64), b = corre (0, 60.0f, 512);
         float dif = 0.0f;
         for (int i = 0; i < juce::jmin (a.getNumSamples(), b.getNumSamples()); ++i)

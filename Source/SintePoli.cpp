@@ -90,6 +90,8 @@ namespace
                                      { 0.8f, 0.6f, 1.0f, 0.9f, 0.6f, 0.7f, 0.35f, 0.4f, 0.6f },       // cheio
                                      { 0.6f, 0.0f, 1.0f, 0.9f, 0.35f, 0.75f, 0.12f, 0.3f, 0.5f },     // igreja
                                      { 0.0f, 0.0f, 1.0f, 0.35f, 0.0f, 0.15f, 0.0f, 0.0f, 0.0f } };    // flautas
+    // Por degrau de poupança: os osciladores por camada e as vozes (nunca menos de seis: uma por corda).
+    constexpr int tetoUni[3] { 7, 3, 2 }, vozesQueCabem[3] { 8, 7, 6 };
     constexpr const char* categorias[SintePoli::numCategorias] { "Pads", "Cordas", "Teclas", "Sinos", "Leads", "Metais", "Baixos" };
 }
 
@@ -501,12 +503,13 @@ void SintePoli::atribui (const Receita& r, const Ajustes& a)
     const auto& novo = ouvido.aComecar();
     constexpr int n = OuvidoCordas::numNotas;
     const bool calado = guitarraEnv < 0.0012f;
+    const int passo = juce::jlimit (0, 2, a.leve) == 2 ? 2 : 1;   // (as tramas que passaram desde a última vez)
     // Que notas estão ligadas (com histerese), e quais acabaram de ser tocadas.
     std::array<bool, n> tocada {};
     for (int i = 0; i < n; ++i)
     {
         const auto k = (size_t) i;
-        desde[k] = juce::jmin (1000, desde[k] + 1);
+        desde[k] = juce::jmin (1000, desde[k] + passo);
         if (! ligada[k] && ! calado && (soa[k] > 0.55f || (novo[k] > 0.5f && soa[k] > 0.4f)))
         {
             ligada[k] = tocada[k] = true;
@@ -514,7 +517,7 @@ void SintePoli::atribui (const Receita& r, const Ajustes& a)
         }
         else if (ligada[k])
         {
-            falta[k] = soa[k] > 0.3f && ! calado ? 0 : falta[k] + 1;
+            falta[k] = soa[k] > 0.3f && ! calado ? 0 : falta[k] + passo;
             if (falta[k] >= 4)
                 ligada[k] = false;
             else if (novo[k] > 0.6f && desde[k] > 8)   // a mesma corda outra vez
@@ -547,6 +550,7 @@ void SintePoli::atribui (const Receita& r, const Ajustes& a)
     for (int i = 0; i < n; ++i)
         if (quer[(size_t) i])
             maior = juce::jmax (maior, ouvido.forca (i));
+    const int leve = juce::jlimit (0, 2, a.leve), cabem = vozesQueCabem[leve];
     const float vezes = r.transpoe * std::exp2 ((float) a.oitava);
     std::array<bool, numVozes> servida {};
     auto daNota = [&] (int i) { for (auto& v : vozes) if (v.viva && ! v.solta && v.nota == i) return &v; return (Voz*) nullptr; };
@@ -584,7 +588,7 @@ void SintePoli::atribui (const Receita& r, const Ajustes& a)
             for (auto& w : vozes)
             {
                 const float peso = ! w.viva ? 0.0f : (w.solta ? 1.0f : 3.0f) + juce::jmax (w.c[0].env, w.c[1].env) * w.nivel;
-                if (! servida[(size_t) (&w - vozes.data())] && peso < menos)
+                if (&w - vozes.data() < cabem && ! servida[(size_t) (&w - vozes.data())] && peso < menos)
                 {
                     menos = peso;
                     v = &w;
@@ -597,6 +601,7 @@ void SintePoli::atribui (const Receita& r, const Ajustes& a)
             const auto antes = *v;
             *v = {};
             v->viva = true;
+            v->tetoUni = tetoUni[leve];
             v->nota = i;
             v->hz = v->alvo = alvo;
             v->deriva = 1.6f * acaso();   // cada voz com a sua afinação, como nos analógicos
@@ -639,7 +644,7 @@ void SintePoli::acerta (Voz& v, VozCamada& c, const Camada& m, const Ajustes& a)
     c.lfo += 16.0 * m.lfoHz / rate;
     const float quando = juce::jmin (1.0f, (float) v.idade * 16.0f * T / juce::jmax (0.02f, m.lfoEntra)), onda = quando * quando * seno (c.lfo);
     const float base = v.hz * std::exp2 (m.semitons / 12.0f + (m.lfoTom * onda + v.deriva) / 1200.0f);
-    const int uni = juce::jlimit (1, 7, m.uni);
+    const int uni = juce::jlimit (1, v.tetoUni, m.uni);
     for (int j = 0; j < uni; ++j)
     {
         const float u = uni > 1 ? 2.0f * (float) j / (float) (uni - 1) - 1.0f : 0.0f;
@@ -710,7 +715,7 @@ bool SintePoli::tocaCamada (Voz& v, int qual, const Camada& m, const Ajustes& a,
     const float depois = c.env * c.volumeSoa, passo = (depois - antes) / (float) n;
 
     float l[fatia] {}, r[fatia] {}, y[fatia] {};
-    const int uni = juce::jlimit (1, 7, m.uni);
+    const int uni = juce::jlimit (1, v.tetoUni, m.uni);
     auto poe = [&] (size_t k) { const float pe = c.pe[k], pd = c.pd[k]; for (int i = 0; i < fatia; ++i) { l[i] += y[i] * pe; r[i] += y[i] * pd; } };
     auto roda = [n] (float& f, float dt) { f += dt * (float) n; f -= (float) (int) f; };
     switch (m.osc)
@@ -1128,6 +1133,7 @@ void SintePoli::process (const float* guitarra, float* esquerda, float* direita,
 {
     const float passoSom = (float) (1.0 / (0.008 * rate)), kDc = (float) (juce::MathConstants<double>::twoPi * 18.0 / rate), sobe = (float) (1.0 - std::exp (-1.0 / (0.001 * rate))), desce = (float) (1.0 - std::exp (-1.0 / (0.04 * rate)));
     const auto& lista = receitas();
+    ouvido.setMetade (a.leve >= 2);
     for (int feito = 0; feito < total;)
     {
         // As fatias são sempre as mesmas, seja qual for o tamanho do bloco do anfitrião: o que muda, muda no princípio de cada uma.
