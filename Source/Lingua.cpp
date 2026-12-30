@@ -356,6 +356,7 @@ namespace
         // --- v0.34: Flanger, Auto-wah, Pitch e Slicer ---
         { "Sentido", "Direction" }, { "Sensibilidade", "Sensitivity" }, { "Frequência", "Frequency" },
         { "Funk", "Funk" }, { "Ótico", "Optical" },
+        { "Dedilhado", "Pluck" }, { "Muralha", "Wall" }, { "Sustentação", "Sustain" }, { "Queda", "Decay" }, { "Sub", "Sub" },
         { "Corpo", "Body" }, { "Presença", "Presence" }, { "Macio", "Soft" }, { "EXATO", "EXACT" }, { "Sons", "Sounds" },
         { "Plano", "Flat" }, { "Sem lama", "No mud" }, { "Sem aspereza", "Smooth" }, { "Cavado", "Scooped" }, { "Telefone", "Telephone" },
         { "Médios: dinâmica", "Mid dyn" }, { "Médios 2: dinâmica", "Mid 2 dyn" }, { "Cortes de 24 dB", "24 dB cuts" },
@@ -917,6 +918,7 @@ namespace
         { "Slicer Profundidade", "Slicer Depth" }, { "Slicer Duração", "Slicer Length" }, { "Coluna Microfones", "Cabinet Mics" }, { "Coluna Corte de graves", "Cabinet Low Cut" }, { "Coluna Corte de agudos", "Cabinet High Cut" },
         { "Coluna Altifalante", "Cabinet Speaker" }, { "Coluna Sala", "Cabinet Room" }, { "Coluna Dobra", "Cabinet Doubler" },
         { "Slicer Meu padrão", "Slicer My pattern" }, { "Phaser Modo", "Phaser Mode" }, { "Sintetizador 24 dB", "Synth 24 dB" },
+        { "Sintetizador Sustentação", "Synth Sustain" }, { "Sintetizador Sub", "Synth Sub" }, { "Sintetizador Queda", "Synth Decay" },
         { "Sintetizador Desafinação", "Synth Detune" }, { "Octaver Ataque", "Octaver Attack" }, { "Octaver Desafinação", "Octaver Detune" }, { "Loop Ao contrário", "Loop Reverse" },
         { "Loop Desgaste das camadas", "Loop Layer Decay" }, { "Loop Desvanecer ao parar", "Loop Fade on Stop" },
         { "Slicer Passo 1", "Slicer Step 1" }, { "Slicer Passo 2", "Slicer Step 2" }, { "Slicer Passo 3", "Slicer Step 3" }, { "Slicer Passo 4", "Slicer Step 4" },

@@ -11,7 +11,8 @@
 //     quadrada, como nos sintetizadores de guitarra analógicos. Segue a guitarra na hora,
 //     também com acordes (aí soa mais caótico, como um fuzz-sintetizador).
 //   - Oitava abaixo: a mesma quadrada dividida por dois (flip-flop).
-//   - Dente de serra e Pad: osciladores que seguem a nota (YIN, de Cheveigné e Kawahara, 2002). Desde a v1.08, depois de uma
+//   - Dente de serra e Pad: osciladores que seguem a nota. (v1.25: pela semelhança normalizada de McLeod e Wyvill, 2005, e com a nota já
+//     apanhada uma leitura curta de 2 em 2 ms à volta dela, para os bends e o vibrato.) Desde a v1.08, depois de uma
 //     palhetada só se analisa o som que veio depois dela, com uma janela que cresce: as notas agudas acertam-se em ~10 ms e as
 //     graves em dois períodos, sem tocar a nota anterior pelo meio. Num acorde tocam a nota que ele tem em comum (o baixo).
 //   As transições das ondas usam PolyBLEP (V. Välimäki e A. Huovilainen, 2007), para não
@@ -38,6 +39,10 @@ namespace synth
             float envelope = 5.0f;    // 0..10: quanto a palheta abre o filtro (até 4 oitavas)
             float attack = 0.0f;      // 0..10: de imediato a ~1,2 s
             float detune = 0.0f;      // (v1.23) 0..1: um segundo oscilador ao lado do primeiro (até 25 cents); no Pad e na Supersaw, abre as vozes
+            // (v1.25) Tudo a zero = o som de sempre.
+            float sustentacao = 0.0f; // 0..1: quanto a nota aguenta o volume da palhetada, em vez de morrer com a corda
+            float sub = 0.0f;         // 0..1: uma quadrada uma oitava abaixo, por baixo da onda
+            float queda = 0.0f;       // 0..10: o filtro abre com a palhetada e fecha sozinho (2 s a 40 ms); 0 = segue a corda
             bool quatroPolos = false; // (v1.23) o filtro de 24 dB por oitava, no lugar do de 12
         };
 
@@ -53,6 +58,8 @@ namespace synth
 
     private:
         void analysePitch();
+        float procuraAltura (int quantas, int ate, float& clareza);
+        bool acompanhaNota();         // (v1.25) a nota que já soa, de perto: bends e vibrato sem atraso
         bool haPalhetada (float a);   // (v1.08) uma nota nova: o pico de agora contra o dos 20 ms anteriores
         float nextTrackedOscillator (Wave wave);
         void deslizaNota();                              // o portamento, uma vez por amostra
@@ -84,6 +91,7 @@ namespace synth
         bool tracked = false;
         // (v1.08) A seguir a uma palhetada: amostras reduzidas desde ela, e a última altura encontrada, à espera de confirmação.
         int desdePalheta = 1 << 20;
+        int voltaCompleta = 0;
         float candidata = 0.0f;
         int repetida = 0;
         std::vector<float> picos;     // o pico de cada milissegundo
@@ -93,6 +101,11 @@ namespace synth
         int glideCountdown = 0;
         double phase1 = 0.0, phase2 = 0.0, phaseSub = 0.0;
         std::atomic<float> uiHz { 0.0f };
+
+        // (v1.25) A Sustentação (o pico desta nota e o ganho que ela dá agora), o sub e a Queda do filtro.
+        float notaPico = 0.0f, segura = 1.0f, seguraAlvo = 1.0f, subNow = 0.0f, filtroEnv = 0.0f;
+        int desdeAtaque = 1 << 20;
+        double faseSubNota = 0.0;
 
         // Filtro
         float ic1 = 0.0f, ic2 = 0.0f, g = 0.0f, k = 1.0f;

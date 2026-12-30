@@ -284,7 +284,9 @@ static void testaOutboardNoEcra (double sr, int bloco)
             itens.add (it.getItem().text + (it.getItem().isTicked ? "*" : ""));
         const bool lista = itens.contains ("Canal de mesa quente") && itens.contains ("Fita a 15 ips*");
         menu.escolhe (100);   // a primeira da lista
-        const bool escolheu = p.getOutboardFile (0) == um;
+        menu.escolhe (56);    // (v1.25) o Nível: +6 dB
+        const bool escolheu = p.getOutboardFile (0) == um && std::abs (p.params.getRawParameterValue ("outb1_level")->load() - 7.5f) < 0.01f;
+        menu.escolhe (50);
         // O Live mode: as setas não mexem; o ON / OFF sim.
         stage->setConcertMode (true);
         stage->refresh ({}, {}, {}, {});

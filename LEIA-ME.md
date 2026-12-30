@@ -9,6 +9,15 @@ mandou tirar primeiro o som («Não quero lá isso») e depois a página toda (�
 `distribuir/site/try/`, o botão e a ligação da página inicial, a entrada do sitemap e o gerador `distribuir/try/gerar.py`. Está tudo no
 histórico do git. Ficam no programa de testes as opções que ele usava (`--mapa`, `--faixas`, `--beta`). **Não voltar a propor.**
 
+## Novidades da v1.25 (por lançar)
+
+- **Synth refeito** (30/12, «avança com o Synth»; medido com o solo e o riff do utilizador): a altura procura-se pela semelhança normalizada de McLeod
+  e Wyvill (2005) em vez do YIN, que logo a seguir à palhetada dava notas graves que não existiam; e com a nota apanhada uma leitura curta de 2 em 2 ms
+  acompanha-a (`acompanhaNota`). No solo dele a altura errada passou de 11,3 para 5,3 % do tempo, e o desvio no vibrato de 30 para 9 cents (p90).
+  Novos: **Sustentação** (`synth_sustain`), **Sub** (`synth_sub`), **Queda** do filtro (`synth_queda`) e seis **sons prontos** (`sonsSynth`); na gaveta,
+  quatro botões e o resto em «Mais». Os sons guardados só mudam no seguimento das notas. Testes: `Testes/TesteSynth.h` (`BactoneTeste --synth`).
+- **Outboard**: o Nível de cada unidade, no menu dela. **Compressor**: o Nível de origem passou de 5 para 5,5 (com guitarras a sério baixava até 3 dB).
+
 ## Novidades da v1.24 (lançada a 30/12/2026)
 
 - **EQ gráfico exato** (30/12): as bandas vizinhas somavam-se, e dez faders a +6 dB davam +9,7. Com o **Exato** (`geq_exato`) os ganhos dos filtros

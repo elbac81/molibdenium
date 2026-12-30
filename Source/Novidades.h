@@ -19,6 +19,11 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "1.25", {
+                { "Synth refeito: segue os bends e o vibrato de perto, apanha melhor as notas a seguir à palhetada, e tem seis sons prontos (Baixo, Lead, Pad, Órgão, Dedilhado e Muralha). A Sustentação segura a nota, o Sub junta uma oitava abaixo e a Queda fecha o filtro sozinha. Quatro botões à vista; o resto está em «Mais».",
+                  "Synth rebuilt: it follows bends and vibrato closely, catches notes better right after the pick, and has six ready-made sounds (Bass, Lead, Pad, Organ, Pluck and Wall). Sustain holds the note, Sub adds an octave below and Decay closes the filter by itself. Four knobs in view; the rest is under More." },
+                { "Outboard: o nível de cada unidade, no menu dela. Compressor: de origem já não baixa tanto o volume.",
+                  "Outboard: the level of each unit, in its menu. Compressor: by default it no longer lowers the volume as much." } } },
             { "1.24", {
                 { "EQ gráfico que diz a verdade: com o Exato, cada fader dá mesmo o que marca (antes, dez faders a +6 davam quase +10). A curva desenha-se por trás dos faders e há seis sons prontos: Solo, Corpo, Sem lama, Presença, Cavado e Macio. Os teus sons guardados ficam como estavam; liga o Exato neles se quiseres.",
                   "A graphic EQ that tells the truth: with Exact on, each fader gives just what it shows (before, ten faders at +6 gave almost +10). The curve is drawn behind the faders and there are six ready-made sounds: Solo, Body, No mud, Presence, Scooped and Soft. Your saved sounds stay as they were; turn Exact on in them if you like." },
