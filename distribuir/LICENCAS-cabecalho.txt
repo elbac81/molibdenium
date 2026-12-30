@@ -29,6 +29,11 @@ BIBLIOTECAS INCLUIDAS
     (Documentos\Tonedraw\NAM\Tone3000 (livres)).
   - Letra Rajdhani (https://github.com/google/fonts/tree/main/ofl/rajdhani), da Indian Type
     Foundry, licenca SIL Open Font License 1.1 (vai dentro do programa).
+  - A rede que ouve as notas no Synth polifonico foi treinada para o Tonedraw com o GuitarSet, de
+    Q. Xi, R. Bittner, J. Pauwels, X. Ye e J. P. Bello ("GuitarSet: A Dataset for Guitar
+    Transcription", ISMIR 2018, https://zenodo.org/records/3371780), licenca CC BY 4.0
+    (https://creativecommons.org/licenses/by/4.0/). Os dados foram alterados no treino (altura, cor,
+    ruido e volume) e nao vao no programa.
 
 MARCAS
   ASIO e uma marca e software da Steinberg Media Technologies GmbH.
