@@ -15,6 +15,7 @@ histórico do git. Ficam no programa de testes as opções que ele usava (`--map
   220 Hz em vez de calar), **Balanço** (até à tercina) e **Volume estável** (`fx::VolumeIgual`, o mesmo do Auto-wah, mas pelas partes mais fortes: igualar a
   média punha os ataques altos de mais). Antes, os padrões espaçados subiam 2,6 dB e o Crescendo descia 6. Tudo desligado de origem: os sons guardados
   não mudam. Duas páginas no ecrã. Testes: `Testes/TesteSlicerSons.h` (`--slicer`).
+- **Compressor com Volume estável** (`comp_estavel`, `Estabiliza`): com as gravações do utilizador ia de -3 a +4 dB conforme se tocava. Desligado de origem.
 - **Outboard com Volume estável** (`outb1_estavel`, no menu da unidade; `VolumeIgual`, devagar para não desfazer a compressão, até 18 dB). Entra ligado numa
   unidade vazia; nos sons guardados fica desligado.
 - **O peso de cada parte** (`getPartesDaCarga`): no menu do medidor do DSP, em média; o medidor continua a mostrar o pior bloco.

@@ -24,6 +24,8 @@ namespace novidades
                   "New Slicer: six ready-made sounds with accents, Filter (steps go dark instead of quiet), Swing and Steady volume." },
                 { "Qualidade como nos jogos: Automática, Baixa, Média, Alta ou Máxima, com o que cada uma gasta no teu PC. Nas Opções, ou a tocar no medidor do DSP.",
                   "Quality like in a game: Automatic, Low, Medium, High or Maximum, with what each one costs on your PC. In Options, or tap the DSP meter." },
+                { "Compressor com Volume estável: fica ao volume da guitarra, com qualquer Sustain, num riff, num acorde ou num solo.",
+                  "Compressor with Steady volume: it stays at the guitar's volume at any Sustain, on a riff, a chord or a solo." },
                 { "Outboard com Volume estável, no menu de cada unidade: ouves a cor do aparelho e não o volume dele, com qualquer Drive. Liga-se sozinho ao pores uma captura numa unidade vazia.",
                   "Outboard with Steady volume, in each unit's menu: you hear the unit's colour, not its loudness, at any Drive. It turns itself on when you load a capture into an empty unit." },
                 { "Ao tocar no medidor do DSP vês o que gasta cada parte: amp, pedal NAM, outboard, coluna e pedais.",

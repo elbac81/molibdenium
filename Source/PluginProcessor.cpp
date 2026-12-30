@@ -1011,6 +1011,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("oct_nudge", "Octaver 200 Hz Nudge", { -12.0f, 12.0f, 0.1f }, 0.0f, "dB"));
     // v1.18: o Tom do Compressor (os de topo têm-no): inclina o som à saída do pedal. Medido com uma DI: com o Sustain alto o
     // compressor sobe os graves (+2,5 dB) e o chiado (+4 a 5 dB dos 5 aos 10 kHz). 5 = neutro (o som de sempre, amostra a amostra).
+    layout.add (toggle ("comp_estavel", juce::String::fromUTF8 ("Compressor Volume estável").toRawUTF8(), false));   // v1.26
     layout.add (knob ("comp_tom", "Compressor Tom", 5.0f));
     // v1.19: o outboard (duas unidades a seguir à coluna, cada uma com uma captura NAM).
     layout.add (toggle ("outb1_on", "Outboard 1", false));
@@ -1293,10 +1294,9 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     for (auto& o : outboards)
     {
         o.motor.prepare (sampleRate, samplesPerBlock);
-        o.igual.prepare (sampleRate, 0.0f, 0.5f, 18.0f, 3.0f);   // (a média de 3 s: devagar, para não desfazer a compressão do aparelho)
-        o.estavelMix = 0.0f;
-        o.entrou.assign ((size_t) samplesPerBlock, 0.0f);
+        o.igual.prepare (sampleRate, samplesPerBlock);
     }
+    estavelComp.prepare (sampleRate, samplesPerBlock);
     odParalelo.assign ((size_t) juce::jmax (1, samplesPerBlock), 0.0f);
     pedalLatency = latenciaPedais();
     updateLatency();
@@ -2502,6 +2502,40 @@ int BactoneProcessor::latenciaOutboards() const
     return total;
 }
 
+void BactoneProcessor::Estabiliza::prepare (double sampleRate, int bloco)
+{
+    igual.prepare (sampleRate, 0.0f, 0.5f, 18.0f, 3.0f);
+    entrou.assign ((size_t) bloco, 0.0f);
+    passo = (float) (1.0 / (0.05 * sampleRate));
+    mistura = 0.0f;
+    conta = quer = false;
+}
+
+void BactoneProcessor::Estabiliza::antes (const float* d, int n, bool ligado)
+{
+    quer = ligado;
+    if (ligado && ! conta)
+        igual.reset();   // a ligar: sem restos de outra vez
+    conta = (ligado || mistura > 0.0f) && n <= (int) entrou.size();
+    if (conta)
+        std::copy (d, d + n, entrou.begin());
+    else
+        mistura = 0.0f;
+}
+
+void BactoneProcessor::Estabiliza::depois (float* d, int n, float nivelDb)
+{
+    if (! conta)
+        return;
+    const float semNivel = juce::Decibels::decibelsToGain (-nivelDb);
+    for (int i = 0; i < n; ++i)
+    {
+        mistura = quer ? juce::jmin (1.0f, mistura + passo) : juce::jmax (0.0f, mistura - passo);
+        igual.ouve (entrou[(size_t) i], d[i] * semNivel);
+        d[i] *= 1.0f + mistura * (igual.ganho() - 1.0f);
+    }
+}
+
 void BactoneProcessor::processaOutboards (float* d, int numSamples)
 {
     for (auto& o : outboards)
@@ -2515,23 +2549,9 @@ void BactoneProcessor::processaOutboards (float* d, int numSamples)
         const float nivel = juce::jlimit (0.0f, 10.0f, o.level->load()) - (drive - 5.0f);
         const bool ligada = o.on->load() > 0.5f;
         // (v1.26) O Volume estável: a unidade fica ao volume do que lhe chega, com qualquer Drive; o Nível conta a partir daí.
-        const bool estavel = ligada && o.estavel->load() > 0.5f && o.captura.temModelo() && numSamples <= (int) o.entrou.size();
-        const bool conta = (estavel || o.estavelMix > 0.0f) && numSamples <= (int) o.entrou.size();
-        if (conta)
-            std::copy (d, d + numSamples, o.entrou.begin());
+        o.igual.antes (d, numSamples, ligada && o.estavel->load() > 0.5f && o.captura.temModelo());
         o.motor.process (d, numSamples, ligada, drive, 5.0f, nivel, fx::Overdrive::captura, 5.0f, 0, e);
-        if (! conta)
-        {
-            o.estavelMix = 0.0f;
-            continue;
-        }
-        const float semNivel = juce::Decibels::decibelsToGain (-2.4f * (juce::jlimit (0.0f, 10.0f, o.level->load()) - 5.0f)), passo = (float) (1.0 / (0.05 * currentSampleRate));
-        for (int i = 0; i < numSamples; ++i)
-        {
-            o.estavelMix = estavel ? juce::jmin (1.0f, o.estavelMix + passo) : juce::jmax (0.0f, o.estavelMix - passo);
-            o.igual.ouve (o.entrou[(size_t) i], d[i] * semNivel);
-            d[i] *= 1.0f + o.estavelMix * (o.igual.ganho() - 1.0f);
-        }
+        o.igual.depois (d, numSamples, 2.4f * (juce::jlimit (0.0f, 10.0f, o.level->load()) - 5.0f));
     }
 }
 
@@ -4935,6 +4955,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 break;
             case pCompressor:
                 igualarComp.antes (mono.getChannelPointer (0), numSamples);
+                estavelComp.antes (mono.getChannelPointer (0), numSamples, pCompOn->load() > 0.5f && rawParam ("comp_estavel")->load() > 0.5f);
                 compressor.process (mono.getChannelPointer (0), numSamples, pCompOn->load() > 0.5f, (int) rawParam ("comp_modo")->load(),
                                     { pCompSustain->load(), pCompLevel->load(), rawParam ("comp_attack")->load(),
                                       rawParam ("comp_release")->load(), rawParam ("comp_mix")->load() * 0.01f,
@@ -4947,6 +4968,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                     compTomAgudos.process (mono.getChannelPointer (0), numSamples, tom);
                     compTomGraves.process (mono.getChannelPointer (0), numSamples, -0.5f * tom);
                 }
+                estavelComp.depois (mono.getChannelPointer (0), numSamples, fx::Compressor::dbPorNivel * (pCompLevel->load() - 5.5f));   // (o Nível de origem é o zero)
                 if (igualarComp.depois (mono.getChannelPointer (0), numSamples, pCompOn->load() > 0.5f, getSampleRate()))
                     triggerAsyncUpdate();
                 break;

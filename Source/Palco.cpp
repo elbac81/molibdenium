@@ -6212,7 +6212,7 @@ namespace
     if (key == "COMPRESSOR")   e = { "comp_on", { { "comp_modo", "Modo" }, { "comp_sustain", "Sustain" }, { "comp_level", "Nível" },
                                                                        { "comp_attack", "Ataque" }, { "comp_release", "Libertação" },
                                                                        { "comp_mix", "Mistura (em paralelo)" }, { "comp_filtro", "Filtro (graves)" },
-                                                                       { "comp_ratio", "Razão" }, { "comp_tom", "Tom" } } };
+                                                                       { "comp_ratio", "Razão" }, { "comp_tom", "Tom" }, { "comp_estavel", "Volume estável" } } };
     else if (key == "OCTAVER")      e = { "oct_on", { { "oct_mode", "Modo" }, { "oct_level", "Oitava abaixo" }, { "oct_up_mix", "Oitava acima" },
                                                                       { "oct_dry", "Direto" }, { "oct_ataque", "Ataque" }, { "oct_detune", "Desafinação" }, { "oct_nudge", "200 Hz Nudge" } } };
     else if (key == "FUZZ")         e = { "fuzz_on", { { "fuzz_drive", "Drive" }, { "fuzz_tone", "Tom" }, { "fuzz_level", "Nível" },
@@ -6763,7 +6763,7 @@ void PainelPropriedades::mostra (const juce::String& novo)
             // (v1.08) O Som, o Tom e os Ataques do arpejador também: sem «Todos os ajustes ›» não se chegava a eles.
             if (id == "ARPEJO" && juce::String (item.paramId) == "arp_pos")
                 continue;   // (tem botão próprio)
-            if (comDesenho && ! naCara.contains (item.paramId))
+            if (comDesenho && ! naCara.contains (item.paramId) && juce::String (item.paramId) != "comp_estavel")   // (não está na cara do pedal desenhado)
             {
                 // (fora da cara só passa a voz, a primeira lista curta: a Sincronia do delay...)
                 auto* par = param (item.paramId);
@@ -7800,8 +7800,14 @@ void PainelPropriedades::resized()
             // (v1.23) O modo numa fila, por baixo quanto comprime agora, e o Igualar volume no fundo.
             seletor->setBounds (x0, juce::roundToInt (54.0f * k), largura, juce::roundToInt (44.0f * k));
             reducaoArea = { x0, juce::roundToInt (102.0f * k), largura, juce::roundToInt (36.0f * k) };
+            // (v1.26: com o Volume estável, os dois lado a lado)
+            const int gapC = juce::roundToInt (8.0f * k), wC = juce::jmin (wBotoes, (largura - gapC * ((int) acoes.size() - 1)) / juce::jmax (1, (int) acoes.size()));
+            int xC = x0;
             for (auto& b : acoes)
-                b->setBounds (x0, juce::roundToInt (146.0f * k), wBotoes, juce::roundToInt (28.0f * k));
+            {
+                b->setBounds (xC, juce::roundToInt (146.0f * k), wC, juce::roundToInt (28.0f * k));
+                xC += wC + gapC;
+            }
         }
         const int hS = r.getHeight() - yS - juce::roundToInt (10.0f * k);
         const int wLivre = juce::jmax (40, largura - (wBotoes > 0 ? wBotoes + juce::roundToInt (8.0f * k) : 0));

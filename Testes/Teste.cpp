@@ -1311,6 +1311,7 @@ namespace
 #include "TesteSynth.h"
 #include "TesteArp.h"
 #include "TesteWahEstavel.h"
+#include "TesteCompEstavel.h"
 #include "TesteSlicerSons.h"
 #include "TesteCustoNam.h"
 #include "TesteNamRapido.h"
@@ -1715,6 +1716,12 @@ int main (int argc, char** argv)
     {
         testaOutboard (sr, bloco);
         testaOutboardNoEcra (sr, bloco);
+        return falhas == 0 ? 0 : 1;
+    }
+    // BactoneTeste --comp-estavel (v1.26).
+    if (argc >= 2 && juce::String (argv[1]) == "--comp-estavel")
+    {
+        testaCompEstavel (sr, bloco);
         return falhas == 0 ? 0 : 1;
     }
     // BactoneTeste --slicer (v1.26).
@@ -11969,6 +11976,7 @@ int main (int argc, char** argv)
             testaSynth (sr, bloco);
             testaArp (sr, bloco);
             testaWahEstavel (sr, bloco);
+            testaCompEstavel (sr, bloco);
             testaSlicerSons (sr, bloco);
         }
 
