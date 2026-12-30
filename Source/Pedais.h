@@ -1373,8 +1373,24 @@ namespace fx
         // gainsDb: só as primeiras bandCount (ten) contam.
         // nivelDb (v1.20): o fader de volume dos EQ de pedaleira, à saída das bandas (-15 a +15 dB; a 0 dB não mexe em nada).
         static constexpr float nivelMaxDb = 15.0f;
-        void process (float* data, int numSamples, bool on, int modo, const Gains& gainsDb, float nivelDb = 0.0f);
+        // exato (v1.24): cada fader dá o ganho que marca. Sem ele as bandas vizinhas somam-se (dez faders a +6 dB davam +9,7).
+        void process (float* data, int numSamples, bool on, int modo, const Gains& gainsDb, float nivelDb = 0.0f, bool exato = false);
         bool isActive() const { return bypass.isActive(); }   // ligado ou ainda a desligar-se
+
+        // (v1.24) Os ganhos a dar a cada filtro para a curva passar pelos faders: quanto cada banda mexe nas outras é uma matriz (como em
+        // Välimäki e Liski, 2017), que se inverte uma vez; umas voltas de acerto tiram o que não é linear. Não reserva memória.
+        struct Acerto
+        {
+            void prepare (double sampleRate, int modo);
+            Gains certos (const Gains& pedidos) const;
+            double rate = 0.0;
+            int modo = -1, bandas = 0;
+            std::array<double, maxBands> cosseno {}, alfa {};
+            std::array<std::array<double, maxBands>, maxBands> inversa {};
+            double banda (int b, double db, double cosW) const;   // a resposta (dB) da banda b, com db, na frequência de cosseno cosW
+        };
+        static constexpr float acertoMaxDb = 30.0f;
+        static Gains ganhosCertos (double sampleRate, int modo, const Gains& gainsDb);
 
         // Resposta (dB) numa frequência, para os testes.
         static double responseDb (double sampleRate, int modo, const Gains& gainsDb, double hz);
@@ -1385,6 +1401,9 @@ namespace fx
         std::array<BiquadSuave, maxBands> filters;     // deslizam: mexer num fader não estala
         std::array<juce::SmoothedValue<float>, maxBands> gainsNow;
         juce::SmoothedValue<float> nivel { 1.0f };
+        std::array<Acerto, 3> acertos;
+        Gains pedidos {}, alvos {};
+        bool exatoAntes = false;
         int lastModo = 0;
         bool primeiro = true;
         BiquadSuave::Coefs coefs (int modo, int b, float db) const;

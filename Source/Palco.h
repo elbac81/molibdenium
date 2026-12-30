@@ -1252,6 +1252,9 @@ namespace stage
         inline static int paginaDelayVista = 0;   // (v1.22) o Delay passou a treze botões: numa janela estreita também vai a duas páginas
         std::vector<std::unique_ptr<AmpKnob>> knobs;
         std::vector<std::unique_ptr<FaderEq>> faders;
+        void pintaCurvaDoGeq (juce::Graphics&) const;   // (v1.24)
+        fx::GraphicEq::Gains geqDesenhado {};
+        bool geqExatoDesenhado = false;
         juce::Rectangle<int> todosArea, direita;
         int divisoria = 360;
         int eqModo = 0;

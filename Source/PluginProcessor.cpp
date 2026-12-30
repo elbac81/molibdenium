@@ -1022,6 +1022,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (knob ("outb2_level", juce::String::fromUTF8 ("Outboard 2 Nível").toRawUTF8(), 5.0f));
     // v1.20: o Nível do EQ gráfico (o fader de volume dos EQ de pedaleira: compensa o que as bandas mexem, ou faz do EQ um boost).
     layout.add (ranged ("geq_level", juce::String::fromUTF8 ("EQ gráfico Nível").toRawUTF8(), { -15.0f, 15.0f, 0.1f }, 0.0f, "dB"));
+    // v1.24: cada fader do EQ gráfico dá o que marca. Desligado de origem: os sons guardados ficam como estavam; quem começa com os faders
+    // a zero já o apanha ligado (poeGeqExatoSePlano).
+    layout.add (toggle ("geq_exato", juce::String::fromUTF8 ("EQ gráfico Exato").toRawUTF8(), false));
     // v1.22 («quero um delay de luxo»): a Modulação (o tom das repetições a ondular, em qualquer tipo), a 2.ª cabeça (padrões
     // rítmicos: toca cada repetição mais cedo, a uma fração do Tempo) e o Hold (segura o que está a soar e repete sem fim).
     layout.add (ranged ("delay_mod", juce::String::fromUTF8 ("Delay Modulação").toRawUTF8(), { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
@@ -3823,7 +3826,8 @@ const std::vector<BactoneProcessor::ReceitaOd>& BactoneProcessor::receitasOd()
     return lista;
 }
 
-// (v1.23) Afinados com a guitarra de referência e a sintética: o volume do som direto (±1 dB; a Fala −2,4) e os graves da guitarra lá. Com
+// (v1.23) Afinados com a guitarra de referência e a sintética, com os graves da guitarra lá. (v1.24) O nível foi acertado a meio caminho entre
+// quatro gravações do utilizador (riff abafado, acordes, notas soltas, solo): o volume destes sons depende muito de como se toca. Com
 // os valores de origem do pedal (só o passa-banda, sem som direto) os 80 a 200 Hz desciam 17 a 19 dB: era por isso que soava fino.
 const std::vector<BactoneProcessor::SomWah>& BactoneProcessor::sonsWah()
 {
@@ -3834,11 +3838,11 @@ const std::vector<BactoneProcessor::SomWah>& BactoneProcessor::sonsWah()
                                                          { "awah_release", libertacao }, { "awah_level", nivel } } };
     };
     //                                        tipo  sent. contr. sens  base    alc.  Q     cor    mist.   ataque libert. nível
-    static const std::vector<SomWah> lista { som ("Funk",         0.0f, 0.0f, 0.0f, 5.0f, 350.0f, 2.3f, 3.5f, 25.0f, 62.0f, 6.0f, 170.0f, 5.2f),
-                                             som ("Quá-quá",      0.0f, 0.0f, 0.0f, 5.5f, 480.0f, 1.8f, 5.5f, 35.0f, 70.0f, 3.0f, 80.0f, 5.6f),
+    static const std::vector<SomWah> lista { som ("Funk",         0.0f, 0.0f, 0.0f, 5.0f, 350.0f, 2.3f, 3.5f, 25.0f, 62.0f, 6.0f, 170.0f, 4.15f),
+                                             som ("Quá-quá",      0.0f, 0.0f, 0.0f, 5.5f, 480.0f, 1.8f, 5.5f, 35.0f, 70.0f, 3.0f, 80.0f, 4.3f),
                                              som ("Gordo",        1.0f, 0.0f, 7.0f, 5.0f, 220.0f, 3.0f, 3.5f, 30.0f, 100.0f, 8.0f, 260.0f, 4.3f),
-                                             som ("Ao contrário", 1.0f, 1.0f, 0.0f, 4.0f, 450.0f, 2.6f, 3.5f, 20.0f, 90.0f, 12.0f, 200.0f, 4.5f),
-                                             som ("Fala",         3.0f, 0.0f, 0.0f, 5.0f, 350.0f, 2.5f, 5.0f, 20.0f, 75.0f, 10.0f, 220.0f, 6.2f),
+                                             som ("Ao contrário", 1.0f, 1.0f, 0.0f, 4.0f, 450.0f, 2.6f, 3.5f, 20.0f, 90.0f, 12.0f, 200.0f, 5.6f),
+                                             som ("Fala",         3.0f, 0.0f, 0.0f, 5.0f, 350.0f, 2.5f, 5.0f, 20.0f, 75.0f, 10.0f, 220.0f, 5.45f),
                                              som ("Vaivém",       0.0f, 0.0f, 3.0f, 5.0f, 420.0f, 2.0f, 3.5f, 20.0f, 65.0f, 8.0f, 150.0f, 4.6f) };
     return lista;
 }
@@ -3913,6 +3917,70 @@ int BactoneProcessor::somEqAgora() const
             return i;
     }
     return -1;
+}
+// (v1.24) Os sons prontos do EQ gráfico: as 10 bandas, exatas, e o Nível que os deixa ao volume de antes (o Solo sobe de propósito).
+const std::vector<BactoneProcessor::SomWah>& BactoneProcessor::sonsGeq()
+{
+    auto som = [] (const char* nome, std::array<float, 10> db, float nivel)
+    {
+        SomWah s { juce::String::fromUTF8 (nome), { { "geq_dez", 1.0f }, { "geq_exato", 1.0f } } };
+        for (size_t b = 0; b < db.size(); ++b)
+            s.valores.push_back ({ graphicEq10Ids[b], db[b] });
+        s.valores.push_back ({ "geq_level", nivel });
+        return s;
+    };
+    //                                                      100   160   250   400   630   1k    1,6k  2,5k  4k    6,3k
+    static const std::vector<SomWah> lista { som ("Plano",    {  0.0f,  0.0f,  0.0f,  0.0f,  0.0f,  0.0f,  0.0f,  0.0f,  0.0f,  0.0f }, 0.0f),
+                                             som ("Solo",     { -3.0f, -2.0f, -1.0f,  0.0f,  2.0f,  4.0f,  4.0f,  3.0f,  0.0f, -2.0f }, 0.5f),
+                                             som ("Corpo",    {  1.0f,  3.0f,  3.0f,  1.0f,  0.0f,  0.0f,  0.0f,  0.0f, -1.0f, -2.0f }, 0.0f),
+                                             som ("Sem lama", {  0.0f, -1.0f, -4.0f, -3.0f, -1.0f,  0.0f,  1.0f,  1.0f,  0.0f,  0.0f }, 0.0f),
+                                             som ("Presença", {  0.0f,  0.0f,  0.0f, -1.0f, -1.0f,  0.0f,  1.0f,  3.0f,  3.0f,  1.0f }, -0.5f),
+                                             som ("Cavado",   {  4.0f,  3.0f,  0.0f, -3.0f, -5.0f, -4.0f, -1.0f,  2.0f,  3.0f,  2.0f }, 0.8f),
+                                             som ("Macio",    {  0.0f,  0.0f,  0.0f,  0.0f,  0.0f,  0.0f,  0.0f, -2.0f, -4.0f, -7.0f }, 0.0f) };
+    return lista;
+}
+void BactoneProcessor::aplicaSomGeq (int indice)
+{
+    if (indice < 0 || indice >= (int) sonsGeq().size())
+        return;
+    for (const auto& [id, v] : sonsGeq()[(size_t) indice].valores)
+        if (auto* p = params.getParameter (id))
+        {
+            p->beginChangeGesture();
+            p->setValueNotifyingHost (p->convertTo0to1 (v));
+            p->endChangeGesture();
+        }
+}
+int BactoneProcessor::somGeqAgora() const
+{
+    for (int i = 0; i < (int) sonsGeq().size(); ++i)
+    {
+        bool este = true;
+        for (const auto& [id, v] : sonsGeq()[(size_t) i].valores)
+            if (este && juce::String (id) != "geq_level")   // o volume é de quem toca
+                este = std::abs (params.getParameter (id)->getValue() - params.getParameter (id)->convertTo0to1 (v)) < 0.004f;
+        if (este)
+            return i;
+    }
+    return -1;
+}
+fx::GraphicEq::Gains BactoneProcessor::getGeqFaders() const
+{
+    fx::GraphicEq::Gains g {};
+    for (int b = 0; b < fx::GraphicEq::bandCount (eqModo()); ++b)
+        g[(size_t) b] = params.getRawParameterValue (eqBandaId (eqModo(), b))->load();
+    return g;
+}
+void BactoneProcessor::poeGeqExatoSePlano()
+{
+    auto* p = params.getParameter ("geq_exato");
+    if (p == nullptr || p->getValue() > 0.5f)
+        return;
+    for (int modo = 0; modo < 3; ++modo)
+        for (int b = 0; b < fx::GraphicEq::bandCount (modo); ++b)
+            if (std::abs (params.getRawParameterValue (eqBandaId (modo, b))->load()) > 0.01f)
+                return;   // um som já feito: não se lhe mexe
+    p->setValueNotifyingHost (1.0f);
 }
 void BactoneProcessor::poeCorteDeAspereza (const fx::AchaAspereza::Resultado& r)
 {
@@ -5096,7 +5164,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         fx::GraphicEq::Gains gains {};
         for (int b = 0; b < fx::GraphicEq::bandCount (modo); ++b)
             gains[(size_t) b] = params.getRawParameterValue (eqBandaId (modo, b))->load();
-        eq.process (dados, numSamples, eqLigado, modo, gains, rawParam ("geq_level")->load());
+        eq.process (dados, numSamples, eqLigado, modo, gains, rawParam ("geq_level")->load(), rawParam ("geq_exato")->load() > 0.5f);
     };
     if (eqPosSoa == 1)
         correEq (mono.getChannelPointer (0), graphicEq);

@@ -1307,6 +1307,7 @@ namespace
 #include "TesteCompressorModos.h"
 #include "TesteEqLuxo.h"
 #include "TesteAutomatico.h"
+#include "TesteGeqExato.h"
 #include "TesteCustoNam.h"
 #include "TesteNamRapido.h"
 #include "TesteCaptura.h"
@@ -1703,6 +1704,12 @@ int main (int argc, char** argv)
     if (argc >= 2 && juce::String (argv[1]) == "--automatico")
     {
         testaAutomatico (sr, bloco);
+        return falhas == 0 ? 0 : 1;
+    }
+    // BactoneTeste --geq (v1.24).
+    if (argc >= 2 && juce::String (argv[1]) == "--geq")
+    {
+        testaGeqExato (sr, bloco);
         return falhas == 0 ? 0 : 1;
     }
     // BactoneTeste --eq (v1.23).
@@ -11879,6 +11886,7 @@ int main (int argc, char** argv)
             testaModosDoCompressor (sr, bloco);
             testaEqLuxo (sr, bloco);
             testaAutomatico (sr, bloco);
+            testaGeqExato (sr, bloco);
         }
 
         {

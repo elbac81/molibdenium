@@ -9,7 +9,16 @@ mandou tirar primeiro o som («Não quero lá isso») e depois a página toda (�
 `distribuir/site/try/`, o botão e a ligação da página inicial, a entrada do sitemap e o gerador `distribuir/try/gerar.py`. Está tudo no
 histórico do git. Ficam no programa de testes as opções que ele usava (`--mapa`, `--faixas`, `--beta`). **Não voltar a propor.**
 
-## Novidades da v1.23 (por lançar; feita a 29/12/2026)
+## Novidades da v1.24 (por lançar)
+
+- **EQ gráfico exato** (30/12): as bandas vizinhas somavam-se, e dez faders a +6 dB davam +9,7. Com o **Exato** (`geq_exato`) os ganhos dos filtros
+  calculam-se para a curva passar pelos faders: a influência de cada banda nas outras é uma matriz, invertida uma vez, mais umas voltas de acerto
+  (`fx::GraphicEq::Acerto`; a ideia vem de Välimäki e Liski, «The Quest for the Best Graphic Equalizer», DAFx 2017). Erro medido no som: 0,05 dB no
+  pior caso. Os sons guardados ficam como estavam; quem tem os faders a zero já o apanha ligado. **Curva** por trás dos faders e **sons prontos**
+  (Solo, Corpo, Sem lama, Presença, Cavado, Macio; `sonsGeq`). Testes: `Testes/TesteGeqExato.h` (`BactoneTeste --geq`).
+- **Auto-wah**: o volume do Funk, Quá-quá, Fala e Ao contrário acertado com gravações de guitarra a sério.
+
+## Novidades da v1.23 (lançada a 30/12/2026)
 
 Pedido: «avança com o chorus e os outros todos» (Chorus, Univibe, Tremolo e Reverb). Os botões novos deixam de origem o som como estava.
 
