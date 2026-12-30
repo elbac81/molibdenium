@@ -9,7 +9,7 @@ mandou tirar primeiro o som («Não quero lá isso») e depois a página toda (�
 `distribuir/site/try/`, o botão e a ligação da página inicial, a entrada do sitemap e o gerador `distribuir/try/gerar.py`. Está tudo no
 histórico do git. Ficam no programa de testes as opções que ele usava (`--mapa`, `--faixas`, `--beta`). **Não voltar a propor.**
 
-## Novidades da v1.25 (por lançar)
+## Novidades da v1.25 (lançada a 30/12/2026)
 
 - **Synth refeito** (30/12, «avança com o Synth»; medido com o solo e o riff do utilizador): a altura procura-se pela semelhança normalizada de McLeod
   e Wyvill (2005) em vez do YIN, que logo a seguir à palhetada dava notas graves que não existiam; e com a nota apanhada uma leitura curta de 2 em 2 ms

@@ -44,7 +44,7 @@ feito e lançado. Nada decidido por fazer, a não ser:
   sozinho cai mesmo no que incomoda, e se 50 % de dinâmica chega.
 - **Compressor** (29/12, «melhora outro pedal, estuda o panorama»): cinco modos. **Por ouvir com guitarra**: a cor do FET e do Clássico (3.º
   harmónico a −38 dB) e os agudos macios do Clássico.
-- **Synth** (30/12; **v1.25, por lançar**): seguimento novo, Sustentação, Sub, Queda e seis sons. **Por ouvir com guitarra**: os sons e se as notas
+- **Synth** (30/12; v1.25): seguimento novo, Sustentação, Sub, Queda e seis sons. **Por ouvir com guitarra**: os sons e se as notas
   abafadas graves saltam de oitava (no riff dele ainda acontece em ~8 % do tempo claro). O Octaver a baixar 1 a 3 dB é de propósito (a energia que
   entra no modelo fica igual; a oitava grave ouve-se menos): não se mexeu.
 - **Arpeggiator** (30/12, v1.25): leitura dos acordes corrigida e seis sons. **Por ouvir com guitarra**: os sons, e se entra certo a tocar a sério (aqui
