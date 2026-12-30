@@ -3202,13 +3202,13 @@ int main (int argc, char** argv)
         auto imagem = editor->createComponentSnapshot (editor->getLocalBounds());
         // --menu: desenha por cima a lista do botão Opções, como o JUCE a desenharia (v0.81).
         for (int a = 5; a < argc; ++a)
-            if (const juce::String qual (argv[a]); qual == "--menu" || qual == "--menu-amp" || qual == "--menu-linha")
+            if (const juce::String qual (argv[a]); qual == "--menu" || qual == "--menu-qualidade" || qual == "--menu-amp" || qual == "--menu-linha")
                 if (auto* e = dynamic_cast<BactoneEditor*> (editor.get()))
                 {
                     auto* s = e->getStageView();
                     auto& aspeto = s->getMenuLook();
                     // (--menu-amp: o de MAIS OPÇÕES; --menu-linha: o do botão direito num modelo da lista, com --lista-nam)
-                    auto menu = qual == "--menu-amp" ? s->ampMenu (0, true).menu
+                    auto menu = qual == "--menu-qualidade" ? s->menuDaQualidade().menu : qual == "--menu-amp" ? s->ampMenu (0, true).menu
                               : qual == "--menu-linha" && s->getNamPanel() != nullptr ? s->getNamPanel()->menuDaLinha (0) : s->styleMenu().menu;
                     struct Linha { const juce::PopupMenu::Item* item; int h; };
                     std::vector<Linha> linhas;

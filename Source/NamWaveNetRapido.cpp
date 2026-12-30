@@ -61,6 +61,7 @@ namespace
         Oito maisVezes (float w, Oito x) const { return { _mm256_fmadd_ps (_mm256_set1_ps (w), x.v, v) }; }
         Oito leaky() const                    { return { _mm256_max_ps (v, _mm256_mul_ps (v, _mm256_set1_ps (kLeakySlope))) }; }
     };
+    constexpr int vezesPeso = 1;
     constexpr int porVez = 6;   // canais de saída por passagem: 6 acumuladores, com os 16 registos que há
    #else
     struct Oito
@@ -80,6 +81,9 @@ namespace
             return { _mm_max_ps (v, _mm_mul_ps (v, a)), _mm_max_ps (u, _mm_mul_ps (u, a)) };
         }
     };
+    // (v1.26) Em SSE2 não há como repetir um valor da memória pelo registo todo numa instrução só: cada peso fica já escrito quatro
+    // vezes. As contas são as mesmas, com 14 a 17 % menos tempo na convolução.
+    constexpr int vezesPeso = 4;
     constexpr int porVez = 3;
    #endif
 
@@ -104,11 +108,11 @@ namespace
             std::vector<float> w;
             std::vector<float> bias;
 
-            void prepara (int s, int e, int p) { saidas = s; entradas = e; pontos = p; w.assign ((size_t) (s * e * p), 0.0f); bias.assign ((size_t) s, 0.0f); }
-            float& em (int s, int e, int p)
+            void prepara (int s, int e, int p) { saidas = s; entradas = e; pontos = p; w.assign ((size_t) (s * e * p * vezesPeso), 0.0f); bias.assign ((size_t) s, 0.0f); }
+            void poe (int s, int e, int p, float valor)
             {
                 const int g = s / porVez * porVez, largo = std::min (porVez, saidas - g);
-                return w[(size_t) (g * entradas * pontos + (p * entradas + e) * largo + (s - g))];
+                std::fill_n (w.begin() + (g * entradas * pontos + (p * entradas + e) * largo + (s - g)) * vezesPeso, vezesPeso, valor);
             }
         };
         struct Fila   // um anel por canal, com o princípio repetido no fim: lê-se sempre um pedaço seguido
@@ -147,7 +151,7 @@ namespace
                 for (int i = 0; i < s; ++i)
                     for (int j = 0; j < e; ++j)
                         for (int k = 0; k < p; ++k)
-                            m.em (i, j, k) = le();
+                            m.poe (i, j, k, le());
                 if (bias)
                     for (auto& b : m.bias)
                         b = le();
@@ -320,19 +324,19 @@ namespace
             for (int k = 0; k < pontos; ++k)
             {
                 const float* p = x[k] + de;
-                for (int j = 0; j < entradas; ++j, p += passo, w += saidas)
+                for (int j = 0; j < entradas; ++j, p += passo, w += saidas * vezesPeso)
                 {
                     const __m128 x0 = _mm_loadu_ps (p), x1 = _mm_loadu_ps (p + 4);
-                    const __m128 wa = _mm_set1_ps (w[0]);
+                    const __m128 wa = _mm_loadu_ps (w);
                     a0 = maisVezes (a0, wa, x0); a1 = maisVezes (a1, wa, x1);
                     if constexpr (saidas > 1)
                     {
-                        const __m128 wb = _mm_set1_ps (w[1]);
+                        const __m128 wb = _mm_loadu_ps (w + 4);
                         b0 = maisVezes (b0, wb, x0); b1 = maisVezes (b1, wb, x1);
                     }
                     if constexpr (saidas > 2)
                     {
-                        const __m128 wc = _mm_set1_ps (w[2]);
+                        const __m128 wc = _mm_loadu_ps (w + 8);
                         c0 = maisVezes (c0, wc, x0); c1 = maisVezes (c1, wc, x1);
                     }
                 }

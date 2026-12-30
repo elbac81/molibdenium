@@ -71,6 +71,39 @@ static void testaAutomatico (double sr, int bloco)
         verifica (nivel (*p) == Nivel { 4, false }, "automático (v1.23): com a Qualidade e o A2 escolhidos à mão, não mexe em nada");
     }
 
+    // 3b. (v1.26) A Qualidade numa escolha só: põe as fases e o Full / Lite, vê-se qual está, fica guardada, e o peso só sobe.
+    {
+        ficheiro.deleteFile();
+        auto p = novo (0.05);
+        p->loadNamModel (0, a2, erro);
+        using P = BactoneProcessor;
+        const Nivel quer[] { { 0, false }, { 1, true }, { 2, true }, { 2, false }, { 4, false } };
+        bool certas = p->getQualidade() == P::automatica, sobe = true, guarda = true;
+        double pesoAntes = 0.0;
+        for (int q = P::baixa; q < P::numQualidades; ++q)
+        {
+            p->setQualidade (q);
+            certas = certas && p->getQualidade() == q && nivel (*p) == quer[q];
+            const double peso = p->cargaDaQualidade (q);
+            sobe = sobe && peso > pesoAntes && std::abs (peso - p->cargaPrevista (4, quer[q].lite)) < 1.0e-9;
+            pesoAntes = peso;
+            guarda = guarda && novo (0.05)->getQualidade() == q;
+        }
+        p->setNamQuality (1);
+        const bool minha = p->getQualidade() == P::aMinha;
+        p->setQualidade (P::automatica);
+        verifica (certas && sobe && guarda && minha && p->getQualidade() == P::automatica && ! p->getNamA2Lite(),
+                  "qualidade (v1.26): uma escolha só põe a sobreamostragem e o Full / Lite, fica guardada e diz o peso de cada uma");
+
+        auto editor = abreEditor (*p);
+        auto* palco = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        palco->menuDaQualidade().escolhe (stage::StageView::idDaQualidade + P::baixa);
+        const bool baixa = p->getQualidade() == P::baixa && palco->getPoupanca();
+        palco->styleMenu().escolhe (stage::StageView::idDaQualidade + P::alta);
+        verifica (baixa && p->getQualidade() == P::alta && ! palco->getPoupanca(),
+                  "qualidade (v1.26): escolhe-se nas Opções e no medidor do DSP; a Baixa liga também a poupança, e sair dela desliga-a");
+    }
+
     // 4. Desce com o PC ocupado, volta ao topo quando ele fica livre (só com a guitarra calada), e não anda para cima e para baixo.
     {
         ficheiro.deleteFile();

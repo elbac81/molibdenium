@@ -2717,7 +2717,44 @@ bool BactoneProcessor::degrauAcima (int& teto, bool& lite) const
     return true;
 }
 
-double BactoneProcessor::cargaPrevista (int teto, bool lite) const
+// As qualidades, da mais leve à melhor: a sobreamostragem e os A2 (1 = Full, 2 = Lite). O Lite a 2x tem menos aliasing do que o Full a 1x e gasta
+// menos de metade (docs/dsp/12).
+static constexpr int asQualidades[BactoneProcessor::numQualidades][2] { { 0, 0 }, { 1, 2 }, { 2, 2 }, { 2, 1 }, { 4, 1 } };
+
+void BactoneProcessor::setQualidade (int qual)
+{
+    qual = juce::jlimit (0, numQualidades - 1, qual);
+    const int fases = asQualidades[qual][0], a2 = asQualidades[qual][1];
+    const bool lite = a2 == 2;
+    const bool mudou = fases != namQualidade.exchange (fases), mudouLite = lite != namA2Lite.exchange (lite);
+    namA2Modo = a2;
+    if (qual == automatica)
+    {
+        namTetoAuto = 4;   // recomeça do topo, como ao escolher cada automático
+        aprendidoSessoes = 0;
+        aprendidoNesta = false;
+    }
+    gravaQualidade();
+    if (mudou || mudouLite || qual == automatica)
+        recarregaModelos();
+}
+
+int BactoneProcessor::getQualidade() const
+{
+    for (int q = 0; q < numQualidades; ++q)
+        if (namQualidade.load() == asQualidades[q][0] && namA2Modo.load() == asQualidades[q][1])
+            return q;
+    return aMinha;
+}
+
+double BactoneProcessor::cargaDaQualidade (int qual) const
+{
+    if (qual <= automatica || qual >= numQualidades)
+        return cargaPrevista (namTetoAuto.load(), namA2Lite.load());
+    return cargaPrevista (4, asQualidades[qual][1] == 2, asQualidades[qual][0]);
+}
+
+double BactoneProcessor::cargaPrevista (int teto, bool lite, int fasesEscolhidas) const
 {
     auto deUm = [lite] (double custo, bool a2) { return a2 && lite ? custo / NamModel::fullSobreLite : custo; };
     // Só toca um canal de cada vez: conta o mais pesado.
@@ -2726,8 +2763,7 @@ double BactoneProcessor::cargaPrevista (int teto, bool lite) const
         if (namTem[(size_t) a].load())
         {
             const double d = namDistorcoes[(size_t) a].load();
-            const int escolhida = namQualidade.load();
-            const int fases = d <= 0.0 ? 1 : escolhida > 0 ? escolhida : juce::jmin (teto, d >= NamModel::distorcaoMuitoGanho ? 4 : 2);
+            const int fases = d <= 0.0 ? 1 : fasesEscolhidas > 0 ? fasesEscolhidas : juce::jmin (teto, d >= NamModel::distorcaoMuitoGanho ? 4 : 2);
             amp = juce::jmax (amp, fases * deUm (namCustos[(size_t) a].load(), namA2s[(size_t) a].load()));
         }
     double total = amp;

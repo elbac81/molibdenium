@@ -169,9 +169,9 @@ namespace
         { "LIVE MODE", "LIVE MODE" }, { "MODO EDITAR", "EDIT MODE" },
         { "ENTRADA", "INPUT" }, { "ENTRADA ALTA", "INPUT TOO HOT" },
         { "Carga do áudio: quanto do tempo de cada bloco de áudio se gasta a processar (o pior bloco do último meio segundo). "
-          "Não é o CPU do Gestor de Tarefas, que é a média de todos os núcleos. A 100 % ouvem-se estalidos.",
+          "Não é o CPU do Gestor de Tarefas, que é a média de todos os núcleos. A 100 % ouvem-se estalidos. Toca aqui para escolher a qualidade.",
           "Audio load: how much of each audio block's time is spent processing (the worst block of the last half second). "
-          "It is not the Task Manager CPU, which averages all cores. At 100 % you hear clicks." },
+          "It is not the Task Manager CPU, which averages all cores. At 100 % you hear clicks. Tap here to choose the quality." },
         { "FALHA", "DROPOUT" }, { "FALHAS", "DROPOUTS" },
         { "Presets", "Presets" },
         { "Gravar DI", "Record DI" }, { "Parar gravação", "Stop recording" },
@@ -643,7 +643,10 @@ namespace
         { "CORES", "COLOURS" }, { "OLED", "OLED" },
         { "DEPOIS DO AMP", "AFTER THE AMP" }, { "Por canal", "Per channel" }, { "FUNDO", "BACKGROUND" }, { "Liso", "Plain" }, { "Madeira", "Wood" },
         { "BOTÕES ROTATIVOS", "KNOBS" }, { "Botão de aparelho", "Hardware knob" }, { "Anel com número", "Ring with number" },
-        { "DESEMPENHO", "PERFORMANCE" }, { "Poupança de CPU (portáteis)", "CPU saver (laptops)" },
+        { "DESEMPENHO", "PERFORMANCE" }, { "QUALIDADE", "QUALITY" }, { "Qualidade: {q}", "Quality: {q}" }, { "Baixa", "Low" }, { "Média", "Medium" }, { "A minha", "Custom" }, { "Automática: ajusta-se a este PC (recomendada)", "Automatic: adapts to this PC (recommended)" },
+        { "Baixa: o mínimo de CPU", "Low: the least CPU" }, { "Média: leve e com pouco aliasing", "Medium: light, with little aliasing" },
+        { "Alta: o som mais fiel", "High: the most faithful sound" }, { "Máxima: a mais limpa nas notas agudas", "Maximum: the cleanest on high notes" },
+        { "QUALIDADE: % DE UM NÚCLEO NOS MODELOS", "QUALITY: % OF ONE CORE FOR THE MODELS" }, { "A minha (escolhida no menu do amp)", "Custom (set in the amp's menu)" }, { "Poupança de CPU (portáteis)", "CPU saver (laptops)" },
 
         { "poupança", "saver" }, { "POUPANÇA", "SAVER" }, { "CPU alto", "High CPU" }, { "Ligar", "Turn on" },
         { "O processador está acima de 80 % há algum tempo e o som pode estalar. Ligar a poupança de CPU? "
