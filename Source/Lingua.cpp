@@ -356,6 +356,7 @@ namespace
         // --- v0.34: Flanger, Auto-wah, Pitch e Slicer ---
         { "Sentido", "Direction" }, { "Sensibilidade", "Sensitivity" }, { "Frequência", "Frequency" },
         { "Funk", "Funk" }, { "Ótico", "Optical" },
+        { "Volume estável", "Steady volume" },
         { "Cascata", "Cascade" }, { "Caixa de música", "Music box" }, { "Pulsar", "Pulse" }, { "Baixo vivo", "Live bass" }, { "Nuvem", "Cloud" }, { "Consola", "Console" },
         { "Dedilhado", "Pluck" }, { "Muralha", "Wall" }, { "Sustentação", "Sustain" }, { "Queda", "Decay" }, { "Sub", "Sub" },
         { "Corpo", "Body" }, { "Presença", "Presence" }, { "Macio", "Soft" }, { "EXATO", "EXACT" }, { "Sons", "Sounds" },
@@ -851,7 +852,7 @@ namespace
         { "Reverb Shimmer", "Reverb Shimmer" }, { "Reverb Intervalo do shimmer", "Reverb Shimmer Interval" },
         // (v1.23)
         { "Chorus Corte de graves", "Chorus Low Cut" }, { "Tremolo Simetria", "Tremolo Symmetry" }, { "Tremolo Dinâmica", "Tremolo Dynamics" },
-        { "Reverb Modulação", "Reverb Modulation" }, { "Reverb Graves", "Reverb Bass" }, { "Auto-wah Mistura", "Auto-wah Mix" }, { "Auto-wah Cor", "Auto-wah Color" },
+        { "Reverb Modulação", "Reverb Modulation" }, { "Reverb Graves", "Reverb Bass" }, { "Auto-wah Volume estável", "Auto-wah Steady volume" }, { "Auto-wah Mistura", "Auto-wah Mix" }, { "Auto-wah Cor", "Auto-wah Color" },
         // (v1.22) O delay e o booster de luxo.
         { "Delay Modulação", "Delay Modulation" }, { "Delay Ritmo da modulação", "Delay Modulation Rate" }, { "Delay 2.ª cabeça", "Delay 2nd Head" },
         { "Delay Nível da 2.ª cabeça", "Delay 2nd Head Level" }, { "Delay Hold", "Delay Hold" },

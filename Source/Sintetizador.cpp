@@ -254,11 +254,11 @@ void GuitarSynth::analysePitch()
         const bool fim = util > (int) (0.045 * decimRate);
         // E o dobro do período também tem de caber: senão uma nota grave, com o segundo harmónico forte, começava uma oitava acima.
         const bool cabe = found < 120.0f || (float) util > 4.8f * (float) decimRate / juce::jmax (1.0f, found);
-        const float antes = std::exchange (candidata, nota && cabe && clarity >= (fim ? 0.75f : 0.9f) ? found : 0.0f);
+        const float antes = std::exchange (candidata, nota && cabe && clarity >= (fim ? (found > 118.0f && found < 175.0f ? 0.9f : 0.75f) : 0.9f) ? found : 0.0f);
         if (candidata <= 0.0f || antes <= 0.0f || std::abs (std::log2 (candidata / antes)) > 0.04f)
             return;
     }
-    else if (! nota || clarity < (tracked ? 0.75f : 0.45f))
+    else if (! nota || clarity < (tracked ? 0.75f : found > 118.0f && found < 175.0f && desdePalheta < (int) (0.09 * decimRate) ? 0.85f : 0.45f))
         return;   // um acorde sem altura clara: fica a nota de agora (sem nenhuma, serve a que mais se repete, o baixo)
     if (perto && std::abs (std::log2 (found / targetHz)) < 0.25f)
     {

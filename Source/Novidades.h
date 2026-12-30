@@ -19,6 +19,11 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "1.26", {
+                { "Auto-wah com Volume estável: o pedal fica ao volume da guitarra, seja num riff abafado, num acorde ou num solo. Os seis sons prontos já o trazem ligado; os teus sons guardados ficam como estavam.",
+                  "Auto-wah with Steady volume: the pedal stays at the guitar's volume, on a muted riff, a chord or a solo. The six ready-made sounds have it on; your saved sounds stay as they were." },
+                { "Synth: deixa de tocar a oitava errada a seguir às palhetadas graves abafadas.",
+                  "Synth: it no longer plays the wrong octave right after low muted picks." } } },
             { "1.25", {
                 { "Synth refeito: segue os bends e o vibrato de perto, apanha melhor as notas a seguir à palhetada, e tem seis sons prontos (Baixo, Lead, Pad, Órgão, Dedilhado e Muralha). A Sustentação segura a nota, o Sub junta uma oitava abaixo e a Queda fecha o filtro sozinha. Quatro botões à vista; o resto está em «Mais».",
                   "Synth rebuilt: it follows bends and vibrato closely, catches notes better right after the pick, and has six ready-made sounds (Bass, Lead, Pad, Organ, Pluck and Wall). Sustain holds the note, Sub adds an octave below and Decay closes the filter by itself. Four knobs in view; the rest is under More." },

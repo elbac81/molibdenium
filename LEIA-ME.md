@@ -9,6 +9,14 @@ mandou tirar primeiro o som («Não quero lá isso») e depois a página toda (�
 `distribuir/site/try/`, o botão e a ligação da página inicial, a entrada do sitemap e o gerador `distribuir/try/gerar.py`. Está tudo no
 histórico do git. Ficam no programa de testes as opções que ele usava (`--mapa`, `--faixas`, `--beta`). **Não voltar a propor.**
 
+## Novidades da v1.26 (por lançar)
+
+- **Auto-wah com Volume estável** (`awah_estavel`; 30/12): o volume dos sons mudava 5 a 7 dB conforme se tocava. O pedal compara a energia do que entra e
+  do que sai, pesada como o ouvido (BS.1770, em 0,4 s), e iguala-as até 9 dB; o Volume conta a partir daí. Ligado nos seis sons prontos e desligado
+  de origem: os sons guardados não mudam. Testes: `Testes/TesteWahEstavel.h` (`BactoneTeste --wah`).
+- **Synth**: entre 118 e 175 Hz (onde a oitava de baixo também existe na guitarra) pede mais certeza logo a seguir à palhetada. No riff abafado do
+  utilizador a altura errada desceu de 8,8 para 5,2 % do tempo; o resto são oitavas que ficam mesmo a soar.
+
 ## Novidades da v1.25 (lançada a 30/12/2026)
 
 - **Synth refeito** (30/12, «avança com o Synth»; medido com o solo e o riff do utilizador): a altura procura-se pela semelhança normalizada de McLeod

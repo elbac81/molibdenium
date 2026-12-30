@@ -1044,6 +1044,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("trem_dinamica", juce::String::fromUTF8 ("Tremolo Dinâmica").toRawUTF8(), { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
     layout.add (ranged ("reverb_mod", juce::String::fromUTF8 ("Reverb Modulação").toRawUTF8(), { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     layout.add (ranged ("awah_mix", "Auto-wah Mistura", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));
+    layout.add (toggle ("awah_estavel", juce::String::fromUTF8 ("Auto-wah Volume estável").toRawUTF8(), false));   // v1.26 (os sons prontos ligam-no)
     layout.add (ranged ("awah_cor", "Auto-wah Cor", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
     // v1.23: o Phaser com o varrimento medido, o vibrato e o sem fim; o passo a passo do Slicer; a Desafinação e o filtro de 24 dB do
     // Sintetizador; o Ataque e a Desafinação do Octaver; o Looper ao contrário, com desgaste e a desvanecer. De origem, tudo como antes.
@@ -3830,8 +3831,8 @@ const std::vector<BactoneProcessor::ReceitaOd>& BactoneProcessor::receitasOd()
     return lista;
 }
 
-// (v1.23) Afinados com a guitarra de referência e a sintética, com os graves da guitarra lá. (v1.24) O nível foi acertado a meio caminho entre
-// quatro gravações do utilizador (riff abafado, acordes, notas soltas, solo): o volume destes sons depende muito de como se toca. Com
+// (v1.23) Afinados com a guitarra de referência e a sintética, com os graves da guitarra lá. (v1.26) O volume destes sons muda 5 a 7 dB conforme
+// se toca (medido com um riff abafado, acordes, notas soltas e um solo): ligam o Volume estável, e o Volume fica a meio. Com
 // os valores de origem do pedal (só o passa-banda, sem som direto) os 80 a 200 Hz desciam 17 a 19 dB: era por isso que soava fino.
 const std::vector<BactoneProcessor::SomWah>& BactoneProcessor::sonsWah()
 {
@@ -3839,15 +3840,15 @@ const std::vector<BactoneProcessor::SomWah>& BactoneProcessor::sonsWah()
     {
         return SomWah { juce::String::fromUTF8 (nome), { { "awah_type", tipo }, { "awah_dir", sentido }, { "awah_controlo", controlo }, { "awah_sens", sens }, { "awah_freq", hz },
                                                          { "awah_range", alcance }, { "awah_q", q }, { "awah_cor", cor }, { "awah_mix", mistura }, { "awah_attack", ataque },
-                                                         { "awah_release", libertacao }, { "awah_level", nivel } } };
+                                                         { "awah_release", libertacao }, { "awah_level", nivel }, { "awah_estavel", 1.0f } } };
     };
     //                                        tipo  sent. contr. sens  base    alc.  Q     cor    mist.   ataque libert. nível
-    static const std::vector<SomWah> lista { som ("Funk",         0.0f, 0.0f, 0.0f, 5.0f, 350.0f, 2.3f, 3.5f, 25.0f, 62.0f, 6.0f, 170.0f, 4.15f),
-                                             som ("Quá-quá",      0.0f, 0.0f, 0.0f, 5.5f, 480.0f, 1.8f, 5.5f, 35.0f, 70.0f, 3.0f, 80.0f, 4.3f),
-                                             som ("Gordo",        1.0f, 0.0f, 7.0f, 5.0f, 220.0f, 3.0f, 3.5f, 30.0f, 100.0f, 8.0f, 260.0f, 4.3f),
-                                             som ("Ao contrário", 1.0f, 1.0f, 0.0f, 4.0f, 450.0f, 2.6f, 3.5f, 20.0f, 90.0f, 12.0f, 200.0f, 5.6f),
-                                             som ("Fala",         3.0f, 0.0f, 0.0f, 5.0f, 350.0f, 2.5f, 5.0f, 20.0f, 75.0f, 10.0f, 220.0f, 5.45f),
-                                             som ("Vaivém",       0.0f, 0.0f, 3.0f, 5.0f, 420.0f, 2.0f, 3.5f, 20.0f, 65.0f, 8.0f, 150.0f, 4.6f) };
+    static const std::vector<SomWah> lista { som ("Funk",         0.0f, 0.0f, 0.0f, 5.0f, 350.0f, 2.3f, 3.5f, 25.0f, 62.0f, 6.0f, 170.0f, 5.0f),
+                                             som ("Quá-quá",      0.0f, 0.0f, 0.0f, 5.5f, 480.0f, 1.8f, 5.5f, 35.0f, 70.0f, 3.0f, 80.0f, 5.0f),
+                                             som ("Gordo",        1.0f, 0.0f, 7.0f, 5.0f, 220.0f, 3.0f, 3.5f, 30.0f, 100.0f, 8.0f, 260.0f, 5.0f),
+                                             som ("Ao contrário", 1.0f, 1.0f, 0.0f, 4.0f, 450.0f, 2.6f, 3.5f, 20.0f, 90.0f, 12.0f, 200.0f, 5.0f),
+                                             som ("Fala",         3.0f, 0.0f, 0.0f, 5.0f, 350.0f, 2.5f, 5.0f, 20.0f, 75.0f, 10.0f, 220.0f, 5.0f),
+                                             som ("Vaivém",       0.0f, 0.0f, 3.0f, 5.0f, 420.0f, 2.0f, 3.5f, 20.0f, 65.0f, 8.0f, 150.0f, 5.0f) };
     return lista;
 }
 void BactoneProcessor::aplicaSomWah (int indice)
@@ -3869,7 +3870,7 @@ int BactoneProcessor::somWahAgora() const
     {
         bool este = true;
         for (const auto& [id, v] : sonsWah()[(size_t) i].valores)
-            if (const juce::String s (id); este && s != "awah_sens" && s != "awah_level")
+            if (const juce::String s (id); este && s != "awah_sens" && s != "awah_level" && s != "awah_estavel")   // (os sons da v1.23 a v1.25 não o traziam)
                 este = std::abs (params.getParameter (id)->getValue() - params.getParameter (id)->convertTo0to1 (v)) < 0.004f;
         if (este)
             return i;
@@ -5022,6 +5023,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 aw.tipo = (int) v ("awah_type");
                 aw.mistura = v ("awah_mix") * 0.01f;
                 aw.cor = v ("awah_cor") * 0.01f;
+                aw.estavel = v ("awah_estavel") > 0.5f;
                 aw.nivel = v ("awah_level");
                 aw.controlo = v ("awah_controlo") < 0.5f ? fx::AutoWah::palheta : v ("awah_controlo") > 6.5f ? fx::AutoWah::fotocelula : fx::AutoWah::lfo;
                 aw.lfoHz = autoWahHz (hostBpmNow);
