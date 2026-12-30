@@ -2347,6 +2347,46 @@ int main (int argc, char** argv)
         return 0;
     }
 
+    // BactoneTeste --picos id=valor…: o tempo de cada bloco de 64, para apanhar contas feitas todas de uma vez (a média esconde-as). A mesma
+    // frase cinco vezes, e de cada bloco conta a mais rápida: o que o sistema atrasa por acaso não se repete.
+    if (argc >= 2 && juce::String (argv[1]) == "--picos")
+    {
+        constexpr int quantas = 64;
+        const auto frase = sintetica::frase (sr);
+        std::vector<double> melhor ((size_t) (frase.getNumSamples() / quantas), 1.0e9);
+        for (int vez = 0; vez < 5; ++vez)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, quantas);
+            for (int a = 2; a < argc; ++a)
+            {
+                const auto arg = juce::String (argv[a]);
+                if (auto* q = p.params.getParameter (arg.upToFirstOccurrenceOf ("=", false, false)))
+                    q->setValueNotifyingHost (q->convertTo0to1 (arg.fromFirstOccurrenceOf ("=", false, false).getFloatValue()));
+            }
+            p.prepareToPlay (sr, quantas);
+            juce::AudioBuffer<float> b (2, quantas);
+            juce::MidiBuffer midi;
+            for (size_t k = 0; k < melhor.size(); ++k)
+            {
+                b.clear();
+                b.copyFrom (0, 0, frase, 0, (int) k * quantas, quantas);
+                midi.clear();
+                const auto t0 = juce::Time::getHighResolutionTicks();
+                p.processBlock (b, midi);
+                melhor[k] = juce::jmin (melhor[k], 1.0e6 * juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - t0));
+            }
+        }
+        double soma = 0.0;
+        for (double v : melhor)
+            soma += v;
+        const double media = soma / (double) melhor.size();
+        std::sort (melhor.begin(), melhor.end());
+        const double pico = melhor[(size_t) ((double) melhor.size() * 0.998)];
+        std::printf ("media %6.1f us   pico (99,8 %%) %6.1f   pior %6.1f   = %4.1f %% do bloco\n", media, pico, melhor.back(), 100.0 * pico / (1.0e6 * quantas / sr));
+        return 0;
+    }
+
     // BactoneTeste.exe --sintetica di.wav: grava a guitarra sintética dos testes (para o --processa).
     if (argc >= 3 && juce::String (argv[1]) == "--sintetica")
     {

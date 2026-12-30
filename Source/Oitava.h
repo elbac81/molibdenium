@@ -1,5 +1,6 @@
 #pragma once
 
+#include "FftRapida.h"
 #include <juce_dsp/juce_dsp.h>
 #include <vector>
 #include "Afinador.h"
@@ -26,14 +27,16 @@ namespace fx
 
     private:
         static constexpr int sobreposicao = 4;
-        // Cada janela faz-se em três partes, com 'entre' amostras de intervalo (2,7 ms), para não pesar toda no mesmo bloco.
-        void analisa (const float* x);
+        // Cada janela faz-se em cinco partes (v1.25; eram três), a 64 amostras umas das outras, para não pesar toda no mesmo bloco. O som sai
+        // sempre 2 x 'entre' depois da janela.
+        void enche (const float* x);
+        void achaPicos();
         void desloca (bool segue, double ratio, double atraso);
         void junta();
         int tamanho = 4096, pontos = 8192, passo = 1024, entre = 128, falta = 1024, parte = 0, seguidos = 0, ler = 0;
         bool segueAgora = true, desfasada = false;
-        double atrasoAgora = 0.0;
-        std::unique_ptr<juce::dsp::FFT> fft;
+        double atrasoAgora = 0.0, ratioAgora = 1.0;
+        std::unique_ptr<FftRapida> fft;
         std::vector<float> janelaHann, entra, sai, fila, forca, fase, faseNova, antesRe, antesIm;
         std::vector<int> picos;
         float norma = 1.0f;
@@ -58,7 +61,8 @@ namespace fx
         // A tocar, a velocidade desliza para a nova em ~10 ms (de repente fazia um canto na onda: um estalo pequeno); com o
         // reset() fica logo.
         void setRatio (double r) { alvo = juce::jlimit (0.2, 4.5, r); }
-        float process (float x);
+        // ouve = falso (v1.25): ninguém a ouve. Só se guarda o som e se fica pronta a entrar; não se procuram saltos nem acordes.
+        float process (float x, bool ouve = true);
         float atrasoMs() const { return (float) (1000.0 * atraso / rate); }
         float parteDoAcorde() const { return mistura; }   // 0: a leitura com saltos; 1: a VozDoAcorde
 
@@ -81,6 +85,8 @@ namespace fx
         juce::int64 escritas = 0, escritasLentas = 0, ataqueEm = -1000000;
         float lp1 = 0.0f, lp2 = 0.0f, kLp = 0.5f;
         float envRapida = 0.0f, envLenta = 0.0f, kRapida = 0.0f, kLenta = 0.0f, kRapidaDesce = 0.0f;
+        double atrasoDePartida() const { return minimo + (ratio > 1.0 ? juce::jmin (0.050, 0.010 + 0.030 * (ratio - 1.0)) * rate : 0.0); }
+        bool ouvia = true;
         double atraso = 0.0, atrasoNovo = 0.0, minimo = 96.0;
         float semelhanca = 1.0f;
         int transicao = 0, falta = 0, espera = 0;

@@ -142,7 +142,7 @@ bool OnsetDetector::process (float x)
 
 ChordDetector::ChordDetector()
 {
-    fftData.assign ((size_t) fftSize * 2, 0.0f);
+    fftData.assign ((size_t) fftSize + 2, 0.0f);
     spectrum.assign ((size_t) fftSize / 2 + 1, 0.0f);
     modelos.resize ((size_t) numNotas);
     gram.assign ((size_t) (numNotas * numNotas), 0.0f);
@@ -150,7 +150,23 @@ ChordDetector::ChordDetector()
 
 void ChordDetector::prepare (double sampleRate)
 {
-    rate = sampleRate;
+    passoReduz = juce::jmax (1, juce::roundToInt (sampleRate / 12000.0));
+    rate = sampleRate / passoReduz;
+    entrada.assign ((size_t) std::ceil (janelaSegundos * sampleRate) + 8, 0.0f);
+    // O passa-baixo antes de reduzir: seno cardinal com janela de Blackman, 16 amostras de saída para cada lado, corte a 0,44 da taxa nova.
+    const int meio = 8 * passoReduz;
+    filtroReduz.assign ((size_t) (2 * meio + 1), 0.0f);
+    double soma = 0.0;
+    for (int i = -meio; i <= meio; ++i)
+    {
+        const double fc = 0.44 / passoReduz, x = juce::MathConstants<double>::twoPi * fc * i, w = juce::MathConstants<double>::pi * (i + meio) / meio;
+        const double h = (i == 0 ? 1.0 : std::sin (x) / x) * (0.42 - 0.5 * std::cos (w) + 0.08 * std::cos (2.0 * w));
+        filtroReduz[(size_t) (i + meio)] = (float) h;
+        soma += h;
+    }
+    for (auto& h : filtroReduz)
+        h = (float) (h / soma);
+    etapa = 0;
     preparaModelos ((int) std::round ((float) janelaSegundos * rate));
 }
 
@@ -211,54 +227,115 @@ void ChordDetector::preparaModelos (int comprimento)
 
 Chord ChordDetector::analyse (const float* samples, int numSamples)
 {
-    const int n = juce::jmin (numSamples, fftSize);
-    std::fill (fftData.begin(), fftData.end(), 0.0f);
-    for (int i = 0; i < n; ++i)
-    {
-        const float hann = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * (float) i / (float) (n - 1));
-        fftData[(size_t) i] = samples[i] * hann;
-    }
-    fft.performFrequencyOnlyForwardTransform (fftData.data());
-    std::copy (fftData.begin(), fftData.begin() + (long) spectrum.size(), spectrum.begin());
+    comeca (samples, numSamples);
+    while (! avanca()) {}
+    return acordeFeito;
+}
 
+void ChordDetector::comeca (const float* samples, int numSamples)
+{
+    entradas = juce::jmin (numSamples, (int) entrada.size(), fftSize * passoReduz);
+    std::copy (samples, samples + entradas, entrada.begin());
+    reduzidas = entradas / passoReduz;
+    std::fill (fftData.begin(), fftData.end(), 0.0f);
     chroma.fill (0.0f);
     ativ.fill (0.0f);
-    Chord result;
-    const float globalMax = *std::max_element (spectrum.begin(), spectrum.end());
-    if (globalMax <= 1.0e-6f)
-        return result;
+    acordeFeito = {};
+    posicao = volta = 0;
+    etapa = reduzidas > 1 ? 1 : 0;
+}
 
-    // Quanto soa cada nota: mínimos quadrados sem negativos (NNLS), por descida coordenada sobre a
-    // matriz de Gram. 'proj' guarda o gradiente (Aᵀy - G·a); mexer numa nota acerta-o nas outras.
-    for (int i = 0; i < numNotas; ++i)
+bool ChordDetector::avanca()
+{
+    switch (etapa)
     {
-        double soma = 0.0;
-        for (const auto& b : modelos[(size_t) i])
-            soma += (double) b.v * spectrum[(size_t) b.k];
-        proj[(size_t) i] = (float) soma;
-    }
-    for (int volta = 0; volta < 120; ++volta)
-    {
-        float maior = 0.0f;
-        for (int i = 0; i < numNotas; ++i)
+        case 1:   // reduzir para ~12 kHz, já com a janela de Hann
         {
-            const float gii = gram[(size_t) (i * numNotas + i)];
-            if (gii <= 0.0f)
-                continue;
-            const float novo = juce::jmax (0.0f, ativ[(size_t) i] + proj[(size_t) i] / gii);
-            const float d = novo - ativ[(size_t) i];
-            if (d == 0.0f)
-                continue;
-            ativ[(size_t) i] = novo;
-            maior = juce::jmax (maior, std::abs (d));
-            const float* g = gram.data() + i * numNotas;
-            for (int j = 0; j < numNotas; ++j)
-                proj[(size_t) j] -= g[j] * d;
+            const int meio = (int) filtroReduz.size() / 2, fim = juce::jmin (reduzidas, posicao + 300);
+            for (; posicao < fim; ++posicao)
+            {
+                const int c = posicao * passoReduz, de = juce::jmax (0, c - meio), ate = juce::jmin (entradas - 1, c + meio);
+                const float* h = filtroReduz.data() + (de - c + meio);
+                const float* x = entrada.data() + de;
+                float parcial[8] {};
+                const int n = ate - de + 1;
+                int j = 0;
+                for (; j + 8 <= n; j += 8)
+                    for (int k = 0; k < 8; ++k)
+                        parcial[k] += h[j + k] * x[j + k];
+                float y = 0.0f;
+                for (float p : parcial)
+                    y += p;
+                for (; j < n; ++j)
+                    y += h[j] * x[j];
+                fftData[(size_t) posicao] = y * (0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * (float) posicao / (float) (reduzidas - 1)));
+            }
+            if (posicao >= reduzidas)
+                etapa = 2;
+            return false;
         }
-        if (maior <= 1.0e-5f * globalMax)
-            break;
+        case 2:
+        {
+            fft.direta (fftData.data());
+            for (size_t k = 0; k < spectrum.size(); ++k)
+                spectrum[k] = std::sqrt (fftData[2 * k] * fftData[2 * k] + fftData[2 * k + 1] * fftData[2 * k + 1]);
+            maiorEspetro = *std::max_element (spectrum.begin(), spectrum.end());
+            posicao = 0;
+            etapa = maiorEspetro <= 1.0e-6f ? 0 : 3;
+            return etapa == 0;
+        }
+        case 3:
+            // Quanto soa cada nota: mínimos quadrados sem negativos (NNLS), por descida coordenada sobre a
+            // matriz de Gram. 'proj' guarda o gradiente (Aᵀy - G·a); mexer numa nota acerta-o nas outras.
+            for (int i = 0; i < numNotas; ++i)
+            {
+                double soma = 0.0;
+                for (const auto& b : modelos[(size_t) i])
+                    soma += (double) b.v * spectrum[(size_t) b.k];
+                proj[(size_t) i] = (float) soma;
+            }
+            etapa = 4;
+            return false;
+        case 4:
+            for (int fim = juce::jmin (120, volta + 12); volta < fim; ++volta)
+            {
+                float maior = 0.0f;
+                for (int i = 0; i < numNotas; ++i)
+                {
+                    const float gii = gram[(size_t) (i * numNotas + i)];
+                    if (gii <= 0.0f)
+                        continue;
+                    const float novo = juce::jmax (0.0f, ativ[(size_t) i] + proj[(size_t) i] / gii);
+                    const float d = novo - ativ[(size_t) i];
+                    if (d == 0.0f)
+                        continue;
+                    ativ[(size_t) i] = novo;
+                    maior = juce::jmax (maior, std::abs (d));
+                    const float* g = gram.data() + i * numNotas;
+                    for (int j = 0; j < numNotas; ++j)
+                        proj[(size_t) j] -= g[j] * d;
+                }
+                if (maior <= 1.0e-5f * maiorEspetro)
+                {
+                    volta = 120;
+                    break;
+                }
+            }
+            if (volta >= 120)
+                etapa = 5;
+            return false;
+        case 5:
+            acordeFeito = nomeia();
+            etapa = 0;
+            return true;
+        default:
+            return true;
     }
+}
 
+Chord ChordDetector::nomeia()
+{
+    Chord result;
     const float maxA = *std::max_element (ativ.begin(), ativ.end());
     if (maxA <= 0.0f)
         return result;
@@ -913,7 +990,8 @@ void Arpeggiator::process (const float* in, float* out, float* outDir, int numSa
             capture[(size_t) captured++] = in[i];
             if (captured == (int) capture.size())
             {
-                novoAcorde (detector.analyse (capture.data(), captured), true);
+                detector.comeca (capture.data(), captured);
+                analiseDoAtaque = true;
                 captureStart = -1;
                 proximaRevisao = t + (juce::int64) (0.5 * revisaoSegundos * rate);   // (v1.25) a seguir a um ataque, mais cedo
             }
@@ -922,12 +1000,16 @@ void Arpeggiator::process (const float* in, float* out, float* outDir, int numSa
         // (v0.74) A tocar, sem captura a decorrer: de tempos a tempos analisa o som mais recente.
         recente[(size_t) recentePos] = in[i];
         recentePos = (recentePos + 1) % (int) recente.size();
-        if (state == State::playing && captureStart < 0 && proximaRevisao >= 0 && t >= proximaRevisao)
+        // (v1.25) As contas do acorde, uma fatia de 64 em 64 amostras (~40 ms ao todo), seja qual for o tamanho do bloco.
+        if (detector.aTrabalhar() && (t & 63) == 0 && detector.avanca())
+            novoAcorde (detector.resultado(), analiseDoAtaque);
+        if (state == State::playing && captureStart < 0 && proximaRevisao >= 0 && t >= proximaRevisao && ! detector.aTrabalhar())
         {
             const int n = (int) recente.size();
             for (int k = 0; k < n; ++k)
                 capture[(size_t) k] = recente[(size_t) ((recentePos + k) % n)];
-            novoAcorde (detector.analyse (capture.data(), n), false);
+            detector.comeca (capture.data(), n);
+            analiseDoAtaque = false;
             proximaRevisao = t + (juce::int64) ((t - ultimoAtaque < (juce::int64) (0.6 * rate) ? 0.5 : 1.0) * revisaoSegundos * rate);
         }
 
