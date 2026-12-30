@@ -16,6 +16,11 @@ histórico do git. Ficam no programa de testes as opções que ele usava (`--map
   acompanha-a (`acompanhaNota`). No solo dele a altura errada passou de 11,3 para 5,3 % do tempo, e o desvio no vibrato de 30 para 9 cents (p90).
   Novos: **Sustentação** (`synth_sustain`), **Sub** (`synth_sub`), **Queda** do filtro (`synth_queda`) e seis **sons prontos** (`sonsSynth`); na gaveta,
   quatro botões e o resto em «Mais». Os sons guardados só mudam no seguimento das notas. Testes: `Testes/TesteSynth.h` (`BactoneTeste --synth`).
+- **Arpeggiator** (30/12, «avança com o Arpejador»; medido com os acordes do utilizador): nos 0,8 s a seguir a um ataque analisa de 60 em 60 ms e uma
+  leitura bem mais segura entra à primeira; o baixo mais grave que chega depois substitui o do ataque (um Sol ficava G/B); um acorde a apagar-se já
+  não muda de nome (G5, Dsus2); e com poucas notas a soar duas vizinhas contam como uma (um bend dava «madd9»). A bancada dos acordes ficou igual
+  (131 e 103 em 153). Seis **sons prontos** (`sonsArp`: padrão, som, passos e nível) e a gaveta com quatro botões, mais duas páginas em «Mais».
+  Testes: `Testes/TesteArp.h` (`BactoneTeste --arp`).
 - **Outboard**: o Nível de cada unidade, no menu dela. **Compressor**: o Nível de origem passou de 5 para 5,5 (com guitarras a sério baixava até 3 dB).
 
 ## Novidades da v1.24 (lançada a 30/12/2026)

@@ -1309,6 +1309,7 @@ namespace
 #include "TesteAutomatico.h"
 #include "TesteGeqExato.h"
 #include "TesteSynth.h"
+#include "TesteArp.h"
 #include "TesteCustoNam.h"
 #include "TesteNamRapido.h"
 #include "TesteCaptura.h"
@@ -1705,6 +1706,12 @@ int main (int argc, char** argv)
     if (argc >= 2 && juce::String (argv[1]) == "--automatico")
     {
         testaAutomatico (sr, bloco);
+        return falhas == 0 ? 0 : 1;
+    }
+    // BactoneTeste --arp (v1.25).
+    if (argc >= 2 && juce::String (argv[1]) == "--arp")
+    {
+        testaArp (sr, bloco);
         return falhas == 0 ? 0 : 1;
     }
     // BactoneTeste --synth (v1.25).
@@ -11895,6 +11902,7 @@ int main (int argc, char** argv)
             testaAutomatico (sr, bloco);
             testaGeqExato (sr, bloco);
             testaSynth (sr, bloco);
+            testaArp (sr, bloco);
         }
 
         {

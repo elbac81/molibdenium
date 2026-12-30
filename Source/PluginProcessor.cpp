@@ -3922,6 +3922,66 @@ int BactoneProcessor::somEqAgora() const
     }
     return -1;
 }
+// (v1.25) Os sons prontos do Arpeggiator: o padrão, o som e o desenho dos passos. O Tom, a Mistura, o Nível e a Posição são de quem toca.
+const std::vector<BactoneProcessor::SomWah>& BactoneProcessor::sonsArp()
+{
+    // Os passos: n nota, A acento, - ligada, . pausa.
+    auto som = [] (const char* nome, float padrao, float divisao, float oitavas, float onda, float tomDe, float duracao, float humano, const char* passos, float nivel)
+    {
+        static constexpr const char* ids[] { "arp_p1", "arp_p2", "arp_p3", "arp_p4", "arp_p5", "arp_p6", "arp_p7", "arp_p8",
+                                             "arp_p9", "arp_p10", "arp_p11", "arp_p12", "arp_p13", "arp_p14", "arp_p15", "arp_p16" };
+        SomWah s { juce::String::fromUTF8 (nome), { { "arp_pattern", padrao }, { "arp_division", divisao }, { "arp_oitavas", oitavas - 1.0f }, { "arp_wave", onda }, { "arp_tone", tomDe },
+                                                    { "arp_gate", duracao }, { "arp_humano", humano }, { "arp_swing", 0.0f }, { "arp_eu_hits", 0.0f } } };
+        const int n = (int) std::strlen (passos);
+        s.valores.push_back ({ "arp_level", nivel });   // (todos ao mesmo volume)
+        s.valores.push_back ({ "arp_passos", (float) (n - 1) });
+        for (int i = 0; i < n && i < 16; ++i)
+            s.valores.push_back ({ ids[i], passos[i] == 'A' ? 1.0f : passos[i] == '-' ? 2.0f : passos[i] == '.' ? 3.0f : 0.0f });
+        return s;
+    };
+    using P = arp::Arpeggiator::Pattern;
+    using O = arp::SomArpejo;
+    //                                                                       padrão                div.  oit.  som                 tom   dur.   hum.   passos
+    static const std::vector<SomWah> lista { som ("Cascata",         (float) (int) P::up,       1.0f, 2.0f, (float) O::pluck,    7.0f, 90.0f, 15.0f, "AnnnAnnnAnnnAnnn", -13.5f),
+                                             som ("Caixa de música", (float) (int) P::upDown,   0.0f, 2.0f, (float) O::sino,     7.0f, 100.0f, 20.0f, "AnnnAnnn", -10.0f),
+                                             som ("Pulsar",          (float) (int) P::pedal,    1.0f, 1.0f, (float) O::serra,    5.0f, 45.0f, 0.0f,  "AnnAnnAnAnnAnnAn", -10.0f),
+                                             som ("Baixo vivo",      (float) (int) P::up,       0.0f, 1.0f, (float) O::baixo,    5.5f, 65.0f, 5.0f,  "An.nA-nn", -6.5f),
+                                             som ("Nuvem",           (float) (int) P::converge, 3.0f, 2.0f, (float) O::pad,      5.0f, 100.0f, 10.0f, "nnnn", -6.0f),
+                                             som ("Consola",         (float) (int) P::up,       2.0f, 3.0f, (float) O::quadrada, 8.0f, 40.0f, 0.0f,  "AnnAnnAnnAnn", -7.5f) };
+    return lista;
+}
+void BactoneProcessor::aplicaSomArp (int indice)
+{
+    if (indice < 0 || indice >= (int) sonsArp().size())
+        return;
+    for (const auto& [id, v] : sonsArp()[(size_t) indice].valores)
+        if (auto* p = params.getParameter (id))
+        {
+            p->beginChangeGesture();
+            p->setValueNotifyingHost (p->convertTo0to1 (v));
+            p->endChangeGesture();
+        }
+}
+int BactoneProcessor::somArpAgora() const
+{
+    for (int i = 0; i < (int) sonsArp().size(); ++i)
+    {
+        bool este = true;
+        for (const auto& [id, v] : sonsArp()[(size_t) i].valores)
+            if (este && juce::String (id) != "arp_tone" && juce::String (id) != "arp_level")
+                este = std::abs (params.getParameter (id)->getValue() - params.getParameter (id)->convertTo0to1 (v)) < 0.004f;
+        if (este)
+            return i;
+    }
+    return -1;
+}
+bool BactoneProcessor::arpDeOrigem() const
+{
+    for (const auto& [id, v] : sonsArp().front().valores)
+        if (std::abs (params.getParameter (id)->getValue() - params.getParameter (id)->getDefaultValue()) > 0.004f)
+            return false;
+    return true;
+}
 // (v1.25) Os sons prontos do Synth. A Mistura é de quem toca: mudá-la não tira o som escolhido.
 const std::vector<BactoneProcessor::SomWah>& BactoneProcessor::sonsSynth()
 {

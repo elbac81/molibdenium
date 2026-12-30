@@ -6290,14 +6290,14 @@ namespace
                                                                         { "synth_wave", "Onda" }, { "synth_pos", "Posição" }, { "synth_reso", "Ressonância" },
                                                                         { "synth_attack", "Ataque" }, { "synth_queda", "Queda" }, { "synth_sub", "Sub" },
                                                                         { "synth_detune", "Desafinação" }, { "synth_polos", "24 dB" } } };
-    else if (key == "ARPEJO")       e = { "arp_on", { { "arp_pattern", "Padrão" }, { "arp_division", "Divisão" },
-                                                                      { "arp_sync", "Tempo da DAW" }, { "arp_seguir", "Seguir" },
-                                                                      { "arp_swing", "Swing" }, { "arp_gate", "Duração" },
-                                                                      { "arp_wave", "Som" }, { "arp_tone", "Tom" }, { "arp_level", "Nível" },
-                                                                      { "arp_mix", "Mistura" }, { "arp_voz", "Notas" },
-                                                                      { "arp_oitavas", "Oitavas" }, { "arp_passos", "Passos" },
+    else if (key == "ARPEJO")       e = { "arp_on", { { "arp_division", "Divisão" }, { "arp_oitavas", "Oitavas" },   // (v1.25: a 1.ª página são os quatro primeiros)
+                                                                      { "arp_tone", "Tom" }, { "arp_mix", "Mistura" },
+                                                                      { "arp_pattern", "Padrão" }, { "arp_wave", "Som" }, { "arp_passos", "Passos" },
+                                                                      { "arp_gate", "Duração" }, { "arp_swing", "Swing" }, { "arp_voz", "Notas" },
+                                                                      { "arp_humano", "Humanizar" }, { "arp_level", "Nível" },
                                                                       { "arp_chance", "Chance" }, { "arp_eu_hits", "Euclidiano" },
-                                                                      { "arp_eu_rodar", "Rodar" }, { "arp_humano", "Humanizar" }, { "arp_attacks", "Ataques" },
+                                                                      { "arp_eu_rodar", "Rodar" }, { "arp_attacks", "Ataques" },
+                                                                      { "arp_sync", "Tempo da DAW" }, { "arp_seguir", "Seguir" },
                                                                       { "arp_pos", "Posição" } } };
     else if (key == "CLEAN" || key == "CRUNCH" || key == "LEAD")
         e = { nullptr, { { "gain", "Drive" }, { "bass", "Graves" }, { "mid", "Médios" }, { "treble", "Agudos" },
@@ -6657,7 +6657,7 @@ void PainelPropriedades::mostra (const juce::String& novo)
         paginaArp->onClick = [this]
         {
             auto& vista = id == "DELAY" ? paginaDelayVista : id == "REVERB" ? paginaReverbVista : id == "AUTO-WAH" ? paginaWahVista : id == "SINTETIZADOR" ? paginaSynthVista : id == "PARAM EQ" ? paginaEqVista : paginaArpVista;
-            vista = (vista + 1) % (id == "PARAM EQ" ? 3 : 2);
+            vista = (vista + 1) % (id == "PARAM EQ" || id == "ARPEJO" ? 3 : 2);
             resized();
             repaint();
         };
@@ -6702,7 +6702,7 @@ void PainelPropriedades::mostra (const juce::String& novo)
         }
         // A primeira lista curta em pílulas (a voz); as outras são seletores rotativos (cabem).
         // (v0.91: o modo e os díodos do Overdrive têm mais posições, mas continuam nos seletores)
-        if ((eVoz (par) || pid == "arp_pattern" || pid == "od_voice") && id != "LOOPER" && id != "AUTO-WAH" && id != "SINTETIZADOR" && vozParam.isEmpty())
+        if ((eVoz (par) || pid == "od_voice") && id != "ARPEJO" && id != "LOOPER" && id != "AUTO-WAH" && id != "SINTETIZADOR" && vozParam.isEmpty())
         {
             vozParam = pid;
             return;
@@ -7123,6 +7123,15 @@ void PainelPropriedades::refazVozes()
         seletor->onEscolhe = [this] (int i) { proc.aplicaSomEq (i); };
         addAndMakeVisible (*seletor);
     }
+    if (id == "ARPEJO" && ! compacto)   // (v1.25) os sons prontos; o padrão está em «MAIS ›»
+    {
+        seletor = std::make_unique<SeletorRotativo>();
+        for (const auto& som : BactoneProcessor::sonsArp())
+            seletor->nomes.add (som.nome);
+        seletor->escolhido = proc.somArpAgora();
+        seletor->onEscolhe = [this] (int i) { proc.aplicaSomArp (i); };
+        addAndMakeVisible (*seletor);
+    }
     if (id == "SINTETIZADOR" && ! compacto)   // (v1.25) também com sons prontos; a onda e o resto em «MAIS ›»
     {
         seletor = std::make_unique<SeletorRotativo>();
@@ -7475,8 +7484,8 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
             seletor->repaint();
         }
     }
-    if (id == "SINTETIZADOR" && seletor != nullptr)
-        if (const int som = proc.somSynthAgora(); seletor->escolhido != som)
+    if ((id == "SINTETIZADOR" || id == "ARPEJO") && seletor != nullptr)
+        if (const int som = id == "ARPEJO" ? proc.somArpAgora() : proc.somSynthAgora(); seletor->escolhido != som)
         {
             seletor->escolhido = som;
             seletor->repaint();
@@ -7974,7 +7983,7 @@ void PainelPropriedades::resized()
             vistos.push_back (kn.get());
         if (paginaArp != nullptr)
         {
-            const bool cabem = id != "AUTO-WAH" && id != "SINTETIZADOR" && id != "PARAM EQ" && (float) a.getWidth() / (float) knobs.size() - 22.0f >= 44.0f;
+            const bool cabem = id != "ARPEJO" && id != "AUTO-WAH" && id != "SINTETIZADOR" && id != "PARAM EQ" && (float) a.getWidth() / (float) knobs.size() - 22.0f >= 44.0f;
             // (v1.22) No Delay a 1.ª página são os nove de sempre; na 2.ª, a Modulação e a 2.ª cabeça.
             const size_t primeiros = id == "DELAY" ? 9 : id == "AUTO-WAH" || id == "SINTETIZADOR" ? 4 : 8;
             const int vista = id == "DELAY" ? paginaDelayVista : id == "REVERB" ? paginaReverbVista : id == "AUTO-WAH" ? paginaWahVista : id == "SINTETIZADOR" ? paginaSynthVista : id == "PARAM EQ" ? paginaEqVista : paginaArpVista;
@@ -7984,12 +7993,12 @@ void PainelPropriedades::resized()
                 vistos.clear();
                 for (size_t i = 0; i < knobs.size(); ++i)
                 {
-                    const bool nesta = id == "PARAM EQ" ? (i < 4 ? 0 : i < 12 ? 1 : 2) == vista : vista == 0 ? i < primeiros : i >= primeiros;
+                    const bool nesta = id == "PARAM EQ" || id == "ARPEJO" ? (i < 4 ? 0 : i < 12 ? 1 : 2) == vista : vista == 0 ? i < primeiros : i >= primeiros;
                     knobs[i]->setVisible (nesta);
                     if (nesta)
                         vistos.push_back (knobs[i].get());
                 }
-                paginaArp->texto = juce::String::fromUTF8 (vista == 0 || (id == "PARAM EQ" && vista == 1) ? "MAIS ›" : "‹ VOLTAR");
+                paginaArp->texto = juce::String::fromUTF8 (vista == 0 || ((id == "PARAM EQ" || id == "ARPEJO") && vista == 1) ? "MAIS ›" : "‹ VOLTAR");
                 paginaArp->px = 12.0f * k;
                 const int wP = paginaArp->larguraPara() + juce::roundToInt (12.0f * k);
                 if (passosArp != nullptr)
@@ -10588,6 +10597,8 @@ bool StageView::poePedal (const juce::String& id)
         quantos += proc.estaNaFila (outro) ? 1 : 0;
     if (quantos >= BactoneProcessor::lugaresDaFila (fila))
         return false;
+    if (id == "ARPEJO" && proc.arpDeOrigem())
+        proc.aplicaSomArp (0);
     if (id == "SINTETIZADOR" && proc.synthDeOrigem())
         proc.aplicaSomSynth (1);   // (v1.25) entra no Lead
     if (id == "AUTO-WAH" && proc.wahDeOrigem())   // (v1.23) entra logo com um som que se use

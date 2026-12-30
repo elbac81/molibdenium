@@ -281,6 +281,17 @@ Chord ChordDetector::analyse (const float* samples, int numSamples)
                     break;
                 }
             }
+    // (v1.25) Duas notas a um meio-tom uma da outra são quase sempre uma só, entre as duas: um bend, um vibrato ou uma corda um pouco
+    // desafinada (davam acordes «madd9» que ninguém tocou). Fica a mais forte.
+    // Só com poucas notas a soar: num acorde a sério duas vizinhas podem ser mesmo duas cordas.
+    const bool poucas = std::count (soa.begin(), soa.end(), true) <= 4;
+    for (int i = 0; poucas && i + 1 < numNotas; ++i)
+        if (soa[(size_t) i] && soa[(size_t) i + 1])
+        {
+            const int fica = ativ[(size_t) i] >= ativ[(size_t) i + 1] ? i : i + 1, sai = 2 * i + 1 - fica;
+            soa[(size_t) sai] = false;
+            ativ[(size_t) sai] = 0.0f;
+        }
     std::array<int, numNotas> soam {};
     int numSoam = 0;
     for (int i = 0; i < numNotas; ++i)
@@ -402,6 +413,7 @@ void Arpeggiator::prepare (double sampleRate, int)
     recente.assign (capture.size(), 0.0f);
     recentePos = 0;
     proximaRevisao = -1;
+    ultimoAtaque = -1;
     candidato = {};
     som.prepare (sampleRate);
     for (auto& pd : pendentes)
@@ -429,6 +441,46 @@ void Arpeggiator::novoAcorde (const Chord& found, bool depoisDeAtaque)
     // Depois de um ataque entra logo. Numa revisão (sem ataque) um acorde diferente tem de
     // aparecer em duas seguidas; o mesmo acorde fica como estava (as notas do ataque, não as de
     // um som que se apaga).
+    // (v1.25) Logo a seguir a um ataque a primeira leitura ainda apanha a palheta e as cordas a entrar uma a uma. Nos 0,8 s seguintes, uma
+    // leitura bem mais segura entra à primeira; e o mesmo acorde com o baixo mais grave, ou mais notas, substitui as do ataque.
+    const bool fresco = ! depoisDeAtaque && ultimoAtaque >= 0 && now - ultimoAtaque < (juce::int64) (0.8 * rate);
+    // As mesmas notas com outro nome (Asus4 é Dsus2), ou mais uma por cima de um acorde já bem lido: fica o que estava.
+    if (fresco && chord.isValid() && ! mesmo (found, chord) && chord.score >= 0.8f)
+    {
+        auto tem = [&found] (int classe)
+        {
+            const auto& iv = chordTypes()[(size_t) found.type].intervals;
+            return std::any_of (iv.begin(), iv.end(), [&] (int i) { return (found.root + i) % 12 == classe; });
+        };
+        const auto& agora = chordTypes()[(size_t) chord.type].intervals;
+        if (agora.size() >= 3 && std::all_of (agora.begin(), agora.end(), [&] (int i) { return tem ((chord.root + i) % 12); }))
+        {
+            candidato = {};
+            return;
+        }
+    }
+    if (fresco && chord.isValid() && ! mesmo (found, chord) && found.numPlayed >= 3 && found.score > chord.score + 0.1f)
+    {
+        chord = found;
+        candidato = {};
+        return;
+    }
+    if (fresco && mesmo (found, chord) && found.score >= 0.9f && (found.bassNote < chord.bassNote || (found.bassNote == chord.bassNote && found.numPlayed > chord.numPlayed)))
+        chord = found;
+    // Um acorde a apagar-se perde notas (o Sol fica Sol5): a mesma tónica com menos notas, todas do acorde, é o mesmo.
+    if (! depoisDeAtaque && ! fresco && chord.isValid() && found.root == chord.root && found.type != chord.type)
+    {
+        const auto& menos = chordTypes()[(size_t) found.type].intervals;
+        const auto& mais = chordTypes()[(size_t) chord.type].intervals;
+        bool cabe = menos.size() < mais.size();
+        for (int i : menos)
+            cabe = cabe && std::any_of (mais.begin(), mais.end(), [i] (int j) { return j % 12 == i % 12; });
+        if (cabe)
+        {
+            candidato = {};
+            return;
+        }
+    }
     if (depoisDeAtaque || mesmo (found, candidato))
     {
         chord = found;
@@ -505,6 +557,7 @@ void Arpeggiator::onTap (juce::int64 when)
 
 void Arpeggiator::onAttack (juce::int64 when)
 {
+    ultimoAtaque = when;
     if (state == State::playing)
     {
         // A tocar: um ataque novo pode ser um acorde novo. Analisa outra vez; o andamento mantém-se
@@ -862,7 +915,7 @@ void Arpeggiator::process (const float* in, float* out, float* outDir, int numSa
             {
                 novoAcorde (detector.analyse (capture.data(), captured), true);
                 captureStart = -1;
-                proximaRevisao = t + (juce::int64) (revisaoSegundos * rate);
+                proximaRevisao = t + (juce::int64) (0.5 * revisaoSegundos * rate);   // (v1.25) a seguir a um ataque, mais cedo
             }
         }
 
@@ -875,7 +928,7 @@ void Arpeggiator::process (const float* in, float* out, float* outDir, int numSa
             for (int k = 0; k < n; ++k)
                 capture[(size_t) k] = recente[(size_t) ((recentePos + k) % n)];
             novoAcorde (detector.analyse (capture.data(), n), false);
-            proximaRevisao = t + (juce::int64) (revisaoSegundos * rate);
+            proximaRevisao = t + (juce::int64) ((t - ultimoAtaque < (juce::int64) (0.6 * rate) ? 0.5 : 1.0) * revisaoSegundos * rate);
         }
 
         // (v0.85) As notas adiadas (ratchet e humanizar).

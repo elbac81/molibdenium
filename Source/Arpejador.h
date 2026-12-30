@@ -228,7 +228,7 @@ namespace arp
         // aparecer duas vezes seguidas.
         std::vector<float> recente;
         int recentePos = 0;
-        juce::int64 proximaRevisao = -1;
+        juce::int64 proximaRevisao = -1, ultimoAtaque = -1;
         Chord candidato;
         bool comoTocado = true;
 
