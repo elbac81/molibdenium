@@ -216,6 +216,11 @@ public:
     void aplicaSomArp (int indice);
     int somArpAgora() const;
     bool arpDeOrigem() const;
+    // (v1.26) Os do Slicer.
+    static const std::vector<SomWah>& sonsSlicer();
+    void aplicaSomSlicer (int indice);
+    int somSlicerAgora() const;
+    bool slicerDeOrigem() const;
     // (v1.25) Os do Synth.
     static const std::vector<SomWah>& sonsSynth();
     void aplicaSomSynth (int indice);

@@ -1049,6 +1049,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // v1.23: o Phaser com o varrimento medido, o vibrato e o sem fim; o passo a passo do Slicer; a Desafinação e o filtro de 24 dB do
     // Sintetizador; o Ataque e a Desafinação do Octaver; o Looper ao contrário, com desgaste e a desvanecer. De origem, tudo como antes.
     layout.add (choice ("phaser_modo", "Phaser Modo", phaserModoNames, 0));
+    layout.add (ranged ("slicer_filtro", "Slicer Filtro", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));   // v1.26, os três: a 0 e desligado, o som de antes
+    layout.add (ranged ("slicer_balanco", juce::String::fromUTF8 ("Slicer Balanço").toRawUTF8(), { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
+    layout.add (toggle ("slicer_estavel", juce::String::fromUTF8 ("Slicer Volume estável").toRawUTF8(), false));
     layout.add (toggle ("slicer_meu", juce::String::fromUTF8 ("Slicer Meu padrão").toRawUTF8(), false));
     for (int i = 1; i <= 16; ++i)
         layout.add (choice (("slicer_p" + juce::String (i)).toRawUTF8(), "Slicer Passo " + juce::String (i), slicerPassoNames, i % 2 == 1 ? 0 : 3));
@@ -4020,6 +4023,67 @@ bool BactoneProcessor::arpDeOrigem() const
     return true;
 }
 // (v1.25) Os sons prontos do Synth. A Mistura é de quem toca: mudá-la não tira o som escolhido.
+// (v1.26) Os sons prontos do Slicer: cada um traz o seu padrão, com acentos (no «Meu padrão»), e o Volume estável. A Divisão e a Profundidade são de quem
+// toca: mudá-las não tira o som escolhido.
+const std::vector<BactoneProcessor::SomWah>& BactoneProcessor::sonsSlicer()
+{
+    // Os passos: A cheio, m meio, f fraco, . mudo.
+    auto som = [] (const char* nome, float divisao, const char* passos, float forma, float suavidade, float duracao, float estereo, float filtro, float balanco)
+    {
+        static constexpr const char* ids[] { "slicer_p1", "slicer_p2", "slicer_p3", "slicer_p4", "slicer_p5", "slicer_p6", "slicer_p7", "slicer_p8",
+                                             "slicer_p9", "slicer_p10", "slicer_p11", "slicer_p12", "slicer_p13", "slicer_p14", "slicer_p15", "slicer_p16" };
+        SomWah s { juce::String::fromUTF8 (nome), { { "slicer_div", divisao }, { "slicer_depth", 100.0f }, { "slicer_forma", forma }, { "slicer_smooth", suavidade },
+                                                    { "slicer_duty", duracao }, { "slicer_estereo", estereo }, { "slicer_filtro", filtro },
+                                                    { "slicer_balanco", balanco }, { "slicer_estavel", 1.0f }, { "slicer_ao_tocar", 1.0f } } };
+        for (int i = 0; i < 16; ++i)
+            s.valores.push_back ({ ids[i], passos[i] == 'A' ? 0.0f : passos[i] == 'm' ? 1.0f : passos[i] == 'f' ? 2.0f : 3.0f });
+        s.valores.push_back ({ "slicer_meu", 1.0f });
+        return s;
+    };
+    //                                            div.  passos              forma suav.  dur.    est.   filtro bal.
+    static const std::vector<SomWah> lista { som ("Trance",   4.0f, "A.m.A.mmA.m.Am.m", 0.0f,  3.0f, 100.0f, 25.0f,  0.0f,  0.0f),
+                                             som ("Galope",   4.0f, "A.mmA.mmA.mmA.mm", 1.0f,  2.0f,  90.0f,  0.0f, 20.0f,  0.0f),
+                                             som ("Máquina",  4.0f, "AmmmAmmmAmmmAmAm", 0.0f,  1.5f,  45.0f,  0.0f,  0.0f,  0.0f),
+                                             som ("Balanço",  2.0f, "AmAmAmAmAmAmAmAm", 1.0f,  4.0f, 100.0f, 30.0f, 30.0f, 80.0f),
+                                             som ("Maré",     2.0f, "A.A.A.A.A.A.A.A.", 2.0f, 15.0f, 100.0f, 40.0f, 50.0f,  0.0f),
+                                             som ("Sombra",   4.0f, "A..A..A.A..A..A.", 1.0f,  8.0f, 100.0f, 20.0f, 85.0f,  0.0f) };
+    return lista;
+}
+void BactoneProcessor::aplicaSomSlicer (int indice)
+{
+    if (indice < 0 || indice >= (int) sonsSlicer().size())
+        return;
+    for (const auto& [id, v] : sonsSlicer()[(size_t) indice].valores)
+        if (auto* p = params.getParameter (id))
+        {
+            p->beginChangeGesture();
+            p->setValueNotifyingHost (p->convertTo0to1 (v));
+            p->endChangeGesture();
+        }
+}
+int BactoneProcessor::somSlicerAgora() const
+{
+    for (int i = 0; i < (int) sonsSlicer().size(); ++i)
+    {
+        bool este = true;
+        for (const auto& [id, v] : sonsSlicer()[(size_t) i].valores)
+            if (const juce::String s (id); este && s != "slicer_div" && s != "slicer_depth")
+                este = std::abs (params.getParameter (id)->getValue() - params.getParameter (id)->convertTo0to1 (v)) < 0.004f;
+        if (este)
+            return i;
+    }
+    return -1;
+}
+bool BactoneProcessor::slicerDeOrigem() const
+{
+    if (std::abs (params.getParameter ("slicer_pattern")->getValue() - params.getParameter ("slicer_pattern")->getDefaultValue()) > 0.004f)
+        return false;
+    for (const auto& [id, v] : sonsSlicer().front().valores)
+        if (std::abs (params.getParameter (id)->getValue() - params.getParameter (id)->getDefaultValue()) > 0.004f)
+            return false;
+    return true;
+}
+
 const std::vector<BactoneProcessor::SomWah>& BactoneProcessor::sonsSynth()
 {
     auto som = [] (const char* nome, float onda, float mistura, float filtro, float reso, float env, float ataque, float queda, float sustem, float sub, float desafina, float polos)
@@ -5255,7 +5319,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
             }
             slicer.process (mono.getChannelPointer (0), chorusSide.getWritePointer (0), numSamples, v ("slicer_on") > 0.5f,
                             slicerPassoHz (hostBpmNow), meuPadrao ? fx::Slicer::meu : (int) v ("slicer_pattern"), v ("slicer_depth") * 0.01f, v ("slicer_smooth"),
-                            (int) v ("slicer_forma"), numOut >= 2 ? v ("slicer_estereo") * 0.01f : 0.0f, v ("slicer_duty") * 0.01f);
+                            (int) v ("slicer_forma"), numOut >= 2 ? v ("slicer_estereo") * 0.01f : 0.0f,
+                            { v ("slicer_duty") * 0.01f, v ("slicer_filtro") * 0.01f, v ("slicer_balanco") * 0.01f, v ("slicer_estavel") > 0.5f });
             slicerPasso = slicer.isActive() ? slicer.getPasso() : -1;
         }
         else

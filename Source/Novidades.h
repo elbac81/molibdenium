@@ -20,8 +20,12 @@ namespace novidades
     {
         static const std::vector<Versao> l {
             { "1.26", {
+                { "Slicer novo: seis sons prontos com acentos, Filtro (os passos escurecem em vez de calar), Balanço e Volume estável.",
+                  "New Slicer: six ready-made sounds with accents, Filter (steps go dark instead of quiet), Swing and Steady volume." },
                 { "Qualidade como nos jogos: Automática, Baixa, Média, Alta ou Máxima, com o que cada uma gasta no teu PC. Nas Opções, ou a tocar no medidor do DSP.",
                   "Quality like in a game: Automatic, Low, Medium, High or Maximum, with what each one costs on your PC. In Options, or tap the DSP meter." },
+                { "Quando o processador não chega, o programa propõe baixar a qualidade.",
+                  "When the processor can't keep up, the program offers to lower the quality." },
                 { "Modelos NAM mais leves nos processadores sem AVX2, com o mesmo som.",
                   "Lighter NAM models on processors without AVX2, with the same sound." },
                 { "Auto-wah com Volume estável: o pedal fica ao volume da guitarra, seja num riff abafado, num acorde ou num solo. Os seis sons prontos já o trazem ligado; os teus sons guardados ficam como estavam.",

@@ -1311,6 +1311,7 @@ namespace
 #include "TesteSynth.h"
 #include "TesteArp.h"
 #include "TesteWahEstavel.h"
+#include "TesteSlicerSons.h"
 #include "TesteCustoNam.h"
 #include "TesteNamRapido.h"
 #include "TesteCaptura.h"
@@ -1707,6 +1708,12 @@ int main (int argc, char** argv)
     if (argc >= 2 && juce::String (argv[1]) == "--automatico")
     {
         testaAutomatico (sr, bloco);
+        return falhas == 0 ? 0 : 1;
+    }
+    // BactoneTeste --slicer (v1.26).
+    if (argc >= 2 && juce::String (argv[1]) == "--slicer")
+    {
+        testaSlicerSons (sr, bloco);
         return falhas == 0 ? 0 : 1;
     }
     // BactoneTeste --wah (v1.26).
@@ -11952,6 +11959,7 @@ int main (int argc, char** argv)
             testaSynth (sr, bloco);
             testaArp (sr, bloco);
             testaWahEstavel (sr, bloco);
+            testaSlicerSons (sr, bloco);
         }
 
         {
