@@ -9,7 +9,7 @@ mandou tirar primeiro o som («Não quero lá isso») e depois a página toda (�
 `distribuir/site/try/`, o botão e a ligação da página inicial, a entrada do sitemap e o gerador `distribuir/try/gerar.py`. Está tudo no
 histórico do git. Ficam no programa de testes as opções que ele usava (`--mapa`, `--faixas`, `--beta`). **Não voltar a propor.**
 
-## Novidades da v1.24 (por lançar)
+## Novidades da v1.24 (lançada a 30/12/2026)
 
 - **EQ gráfico exato** (30/12): as bandas vizinhas somavam-se, e dez faders a +6 dB davam +9,7. Com o **Exato** (`geq_exato`) os ganhos dos filtros
   calculam-se para a curva passar pelos faders: a influência de cada banda nas outras é uma matriz, invertida uma vez, mais umas voltas de acerto
