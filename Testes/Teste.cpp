@@ -1710,6 +1710,13 @@ int main (int argc, char** argv)
         testaAutomatico (sr, bloco);
         return falhas == 0 ? 0 : 1;
     }
+    // BactoneTeste --outboard-som (v1.26).
+    if (argc >= 2 && juce::String (argv[1]) == "--outboard-som")
+    {
+        testaOutboard (sr, bloco);
+        testaOutboardNoEcra (sr, bloco);
+        return falhas == 0 ? 0 : 1;
+    }
     // BactoneTeste --slicer (v1.26).
     if (argc >= 2 && juce::String (argv[1]) == "--slicer")
     {
@@ -17475,8 +17482,8 @@ int main (int argc, char** argv)
                      sugerido.toRawUTF8(), (int) gravou, (int) limpo, (int) alterado, (int) numero, (double) dif, filasMeu.toRawUTF8(),
                      (int) outroIntacto, (int) substituido, (int) caixa, (int) concerto);
         verifica (sugerido == juce::String::fromUTF8 ("Brit 59 · Overdrive + Delay"), "patch: o nome sugerido é o modelo do canal e os pedais ligados");
-        verifica (gravou && dif == 0.0f && filasMeu == "EQ,CHORUS,SLICER,DELAY,REVERB",
-                  "patch: gravar e voltar a carregar dá o mesmo som, amostra a amostra, e os mesmos pedais nas filas");
+        verifica (gravou && dif < 1.0e-6f && filasMeu == "EQ,CHORUS,SLICER,DELAY,REVERB",
+                  "patch: gravar e voltar a carregar dá o mesmo som (a menos de -120 dB: os valores vão em texto) e os mesmos pedais nas filas");
         verifica (numero && outroIntacto && substituido, "patch: gravar como novo não estraga outro com o mesmo nome; substituir só muda esse");
         verifica (limpo && alterado, "patch: o indicador de alterado liga depois de mexer e desliga ao gravar");
         verifica (caixa && concerto, "patch: Ctrl+S abre a caixa com o nome sugerido (e Substituir num patch do utilizador); no Live mode não");

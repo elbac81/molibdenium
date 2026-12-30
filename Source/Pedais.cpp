@@ -4281,12 +4281,12 @@ void AutoWah::prepare (double sampleRate)
     reset();
 }
 
-void VolumeIgual::prepare (double sampleRate, float seguraS, float ganhoS, float maximoDb)
+void VolumeIgual::prepare (double sampleRate, float seguraS, float ganhoS, float maximoDb, float energiaS)
 {
     const float rate = (float) sampleRate;
     cHp = std::exp (-juce::MathConstants<float>::twoPi * 100.0f / rate);
     cAlto = std::exp (-juce::MathConstants<float>::twoPi * 1500.0f / rate);
-    kEnergia = 1.0f - std::exp (-1.0f / (0.4f * rate));
+    kEnergia = 1.0f - std::exp (-1.0f / (energiaS * rate));
     kGanho = 1.0f - std::exp (-1.0f / (ganhoS * rate));
     kSegura = seguraS > 0.0f ? std::exp (-2.0f / (seguraS * rate)) : 0.0f;
     maximo = juce::Decibels::decibelsToGain (maximoDb);

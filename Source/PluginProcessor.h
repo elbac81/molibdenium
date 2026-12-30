@@ -901,7 +901,10 @@ private:
         juce::File ficheiro;                                   // com o capturaLock
         std::atomic<bool> a2 { false }, lite { false };
         std::atomic<double> custo { 0.0 };                     // o do Full a 1x (v1.23)
-        std::atomic<float>* on = nullptr, *drive = nullptr, *mix = nullptr, *level = nullptr;
+        std::atomic<float>* on = nullptr, *drive = nullptr, *mix = nullptr, *level = nullptr, *estavel = nullptr;
+        fx::VolumeIgual igual;                                 // (v1.26) o Volume estável
+        float estavelMix = 0.0f;
+        std::vector<float> entrou;
     };
     std::array<Outboard, numOutboards> outboards;
     void processaOutboards (float* d, int numSamples);

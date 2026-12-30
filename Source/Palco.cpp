@@ -11121,8 +11121,16 @@ std::vector<juce::File> StageView::capturasDoOutboard (int unidade) const
 // Carrega a captura e liga a unidade (como o pedal NAM).
 static bool poeOutboard (BactoneProcessor& proc, int unidade, const juce::File& f, juce::String& erro)
 {
+    const bool vazia = proc.getOutboardFile (unidade) == juce::File();
     if (! proc.loadOutboard (unidade, f, erro))
         return false;
+    // (v1.26) Numa unidade vazia entra com o Volume estável: ouve-se a cor do aparelho, e não o volume dele.
+    if (auto* par = proc.params.getParameter (BactoneProcessor::outboardParam (unidade, "estavel")); par != nullptr && vazia && par->getValue() < 0.5f)
+    {
+        par->beginChangeGesture();
+        par->setValueNotifyingHost (1.0f);
+        par->endChangeGesture();
+    }
     if (auto* par = proc.params.getParameter (BactoneProcessor::outboardParam (unidade, "on")); par != nullptr && par->getValue() < 0.5f)
     {
         par->beginChangeGesture();
@@ -11172,6 +11180,7 @@ StageView::Menu StageView::outboardMenu (int unidade)
             niveis.addItem (nivelDoMenu + db, (db > 0 ? "+" : "") + juce::String (db) + " dB", true, std::abs (agora - (float) db) < 1.0f);
         resultado.menu.addSubMenu (T ("Nível"), niveis);
     }
+    juntaInterruptor (resultado.menu, 2, T ("Volume estável"), proc.params.getRawParameterValue (BactoneProcessor::outboardParam (unidade, "estavel"))->load() > 0.5f);
     constexpr int primeira = 100, maximo = 60;
     for (int i = 0; i < juce::jmin (maximo, (int) lista.size()); ++i)
         resultado.menu.addItem (primeira + i, lista[(size_t) i].getFileNameWithoutExtension(), true, lista[(size_t) i] == atual);
@@ -11183,6 +11192,11 @@ StageView::Menu StageView::outboardMenu (int unidade)
     {
         if (escolha == 1)
             proc.clearOutboard (unidade);
+        else if (escolha == 2)
+        {
+            const auto pid = BactoneProcessor::outboardParam (unidade, "estavel");
+            setParam (pid.toRawUTF8(), proc.params.getRawParameterValue (pid)->load() > 0.5f ? 0.0f : 1.0f);
+        }
         else if (escolha >= nivelDoMenu - 12 && escolha <= nivelDoMenu + 12)
             setParam (BactoneProcessor::outboardParam (unidade, "level").toRawUTF8(), 5.0f + (float) (escolha - nivelDoMenu) / 2.4f);
         else if (escolha == 14)

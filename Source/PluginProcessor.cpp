@@ -206,6 +206,7 @@ BactoneProcessor::BactoneProcessor()
         o.drive = params.getRawParameterValue (outboardParam (u, "drive"));
         o.mix = params.getRawParameterValue (outboardParam (u, "mix"));
         o.level = params.getRawParameterValue (outboardParam (u, "level"));
+        o.estavel = params.getRawParameterValue (outboardParam (u, "estavel"));
     }
 
     pDelayOn   = raw ("delay_on");
@@ -1016,6 +1017,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (knob ("outb1_drive", "Outboard 1 Drive", 5.0f));
     layout.add (ranged ("outb1_mix", "Outboard 1 Mistura", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));
     layout.add (knob ("outb1_level", juce::String::fromUTF8 ("Outboard 1 Nível").toRawUTF8(), 5.0f));
+    layout.add (toggle ("outb1_estavel", juce::String::fromUTF8 ("Outboard 1 Volume estável").toRawUTF8(), false));   // v1.26 (ao pôr uma captura numa unidade vazia, liga-se)
+    layout.add (toggle ("outb2_estavel", juce::String::fromUTF8 ("Outboard 2 Volume estável").toRawUTF8(), false));
     layout.add (toggle ("outb2_on", "Outboard 2", false));
     layout.add (knob ("outb2_drive", "Outboard 2 Drive", 5.0f));
     layout.add (ranged ("outb2_mix", "Outboard 2 Mistura", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));
@@ -1288,7 +1291,12 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
             o.captura.prepare (sampleRate, samplesPerBlock);
     }
     for (auto& o : outboards)
+    {
         o.motor.prepare (sampleRate, samplesPerBlock);
+        o.igual.prepare (sampleRate, 0.0f, 0.5f, 18.0f, 3.0f);   // (a média de 3 s: devagar, para não desfazer a compressão do aparelho)
+        o.estavelMix = 0.0f;
+        o.entrou.assign ((size_t) samplesPerBlock, 0.0f);
+    }
     odParalelo.assign ((size_t) juce::jmax (1, samplesPerBlock), 0.0f);
     pedalLatency = latenciaPedais();
     updateLatency();
@@ -2505,7 +2513,25 @@ void BactoneProcessor::processaOutboards (float* d, int numSamples)
         // O Drive empurra o aparelho (2,4 dB por ponto) e o Nível desce o mesmo: muda a cor, não o volume.
         const float drive = juce::jlimit (0.0f, 10.0f, o.drive->load());
         const float nivel = juce::jlimit (0.0f, 10.0f, o.level->load()) - (drive - 5.0f);
-        o.motor.process (d, numSamples, o.on->load() > 0.5f, drive, 5.0f, nivel, fx::Overdrive::captura, 5.0f, 0, e);
+        const bool ligada = o.on->load() > 0.5f;
+        // (v1.26) O Volume estável: a unidade fica ao volume do que lhe chega, com qualquer Drive; o Nível conta a partir daí.
+        const bool estavel = ligada && o.estavel->load() > 0.5f && o.captura.temModelo() && numSamples <= (int) o.entrou.size();
+        const bool conta = (estavel || o.estavelMix > 0.0f) && numSamples <= (int) o.entrou.size();
+        if (conta)
+            std::copy (d, d + numSamples, o.entrou.begin());
+        o.motor.process (d, numSamples, ligada, drive, 5.0f, nivel, fx::Overdrive::captura, 5.0f, 0, e);
+        if (! conta)
+        {
+            o.estavelMix = 0.0f;
+            continue;
+        }
+        const float semNivel = juce::Decibels::decibelsToGain (-2.4f * (juce::jlimit (0.0f, 10.0f, o.level->load()) - 5.0f)), passo = (float) (1.0 / (0.05 * currentSampleRate));
+        for (int i = 0; i < numSamples; ++i)
+        {
+            o.estavelMix = estavel ? juce::jmin (1.0f, o.estavelMix + passo) : juce::jmax (0.0f, o.estavelMix - passo);
+            o.igual.ouve (o.entrou[(size_t) i], d[i] * semNivel);
+            d[i] *= 1.0f + o.estavelMix * (o.igual.ganho() - 1.0f);
+        }
     }
 }
 
@@ -5592,8 +5618,10 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         canalFade = juce::jmax (0, canalFade - n);
     }
     else
+    {
         const MedeParte mede (*this, parteColuna);
         processaCabine (amp, modelo, d, numSamples, lado);
+    }
     if (lado != nullptr)
         ladoResta = juce::jmax (0, ladoResta - numSamples);
 

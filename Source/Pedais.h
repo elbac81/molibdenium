@@ -1087,7 +1087,7 @@ namespace fx
     class VolumeIgual
     {
     public:
-        void prepare (double sampleRate, float seguraS, float ganhoS, float maximoDb);
+        void prepare (double sampleRate, float seguraS, float ganhoS, float maximoDb, float energiaS = 0.4f);   // energiaS: o tempo em que se mede
         void reset() { entra = sai = {}; ganhoAgora = 1.0f; }
         float ganho()   // o de agora, a cada amostra
         {

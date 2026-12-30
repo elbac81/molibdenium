@@ -853,7 +853,7 @@ namespace
         { "Reverb Shimmer", "Reverb Shimmer" }, { "Reverb Intervalo do shimmer", "Reverb Shimmer Interval" },
         // (v1.23)
         { "Chorus Corte de graves", "Chorus Low Cut" }, { "Tremolo Simetria", "Tremolo Symmetry" }, { "Tremolo Dinâmica", "Tremolo Dynamics" },
-        { "Reverb Modulação", "Reverb Modulation" }, { "Reverb Graves", "Reverb Bass" }, { "Auto-wah Volume estável", "Auto-wah Steady volume" }, { "Slicer Volume estável", "Slicer Steady volume" }, { "Slicer Filtro", "Slicer Filter" }, { "Slicer Balanço", "Slicer Swing" }, { "Auto-wah Mistura", "Auto-wah Mix" }, { "Auto-wah Cor", "Auto-wah Color" },
+        { "Reverb Modulação", "Reverb Modulation" }, { "Reverb Graves", "Reverb Bass" }, { "Auto-wah Volume estável", "Auto-wah Steady volume" }, { "Slicer Volume estável", "Slicer Steady volume" }, { "Outboard 1 Volume estável", "Outboard 1 Steady volume" }, { "Outboard 2 Volume estável", "Outboard 2 Steady volume" }, { "Slicer Filtro", "Slicer Filter" }, { "Slicer Balanço", "Slicer Swing" }, { "Auto-wah Mistura", "Auto-wah Mix" }, { "Auto-wah Cor", "Auto-wah Color" },
         // (v1.22) O delay e o booster de luxo.
         { "Delay Modulação", "Delay Modulation" }, { "Delay Ritmo da modulação", "Delay Modulation Rate" }, { "Delay 2.ª cabeça", "Delay 2nd Head" },
         { "Delay Nível da 2.ª cabeça", "Delay 2nd Head Level" }, { "Delay Hold", "Delay Hold" },
