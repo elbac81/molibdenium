@@ -190,7 +190,7 @@ void Octaver::process (float* d, int n, const Vozes& v)
         // ruído da entrada tal e qual).
         const float nivel = pitch.getLevel();
         portaAcima += portaCoef * (nivel * nivel / (nivel * nivel + 9.0e-8f) - portaAcima);
-        const float up = (classico ? classicUpGain : modernoUpGain) * portaAcima * naturalUp.process (x);
+        const float up = (classico ? classicUpGain : modernoUpGain) * portaAcima * naturalUp.process (x, gateUp.getTargetValue() > 0.0f || gateUp.getCurrentValue() > 0.0f);
 
         // Volume constante com qualquer mistura: divide-se pela "soma" das partes, com as oitavas a
         // contar ~1,83 vezes (são mais fortes do que o som direto). Só direto (100 %) fica igual ao

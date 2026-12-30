@@ -1,11 +1,11 @@
 #pragma once
 
 #include <juce_audio_basics/juce_audio_basics.h>
-#include <juce_dsp/juce_dsp.h>
 #include <array>
 #include <atomic>
 #include <vector>
 #include "SomArpejo.h"
+#include "FftRapida.h"
 
 // Arpejador: ouve a guitarra, mede o andamento por alguns ataques (2 a 8, 3 por omissão), identifica o acorde
 // e toca-o em arpejo, em ciclo, num sintetizador interno e em notas MIDI.
@@ -70,7 +70,8 @@ namespace arp
     class ChordDetector
     {
     public:
-        static constexpr int fftOrder = 14;
+        // (v1.25) As contas fazem-se a ~12 kHz (só interessa até 4,5 kHz): uma FFT de 4096 com os mesmos bins que uma de 16384 a 48 kHz.
+        static constexpr int fftOrder = 12;
         static constexpr int fftSize = 1 << fftOrder;
         // A janela analisada: começa 'atrasoSegundos' depois do ataque (fugir ao ruído da palheta)
         // e dura 'janelaSegundos'.
@@ -79,7 +80,13 @@ namespace arp
 
         ChordDetector();
         void prepare (double sampleRate);
-        Chord analyse (const float* samples, int numSamples);   // sem alocar memória
+        Chord analyse (const float* samples, int numSamples);   // tudo de uma vez, sem alocar memória
+        // (v1.25) O mesmo, às fatias, para a thread de áudio: 'comeca' guarda o som e cada 'avanca' faz um bocado pequeno das contas;
+        // devolve verdadeiro quando o 'resultado' está pronto. De uma só vez chegava a 60 % do tempo de um bloco de 64 amostras.
+        void comeca (const float* samples, int numSamples);
+        bool avanca();
+        bool aTrabalhar() const { return etapa != 0; }
+        const Chord& resultado() const { return acordeFeito; }
         const std::array<float, 12>& getChroma() const { return chroma; }
 
         // As notas procuradas: do Ré grave (afinação «drop D») ao Mi 3 oitavas acima do Mi grave.
@@ -89,8 +96,13 @@ namespace arp
 
     private:
         void preparaModelos (int comprimento);
+        Chord nomeia();   // do que soa ao acorde (a última etapa)
+        int etapa = 0, posicao = 0, volta = 0, passoReduz = 4, reduzidas = 0, entradas = 0;
+        float maiorEspetro = 0.0f;
+        std::vector<float> entrada, filtroReduz;
+        Chord acordeFeito;
 
-        juce::dsp::FFT fft { fftOrder };
+        FftRapida fft { fftOrder };
         std::vector<float> fftData, spectrum;
         std::array<float, 12> chroma {};
         double rate = 48000.0;
@@ -229,6 +241,7 @@ namespace arp
         std::vector<float> recente;
         int recentePos = 0;
         juce::int64 proximaRevisao = -1, ultimoAtaque = -1;
+        bool analiseDoAtaque = false;   // a que está a correr às fatias
         Chord candidato;
         bool comoTocado = true;
 

@@ -34,3 +34,9 @@ Ver `ajustaAoPc`, `verificaCarga`, `degrauAbaixo` e `degrauAcima` no `PluginProc
 - **Modelos que encolhem** (arXiv 2511.07470): é o que os A2 já trazem (Full e Lite).
 
 Por medir: um PC lento a sério (os valores de um processador sem AVX2 são estimativas).
+
+## Os picos (30/12/2026)
+
+A média por bloco não chega: conta-se também o bloco pior (`BactoneTeste --picos`, blocos de 64, cada um o mais rápido de cinco corridas). Todos
+os pedais ficavam em 1 a 3 % do bloco, menos o Octaver (17,8 %) e o Arpeggiator (59 % na primeira versão da 1.25). A causa eram transformadas de
+Fourier (a do JUCE, sem IPP nem vDSP, usa um motor lento) e procuras feitas de uma vez. Regra para código novo: nada acima de ~50 us seguidos.

@@ -51,6 +51,56 @@ static void testaArp (double sr, int bloco)
         std::printf ("      Arpeggiator: um Sol rasgado ao contrário fica certo %.0f ms depois (acaba em %s)\n", 1000.0 * certo, nome.toRawUTF8());
         verifica (certo > 0.0 && certo < 0.6, "arpeggiator (v1.25): corrige depressa o acorde e o baixo depois de um rasgado lento");
     }
+    // A FFT da casa contra a do JUCE, e a ida e volta.
+    {
+        FftRapida nossa (12);
+        juce::dsp::FFT deles (12);
+        std::vector<float> a (8192, 0.0f), b (8192, 0.0f), x (4096);
+        juce::Random acaso (3);
+        for (size_t i = 0; i < x.size(); ++i)
+            x[i] = a[i] = b[i] = acaso.nextFloat() - 0.5f;
+        nossa.direta (a.data());
+        deles.performRealOnlyForwardTransform (b.data(), true);
+        float pior = 0.0f, volta = 0.0f;
+        for (size_t i = 0; i < 4098; ++i)
+            pior = juce::jmax (pior, std::abs (a[i] - b[i]));
+        nossa.inversa (a.data());
+        for (size_t i = 0; i < x.size(); ++i)
+            volta = juce::jmax (volta, std::abs (a[i] - x[i]));
+        std::printf ("      FFT da casa: difere da do JUCE %.1e (picos de ~50), ida e volta %.1e\n", pior, volta);
+        verifica (pior < 1.0e-4f && volta < 1.0e-5f, "FFT rápida (v1.25): dá o mesmo que a do JUCE e volta ao mesmo som");
+    }
+    // As contas vão às fatias na thread de áudio: o resultado não pode depender do tamanho do bloco.
+    {
+        std::vector<float> x ((size_t) (2.0 * sr), 0.0f);
+        for (int n : { 45, 52, 57, 60, 64 })
+            corda (x, 0.1, midi (n), 0.12);
+        auto notas = [&] (int quantas)
+        {
+            A a;
+            a.prepare (sr, quantas);
+            a.poeBpm (100.0);
+            A::Settings s;
+            s.enabled = true;
+            s.comoTocado = true;
+            std::vector<float> y ((size_t) quantas);
+            juce::String lista;
+            for (size_t i = 0; i + (size_t) quantas <= x.size(); i += (size_t) quantas)
+            {
+                juce::MidiBuffer m;
+                a.process (x.data() + i, y.data(), quantas, m, s);
+                for (const auto meta : m)
+                    if (meta.getMessage().isNoteOn())
+                        lista << meta.getMessage().getNoteNumber() << "@" << (juce::int64) i + meta.samplePosition << " ";
+            }
+            return lista;
+        };
+        const auto um = notas (64), outro = notas (512), impar = notas (100);
+        // (o fim da frase pode cortar uma nota conforme o bloco: comparam-se as que os três têm)
+        const int ate = juce::jmin (um.length(), outro.length(), impar.length());
+        verifica (ate > 20 && um.substring (0, ate) == outro.substring (0, ate) && um.substring (0, ate) == impar.substring (0, ate),
+                  "arpeggiator (v1.25): toca as mesmas notas nos mesmos instantes com blocos de 64, 100 e 512");
+    }
     // 2. Uma nota a meio de dois meios-tons (um bend parado) não é um acorde «madd9».
     {
         std::vector<float> x ((size_t) (1.5 * sr), 0.0f);

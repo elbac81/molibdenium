@@ -21,6 +21,10 @@ histórico do git. Ficam no programa de testes as opções que ele usava (`--map
   não muda de nome (G5, Dsus2); e com poucas notas a soar duas vizinhas contam como uma (um bend dava «madd9»). A bancada dos acordes ficou igual
   (131 e 103 em 153). Seis **sons prontos** (`sonsArp`: padrão, som, passos e nível) e a gaveta com quatro botões, mais duas páginas em «Mais».
   Testes: `Testes/TesteArp.h` (`BactoneTeste --arp`).
+- **Sem picos de CPU** (30/12): a média escondia contas feitas todas no mesmo bloco. O `BactoneTeste --picos id=valor…` mostra-as (blocos de 64). O
+  Arpeggiator chegava a 59 % de um bloco: analisa agora a ~12 kHz e às fatias (`ChordDetector::comeca/avanca`). O Octaver, a 18 %: a voz da oitava
+  acima só trabalha quando se ouve, a procura dos saltos guarda as energias, a `VozDoAcorde` vai em cinco partes, e os dois usam uma FFT própria
+  (`Source/FftRapida.h`; a de reserva do JUCE é várias vezes mais lenta). O som é o mesmo (a −78 dB ou melhor).
 - **Outboard**: o Nível de cada unidade, no menu dela. **Compressor**: o Nível de origem passou de 5 para 5,5 (com guitarras a sério baixava até 3 dB).
 
 ## Novidades da v1.24 (lançada a 30/12/2026)
