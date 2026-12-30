@@ -327,7 +327,14 @@ public:
     // (v1.23) O que os modelos carregados devem gastar neste PC (parte de um núcleo), pelo custo medido em cada um, com
     // o teto e o Full / Lite dados. Ao carregar um modelo que não caiba em 'cargaFolga', o automático desce logo, antes
     // de o som falhar.
-    double cargaPrevista (int teto, bool lite) const;
+    double cargaPrevista (int teto, bool lite) const { return cargaPrevista (teto, lite, namQualidade.load()); }
+    double cargaPrevista (int teto, bool lite, int fasesEscolhidas) const;
+    // (v1.26, pedido do utilizador: «algo em que pudesse escolher a qualidade, como num jogo se definem os gráficos») Uma escolha só, que põe
+    // a sobreamostragem e o Full / Lite. Sai das duas: mudá-las uma a uma no menu do amp dá 'aMinha'.
+    enum Qualidade { automatica = 0, baixa, media, alta, maxima, numQualidades, aMinha = numQualidades };
+    void setQualidade (int qual);
+    int getQualidade() const;
+    double cargaDaQualidade (int qual) const;   // o que os modelos carregados devem gastar nela (parte de um núcleo)
     int getNamTetoAuto() const { return namTetoAuto.load(); }
     double getNamDistorcao (int amp) const;   // a medida ao carregar o modelo do canal (0 sem modelo)
     int getNamOversampling (int amp) const;   // a do modelo do canal (1 sem modelo ou num "Linear")
@@ -1069,7 +1076,7 @@ private:
     std::atomic<float> picoDoAutomatico { 0.0f };
     int blocosVistos = 0;
     // Subir quando os modelos passam a gastar menos CPU: esquece o que o automático aprendeu com o motor de antes.
-    static constexpr int versaoDoMotorNam = 2;   // 2: v1.04, NamWaveNetRapido.cpp
+    static constexpr int versaoDoMotorNam = 3;   // 2: v1.04, NamWaveNetRapido.cpp; 3: v1.26, os pesos repetidos
     int aprendidoSessoes = 0;       // em quantas sessões o automático teve de descer neste PC (até 2; v1.03)
     bool aprendidoNesta = false;    // já desceu nesta
     std::array<std::atomic<double>, numAmps> namDistorcoes {};

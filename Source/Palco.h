@@ -2210,6 +2210,7 @@ namespace stage
         // IR em ecrã inteiro, que já as mostra).
         Menu cabMenu (int canal = -1, bool semLista = false);
         Menu menuDaGuitarra();   // (v1.08) com que guitarra se medem
+        Menu menuDaQualidade();   // (v1.26) as qualidades: a tocar no medidor do DSP; nas Opções estão as mesmas linhas
         Menu styleMenu();   // o botão Opções (v0.80, na barra de baixo): poupança, língua, placa de som, atualização, estado...
         void abreJuntar (int fila);      // o «+» de uma fila: o ecrã de juntar um pedal (v1.11; antes, uma lista)
         EcraPedais* getJuntar() const { return juntarPedal.get(); }
@@ -2265,6 +2266,7 @@ namespace stage
         void setNomesEmPortugues (bool);
         static constexpr int idDaLingua = 9000;   // no styleMenu: idDaLingua + a língua
         static constexpr int idDosNomes = 9010;   // no styleMenu: «Pedais e parâmetros em português»
+        static constexpr int idDaQualidade = 9640;   // + BactoneProcessor::Qualidade (v1.26)
         static constexpr int idDaPoupanca = 9500; // no styleMenu: a poupança de CPU
         static constexpr int idDasDicas = 9620;   // no styleMenu: as dicas ao parar o rato (v1.16)
         // (v1.16) As dicas ao parar o rato num botão: ligadas de origem; desligam-se nas Opções (fica no Palco.json).
@@ -2279,6 +2281,7 @@ namespace stage
         static constexpr int idDaPlaca = 9601, idDaGuitarra = 9602, idDaVersao = 9604, idDaProcura = 9605, idDosVolumes = 9608, idDoMidi = 9609, idDoBeta = 9610;
         void setPoupanca (bool on);
         bool getPoupanca() const { return layout.poupanca; }
+        void setQualidade (int qual);   // (v1.26) a dos modelos e, na Baixa, também a poupança
         bool notaCarga (float carga);
         std::function<void()> onSugerePoupanca;
         juce::Rectangle<int> getTileBounds (const juce::String& id) const;   // vazio se não está à vista

@@ -9950,6 +9950,8 @@ void StageView::mouseUp (const juce::MouseEvent& e)
 {
     if (patchNome.contains (e.getPosition()))
         abreListaDoPalco();
+    else if (cpuArea.contains (e.getPosition()) && ! concert)   // (v1.26) no Live mode não se muda nada
+        showMenu (menuDaQualidade(), nullptr);
 }
 
 juce::String StageView::getTooltip()
@@ -9957,7 +9959,7 @@ juce::String StageView::getTooltip()
     if (! cpuArea.contains (getMouseXYRelative()))
         return {};
     return T ("Carga do áudio: quanto do tempo de cada bloco de áudio se gasta a processar (o pior bloco do último meio segundo). "
-              "Não é o CPU do Gestor de Tarefas, que é a média de todos os núcleos. A 100 % ouvem-se estalidos.");
+              "Não é o CPU do Gestor de Tarefas, que é a média de todos os núcleos. A 100 % ouvem-se estalidos. Toca aqui para escolher a qualidade.");
 }
 
 void StageView::paintOverChildren (juce::Graphics& g)
@@ -10907,6 +10909,55 @@ namespace
         item.shortcutKeyDescription = interruptor (ligado);
         menu.addItem (std::move (item));
     }
+
+    // (v1.26) As qualidades, cada uma com o que os modelos carregados devem gastar neste PC.
+    void juntaQualidades (juce::PopupMenu& menu, const BactoneProcessor& p, bool poupanca)
+    {
+        menu.addSectionHeader (p.cargaDaQualidade (BactoneProcessor::baixa) > 0.0 ? T ("QUALIDADE: % DE UM NÚCLEO NOS MODELOS") : T ("QUALIDADE"));
+        const juce::String nomes[] { T ("Automática: ajusta-se a este PC (recomendada)"), T ("Baixa: o mínimo de CPU"), T ("Média: leve e com pouco aliasing"),
+                                     T ("Alta: o som mais fiel"), T ("Máxima: a mais limpa nas notas agudas") };
+        const int agora = p.getQualidade();
+        for (int q = 0; q < BactoneProcessor::numQualidades; ++q)
+        {
+            auto texto = nomes[q];
+            if (const double carga = p.cargaDaQualidade (q); carga > 0.0)
+                texto << "  -  " << juce::jmax (1, juce::roundToInt (carga * 100.0)) << " %";
+            menu.addItem (StageView::idDaQualidade + q, texto, true, q == agora);
+        }
+        if (agora == BactoneProcessor::aMinha)
+            menu.addItem (StageView::idDaQualidade + agora, T ("A minha (escolhida no menu do amp)"), false, true);
+        menu.addSeparator();
+        juntaInterruptor (menu, StageView::idDaPoupanca, T ("Poupança de CPU (portáteis)"), poupanca);
+    }
+    juce::String nomeDaQualidade (int q)
+    {
+        const char* nomes[] { "Automática", "Baixa", "Média", "Alta", "Máxima", "A minha" };
+        return T (juce::String::fromUTF8 (nomes[juce::jlimit (0, 5, q)]));
+    }
+}
+
+void StageView::setQualidade (int qual)
+{
+    // A Baixa liga também a poupança (pedais e ecrã); ao sair dela, desliga-se.
+    const bool eraBaixa = proc.getQualidade() == BactoneProcessor::baixa;
+    proc.setQualidade (qual);
+    if ((qual == BactoneProcessor::baixa) != layout.poupanca && (qual == BactoneProcessor::baixa || eraBaixa || qual >= BactoneProcessor::alta))
+        setPoupanca (qual == BactoneProcessor::baixa);
+    repaint();
+}
+
+StageView::Menu StageView::menuDaQualidade()
+{
+    Menu m;
+    juntaQualidades (m.menu, proc, layout.poupanca);
+    m.escolhe = [this] (int escolha)
+    {
+        if (escolha == idDaPoupanca)
+            setPoupanca (! layout.poupanca);
+        else if (escolha >= idDaQualidade && escolha < idDaQualidade + BactoneProcessor::numQualidades)
+            setQualidade (escolha - idDaQualidade);
+    };
+    return m;
 }
 
 StageView::Menu StageView::styleMenu()
@@ -10920,7 +10971,11 @@ StageView::Menu StageView::styleMenu()
     // v0.83: o esquema de cores e o fundo; v0.85 (pedido do utilizador, 15/12/2026) saíram do menu:
     // fica sempre Carvão com o fundo de madeira.
     menu.addSectionHeader (T ("DESEMPENHO"));
-    juntaInterruptor (menu, idDaPoupanca, T ("Poupança de CPU (portáteis)"), layout.poupanca);
+    {
+        juce::PopupMenu qualidades;
+        juntaQualidades (qualidades, proc, layout.poupanca);
+        menu.addSubMenu (T ("Qualidade: {q}").replace ("{q}", nomeDaQualidade (proc.getQualidade())), qualidades);
+    }
     // v0.88 (escolha do utilizador, 16/12/2026): o botão rotativo é o de aparelho (o de origem) ou o
     // anel com o número lá dentro; vale para o amp e para os pedais.
     // v0.89 (escolha do utilizador, 17/12/2026): o esquema de cores, escuro (o de origem) ou claro.
@@ -10965,8 +11020,8 @@ StageView::Menu StageView::styleMenu()
             setLanguage (escolha == idDaLingua ? lingua::Lingua::pt : lingua::Lingua::en);
         else if (escolha == idDosNomes)
             setNomesEmPortugues (! lingua::nomesEmPortugues());
-        else if (escolha == idDaPoupanca)
-            setPoupanca (! layout.poupanca);
+        else if (escolha == idDaPoupanca || (escolha >= idDaQualidade && escolha < idDaQualidade + BactoneProcessor::numQualidades))
+            menuDaQualidade().escolhe (escolha);
         else if (escolha == idDasDicas)
             setDicas (! layout.dicas);
         else if (escolha == idDoBotao || escolha == idDoBotao + 1)

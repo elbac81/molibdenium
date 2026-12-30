@@ -11,6 +11,10 @@ histórico do git. Ficam no programa de testes as opções que ele usava (`--map
 
 ## Novidades da v1.26 (por lançar)
 
+- **Qualidade** (pedido do utilizador, 30/12: «como num jogo se definem os gráficos»): uma escolha só, nas Opções e a tocar no medidor do DSP.
+  Automática (de origem), Baixa (1x, A2 Lite, poupança), Média (2x, Lite), Alta (2x, Full), Máxima (4x, Full), cada uma com o peso previsto dos modelos
+  carregados neste PC (`setQualidade`, `cargaDaQualidade`). Mudar só uma das peças no menu do amp dá «A minha». É do PC, não do preset.
+- **Motor NAM sem AVX2** (`NamWaveNetRapido.cpp`): os pesos ficam repetidos quatro vezes na memória, e sai uma instrução por peso: 8 a 9 % menos CPU nos A2 Full e A1 Standard, com o som igual amostra a amostra.
 - **Auto-wah com Volume estável** (`awah_estavel`; 30/12): o volume dos sons mudava 5 a 7 dB conforme se tocava. O pedal compara a energia do que entra e
   do que sai, pesada como o ouvido (BS.1770, em 0,4 s), e iguala-as até 9 dB; o Volume conta a partir daí. Ligado nos seis sons prontos e desligado
   de origem: os sons guardados não mudam. Testes: `Testes/TesteWahEstavel.h` (`BactoneTeste --wah`).
