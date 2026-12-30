@@ -897,6 +897,19 @@ private:
         bool reforma (Troca* t);
     };
     CapturaPedal capturaOd;
+    // (v1.26) O Volume estável à volta de um efeito que mexe no volume conforme se toca (o outboard, o Compressor): antes() guarda o que entra,
+    // depois() acerta o que sai, devagar (a média de 3 s), para não desfazer a compressão. Entra e sai em 50 ms.
+    struct Estabiliza
+    {
+        fx::VolumeIgual igual;
+        std::vector<float> entrou;
+        float mistura = 0.0f, passo = 0.0f;
+        bool conta = false, quer = false;
+        void prepare (double sampleRate, int bloco);
+        void antes (const float* d, int n, bool ligado);
+        void depois (float* d, int n, float nivelDb);   // nivelDb: o que o botão do Nível põe a mais, que não é para tirar
+    };
+    Estabiliza estavelComp;
     struct Outboard
     {
         CapturaPedal captura;
@@ -905,9 +918,7 @@ private:
         std::atomic<bool> a2 { false }, lite { false };
         std::atomic<double> custo { 0.0 };                     // o do Full a 1x (v1.23)
         std::atomic<float>* on = nullptr, *drive = nullptr, *mix = nullptr, *level = nullptr, *estavel = nullptr;
-        fx::VolumeIgual igual;                                 // (v1.26) o Volume estável
-        float estavelMix = 0.0f;
-        std::vector<float> entrou;
+        Estabiliza igual;                                      // (v1.26) o Volume estável
     };
     std::array<Outboard, numOutboards> outboards;
     void processaOutboards (float* d, int numSamples);
