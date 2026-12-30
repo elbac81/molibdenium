@@ -4044,7 +4044,7 @@ const std::vector<BactoneProcessor::SomWah>& BactoneProcessor::sonsSlicer()
     static const std::vector<SomWah> lista { som ("Trance",   4.0f, "A.m.A.mmA.m.Am.m", 0.0f,  3.0f, 100.0f, 25.0f,  0.0f,  0.0f),
                                              som ("Galope",   4.0f, "A.mmA.mmA.mmA.mm", 1.0f,  2.0f,  90.0f,  0.0f, 20.0f,  0.0f),
                                              som ("Máquina",  4.0f, "AmmmAmmmAmmmAmAm", 0.0f,  1.5f,  45.0f,  0.0f,  0.0f,  0.0f),
-                                             som ("Balanço",  2.0f, "AmAmAmAmAmAmAmAm", 1.0f,  4.0f, 100.0f, 30.0f, 30.0f, 80.0f),
+                                             som ("Balanço",  2.0f, "AmAmAmAmAmAmAmAm", 1.0f,  4.0f, 100.0f,  0.0f, 30.0f, 80.0f),
                                              som ("Maré",     2.0f, "A.A.A.A.A.A.A.A.", 2.0f, 15.0f, 100.0f, 40.0f, 50.0f,  0.0f),
                                              som ("Sombra",   4.0f, "A..A..A.A..A..A.", 1.0f,  8.0f, 100.0f, 20.0f, 85.0f,  0.0f) };
     return lista;
