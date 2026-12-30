@@ -6285,10 +6285,11 @@ namespace
                                                                          { "reverb_mod", "Modulação" }, { "reverb_graves", "Graves" } } };
     else if (key == "CHORUS")       e = { "chorus_on", { { "chorus_modo", "Modo" }, { "chorus_sync", "Sincronia" }, { "chorus_rate", "Velocidade (livre)" }, { "chorus_depth", "Profundidade" },
                                                                          { "chorus_cor", "Cor" }, { "chorus_lowcut", "Corte de graves" }, { "chorus_mix", "Mistura" } } };
-    else if (key == "SINTETIZADOR") e = { "synth_on", { { "synth_wave", "Onda" }, { "synth_pos", "Posição" },
-                                                                        { "synth_mix", "Mistura" }, { "synth_filter", "Filtro" },
-                                                                        { "synth_reso", "Ressonância" }, { "synth_env", "Envelope" },
-                                                                        { "synth_attack", "Ataque" }, { "synth_detune", "Desafinação" }, { "synth_polos", "24 dB" } } };
+    else if (key == "SINTETIZADOR") e = { "synth_on", { { "synth_mix", "Mistura" }, { "synth_filter", "Filtro" }, { "synth_env", "Envelope" },   // (v1.25: a 1.ª página são os quatro primeiros)
+                                                                        { "synth_sustain", "Sustentação" },
+                                                                        { "synth_wave", "Onda" }, { "synth_pos", "Posição" }, { "synth_reso", "Ressonância" },
+                                                                        { "synth_attack", "Ataque" }, { "synth_queda", "Queda" }, { "synth_sub", "Sub" },
+                                                                        { "synth_detune", "Desafinação" }, { "synth_polos", "24 dB" } } };
     else if (key == "ARPEJO")       e = { "arp_on", { { "arp_pattern", "Padrão" }, { "arp_division", "Divisão" },
                                                                       { "arp_sync", "Tempo da DAW" }, { "arp_seguir", "Seguir" },
                                                                       { "arp_swing", "Swing" }, { "arp_gate", "Duração" },
@@ -6647,15 +6648,15 @@ void PainelPropriedades::mostra (const juce::String& novo)
         curvaViva = std::make_unique<CurvaViva> (proc);
         addAndMakeVisible (*curvaViva);
     }
-    if (id == "ARPEJO" || id == "DELAY" || id == "REVERB" || id == "AUTO-WAH" || id == "PARAM EQ")
+    if (id == "ARPEJO" || id == "DELAY" || id == "REVERB" || id == "AUTO-WAH" || id == "PARAM EQ" || id == "SINTETIZADOR")
     {
         // (v1.22: também o Delay) Se os botões não chegam aos 44 px, vão a duas páginas e este botão troca de uma para a outra.
         paginaArp = std::make_unique<PilulaTexto> (juce::String::fromUTF8 ("MAIS ›"));
         paginaArp->botao = true;
-        paginaArp->setComponentID (id == "DELAY" ? "delay_pagina:" : id == "REVERB" ? "reverb_pagina:" : id == "AUTO-WAH" ? "awah_pagina:" : id == "PARAM EQ" ? "peq_pagina:" : "arp_pagina:");
+        paginaArp->setComponentID (id == "DELAY" ? "delay_pagina:" : id == "REVERB" ? "reverb_pagina:" : id == "AUTO-WAH" ? "awah_pagina:" : id == "SINTETIZADOR" ? "synth_pagina:" : id == "PARAM EQ" ? "peq_pagina:" : "arp_pagina:");
         paginaArp->onClick = [this]
         {
-            auto& vista = id == "DELAY" ? paginaDelayVista : id == "REVERB" ? paginaReverbVista : id == "AUTO-WAH" ? paginaWahVista : id == "PARAM EQ" ? paginaEqVista : paginaArpVista;
+            auto& vista = id == "DELAY" ? paginaDelayVista : id == "REVERB" ? paginaReverbVista : id == "AUTO-WAH" ? paginaWahVista : id == "SINTETIZADOR" ? paginaSynthVista : id == "PARAM EQ" ? paginaEqVista : paginaArpVista;
             vista = (vista + 1) % (id == "PARAM EQ" ? 3 : 2);
             resized();
             repaint();
@@ -6701,13 +6702,13 @@ void PainelPropriedades::mostra (const juce::String& novo)
         }
         // A primeira lista curta em pílulas (a voz); as outras são seletores rotativos (cabem).
         // (v0.91: o modo e os díodos do Overdrive têm mais posições, mas continuam nos seletores)
-        if ((eVoz (par) || pid == "arp_pattern" || pid == "od_voice") && id != "LOOPER" && id != "AUTO-WAH" && vozParam.isEmpty())
+        if ((eVoz (par) || pid == "arp_pattern" || pid == "od_voice") && id != "LOOPER" && id != "AUTO-WAH" && id != "SINTETIZADOR" && vozParam.isEmpty())
         {
             vozParam = pid;
             return;
         }
         // (13/12/2026, pedido do utilizador) A 2.ª lista curta num seletor como o do modo, e não num botão.
-        if ((eVoz (par) || pid == "od_diode") && id != "LOOPER" && id != "AUTO-WAH" && id != "EQ" && id != "ARPEJO" && seletor2Param.isEmpty()
+        if ((eVoz (par) || pid == "od_diode") && id != "LOOPER" && id != "AUTO-WAH" && id != "SINTETIZADOR" && id != "EQ" && id != "ARPEJO" && seletor2Param.isEmpty()
             && dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (vozParam)) != nullptr)
         {
             seletor2Param = pid;
@@ -7122,6 +7123,15 @@ void PainelPropriedades::refazVozes()
         seletor->onEscolhe = [this] (int i) { proc.aplicaSomEq (i); };
         addAndMakeVisible (*seletor);
     }
+    if (id == "SINTETIZADOR" && ! compacto)   // (v1.25) também com sons prontos; a onda e o resto em «MAIS ›»
+    {
+        seletor = std::make_unique<SeletorRotativo>();
+        for (const auto& som : BactoneProcessor::sonsSynth())
+            seletor->nomes.add (som.nome);
+        seletor->escolhido = proc.somSynthAgora();
+        seletor->onEscolhe = [this] (int i) { proc.aplicaSomSynth (i); };
+        addAndMakeVisible (*seletor);
+    }
     if (id == "AUTO-WAH" && ! compacto)
     {
         seletor = std::make_unique<SeletorRotativo>();
@@ -7465,6 +7475,12 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
             seletor->repaint();
         }
     }
+    if (id == "SINTETIZADOR" && seletor != nullptr)
+        if (const int som = proc.somSynthAgora(); seletor->escolhido != som)
+        {
+            seletor->escolhido = som;
+            seletor->repaint();
+        }
     if (barraWah != nullptr)
     {
         barraWah->refresh();
@@ -7958,10 +7974,10 @@ void PainelPropriedades::resized()
             vistos.push_back (kn.get());
         if (paginaArp != nullptr)
         {
-            const bool cabem = id != "AUTO-WAH" && id != "PARAM EQ" && (float) a.getWidth() / (float) knobs.size() - 22.0f >= 44.0f;
+            const bool cabem = id != "AUTO-WAH" && id != "SINTETIZADOR" && id != "PARAM EQ" && (float) a.getWidth() / (float) knobs.size() - 22.0f >= 44.0f;
             // (v1.22) No Delay a 1.ª página são os nove de sempre; na 2.ª, a Modulação e a 2.ª cabeça.
-            const size_t primeiros = id == "DELAY" ? 9 : id == "AUTO-WAH" ? 4 : 8;
-            const int vista = id == "DELAY" ? paginaDelayVista : id == "REVERB" ? paginaReverbVista : id == "AUTO-WAH" ? paginaWahVista : id == "PARAM EQ" ? paginaEqVista : paginaArpVista;
+            const size_t primeiros = id == "DELAY" ? 9 : id == "AUTO-WAH" || id == "SINTETIZADOR" ? 4 : 8;
+            const int vista = id == "DELAY" ? paginaDelayVista : id == "REVERB" ? paginaReverbVista : id == "AUTO-WAH" ? paginaWahVista : id == "SINTETIZADOR" ? paginaSynthVista : id == "PARAM EQ" ? paginaEqVista : paginaArpVista;
             paginaArp->setVisible (! cabem);
             if (! cabem && knobs.size() > primeiros)
             {
@@ -10572,6 +10588,8 @@ bool StageView::poePedal (const juce::String& id)
         quantos += proc.estaNaFila (outro) ? 1 : 0;
     if (quantos >= BactoneProcessor::lugaresDaFila (fila))
         return false;
+    if (id == "SINTETIZADOR" && proc.synthDeOrigem())
+        proc.aplicaSomSynth (1);   // (v1.25) entra no Lead
     if (id == "AUTO-WAH" && proc.wahDeOrigem())   // (v1.23) entra logo com um som que se use
         proc.aplicaSomWah (0);
     proc.setNaFila (id, true);
@@ -11036,11 +11054,20 @@ void StageView::passoOutboard (int unidade, int dir)
 
 StageView::Menu StageView::outboardMenu (int unidade)
 {
+    constexpr int nivelDoMenu = 50;   // 38 a 62: o nível em dB
     Menu resultado;
     const auto atual = proc.getOutboardFile (unidade);
     const auto lista = capturasDoOutboard (unidade);
     resultado.menu.addSectionHeader ("OUTBOARD " + juce::String (unidade + 1));
     resultado.menu.addItem (1, T ("Sem captura (som direto)"), atual != juce::File());
+    // (v1.25) O Nível da unidade: na frente dela não cabe um terceiro botão com 44 px.
+    {
+        juce::PopupMenu niveis;
+        const float agora = (proc.params.getRawParameterValue (BactoneProcessor::outboardParam (unidade, "level"))->load() - 5.0f) * 2.4f;
+        for (int db = 12; db >= -12; db -= 2)
+            niveis.addItem (nivelDoMenu + db, (db > 0 ? "+" : "") + juce::String (db) + " dB", true, std::abs (agora - (float) db) < 1.0f);
+        resultado.menu.addSubMenu (T ("Nível"), niveis);
+    }
     constexpr int primeira = 100, maximo = 60;
     for (int i = 0; i < juce::jmin (maximo, (int) lista.size()); ++i)
         resultado.menu.addItem (primeira + i, lista[(size_t) i].getFileNameWithoutExtension(), true, lista[(size_t) i] == atual);
@@ -11052,6 +11079,8 @@ StageView::Menu StageView::outboardMenu (int unidade)
     {
         if (escolha == 1)
             proc.clearOutboard (unidade);
+        else if (escolha >= nivelDoMenu - 12 && escolha <= nivelDoMenu + 12)
+            setParam (BactoneProcessor::outboardParam (unidade, "level").toRawUTF8(), 5.0f + (float) (escolha - nivelDoMenu) / 2.4f);
         else if (escolha == 14)
             abreTone3000();
         else if (escolha == 11)

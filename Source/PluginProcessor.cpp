@@ -553,7 +553,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("boost_level", "Boost Nível", { 0.0f, 24.0f, 0.1f }, 6.0f, "dB"));
     layout.add (toggle ("comp_on",      "Compressor", false));
     layout.add (knob   ("comp_sustain", "Compressor Sustain", 5.0f));
-    layout.add (knob   ("comp_level",   "Compressor Nível", 5.0f));
+    layout.add (knob   ("comp_level",   "Compressor Nível", 5.5f));   // (v1.25: era 5; com guitarras a sério baixava até 3 dB)
     layout.add (toggle ("oct_on",      "Octaver", false));
     layout.add (ranged ("oct_level",   "Octaver Oitava", { 0.0f, 100.0f, 0.1f }, 60.0f, "%"));
     layout.add (ranged ("oct_dry",     "Octaver Direto", { 0.0f, 100.0f, 0.1f }, 80.0f, "%"));
@@ -1052,6 +1052,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     for (int i = 1; i <= 16; ++i)
         layout.add (choice (("slicer_p" + juce::String (i)).toRawUTF8(), "Slicer Passo " + juce::String (i), slicerPassoNames, i % 2 == 1 ? 0 : 3));
     layout.add (toggle ("synth_polos", "Sintetizador 24 dB", false));
+    // v1.25: a Sustentação, o Sub e a Queda do filtro (a zero, o som de sempre).
+    layout.add (ranged ("synth_sustain", juce::String::fromUTF8 ("Sintetizador Sustentação").toRawUTF8(), { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
+    layout.add (ranged ("synth_sub", "Sintetizador Sub", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
+    layout.add (knob   ("synth_queda", "Sintetizador Queda", 0.0f));
     layout.add (ranged ("synth_detune", juce::String::fromUTF8 ("Sintetizador Desafinação").toRawUTF8(), { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
     layout.add (ranged ("oct_ataque", "Octaver Ataque", { 0.0f, 1000.0f, 1.0f, 0.5f }, 0.0f, "ms"));
     layout.add (ranged ("oct_detune", juce::String::fromUTF8 ("Octaver Desafinação").toRawUTF8(), { 0.0f, 20.0f, 0.1f }, 0.0f, "ct"));
@@ -3918,6 +3922,56 @@ int BactoneProcessor::somEqAgora() const
     }
     return -1;
 }
+// (v1.25) Os sons prontos do Synth. A Mistura é de quem toca: mudá-la não tira o som escolhido.
+const std::vector<BactoneProcessor::SomWah>& BactoneProcessor::sonsSynth()
+{
+    auto som = [] (const char* nome, float onda, float mistura, float filtro, float reso, float env, float ataque, float queda, float sustem, float sub, float desafina, float polos)
+    {
+        return SomWah { juce::String::fromUTF8 (nome), { { "synth_wave", onda }, { "synth_mix", mistura }, { "synth_filter", filtro }, { "synth_reso", reso }, { "synth_env", env },
+                                                         { "synth_attack", ataque }, { "synth_queda", queda }, { "synth_sustain", sustem }, { "synth_sub", sub },
+                                                         { "synth_detune", desafina }, { "synth_polos", polos } } };
+    };
+    //                                                 onda  mist.  filtro reso  env.  ataque queda sust.  sub    desaf. 24 dB
+    static const std::vector<SomWah> lista { som ("Baixo",     2.0f, 70.0f, 3.9f, 3.0f, 4.0f, 0.0f, 4.0f, 45.0f, 90.0f,  0.0f, 1.0f),
+                                             som ("Lead",      2.0f, 65.0f, 6.2f, 3.5f, 3.0f, 0.0f, 0.0f, 70.0f,  0.0f, 30.0f, 0.0f),
+                                             som ("Pad",       3.0f, 50.0f, 4.6f, 1.5f, 2.0f, 6.0f, 0.0f, 85.0f,  0.0f, 40.0f, 0.0f),
+                                             som ("Órgão",     0.0f, 55.0f, 5.2f, 0.0f, 0.0f, 1.5f, 0.0f, 90.0f, 80.0f,  0.0f, 0.0f),
+                                             som ("Dedilhado", 2.0f, 60.0f, 3.5f, 6.0f, 9.0f, 0.0f, 6.0f, 25.0f, 20.0f, 10.0f, 1.0f),
+                                             som ("Muralha",   4.0f, 60.0f, 7.0f, 2.0f, 2.0f, 0.5f, 0.0f, 65.0f, 30.0f, 45.0f, 0.0f) };
+    return lista;
+}
+void BactoneProcessor::aplicaSomSynth (int indice)
+{
+    if (indice < 0 || indice >= (int) sonsSynth().size())
+        return;
+    for (const auto& [id, v] : sonsSynth()[(size_t) indice].valores)
+        if (auto* p = params.getParameter (id))
+        {
+            p->beginChangeGesture();
+            p->setValueNotifyingHost (p->convertTo0to1 (v));
+            p->endChangeGesture();
+        }
+}
+int BactoneProcessor::somSynthAgora() const
+{
+    for (int i = 0; i < (int) sonsSynth().size(); ++i)
+    {
+        bool este = true;
+        for (const auto& [id, v] : sonsSynth()[(size_t) i].valores)
+            if (este && juce::String (id) != "synth_mix")
+                este = std::abs (params.getParameter (id)->getValue() - params.getParameter (id)->convertTo0to1 (v)) < 0.004f;
+        if (este)
+            return i;
+    }
+    return -1;
+}
+bool BactoneProcessor::synthDeOrigem() const
+{
+    for (const auto& [id, v] : sonsSynth().front().valores)
+        if (std::abs (params.getParameter (id)->getValue() - params.getParameter (id)->getDefaultValue()) > 0.004f)
+            return false;
+    return true;
+}
 // (v1.24) Os sons prontos do EQ gráfico: as 10 bandas, exatas, e o Nível que os deixa ao volume de antes (o Solo sobe de propósito).
 const std::vector<BactoneProcessor::SomWah>& BactoneProcessor::sonsGeq()
 {
@@ -4510,6 +4564,9 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         s.attack = pSynthAttack->load();
         s.detune = rawParam ("synth_detune")->load() * 0.01f;
         s.quatroPolos = rawParam ("synth_polos")->load() > 0.5f;
+        s.sustentacao = rawParam ("synth_sustain")->load() * 0.01f;
+        s.sub = rawParam ("synth_sub")->load() * 0.01f;
+        s.queda = rawParam ("synth_queda")->load();
         synthOut.setSize (1, numSamples, false, false, true);
         guitarSynth.process (arpInput.getReadPointer (0), synthOut.getWritePointer (0), numSamples, s);
         synthMix.setTargetValue (juce::jlimit (0.0f, 1.0f, pSynthMix->load() * 0.01f));

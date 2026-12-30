@@ -211,6 +211,11 @@ public:
     static const std::vector<SomWah>& sonsEq();
     void aplicaSomEq (int indice);
     int somEqAgora() const;
+    // (v1.25) Os do Synth.
+    static const std::vector<SomWah>& sonsSynth();
+    void aplicaSomSynth (int indice);
+    int somSynthAgora() const;
+    bool synthDeOrigem() const;
     // (v1.24) Os do EQ gráfico, os faders de agora, e o Exato ligado em quem ainda tem tudo a zero (o som não muda).
     static const std::vector<SomWah>& sonsGeq();
     void aplicaSomGeq (int indice);
