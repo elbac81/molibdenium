@@ -28,6 +28,7 @@ namespace synth
             float sustentacao = 0.8f;   // 0..1: 0 morre com a corda, 1 fica
             float espaco = 5.0f;        // 0..10 (5: o do som)
             int oitava = 0;             // -1, 0, 1
+            int leve = 0;               // 0 tudo; 1 e 2 poupam o processador (menos osciladores por nota e menos vozes), só nas notas que começam
         };
         static int numSons();
         static const char* nomeDoSom (int som);
@@ -88,7 +89,7 @@ namespace synth
         struct Voz
         {
             bool viva = false, solta = false;
-            int nota = -1, idade = 0;
+            int nota = -1, idade = 0, tetoUni = 7;
             float hz = 220.0f, alvo = 220.0f, forca = 1.0f, vel = 0.7f, nivel = 0.0f, pan = 0.0f, pico = 0.0f, corda = 1.0f, deriva = 0.0f;
             std::array<VozCamada, 2> c;
         };

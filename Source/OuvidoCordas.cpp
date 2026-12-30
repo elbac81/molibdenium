@@ -64,7 +64,41 @@ namespace
     }
     void camada (const float* x, int entram, const std::vector<float>& w, const std::vector<float>& bias, float* y, int saem)
     {
-        for (int s = 0; s < saem; ++s)
+        int s = 0;
+       #if TONEDRAW_OUVIDO_SSE
+        // Quatro linhas ao mesmo tempo: uma de cada vez, o processador passava o tempo à espera da soma de antes. (As mesmas contas do 'produto', pela mesma ordem.)
+        for (; s + 4 <= saem; s += 4)
+        {
+            const float* w0 = w.data() + s * entram;
+            const float* w1 = w0 + entram;
+            const float* w2 = w1 + entram;
+            const float* w3 = w2 + entram;
+            __m128 a0 = _mm_setzero_ps(), a1 = a0, a2 = a0, a3 = a0, b0 = a0, b1 = a0, b2 = a0, b3 = a0;
+            int i = 0;
+            for (; i + 8 <= entram; i += 8)
+            {
+                const __m128 u = _mm_loadu_ps (x + i), v = _mm_loadu_ps (x + i + 4);
+                a0 = _mm_add_ps (a0, _mm_mul_ps (u, _mm_loadu_ps (w0 + i)));
+                b0 = _mm_add_ps (b0, _mm_mul_ps (v, _mm_loadu_ps (w0 + i + 4)));
+                a1 = _mm_add_ps (a1, _mm_mul_ps (u, _mm_loadu_ps (w1 + i)));
+                b1 = _mm_add_ps (b1, _mm_mul_ps (v, _mm_loadu_ps (w1 + i + 4)));
+                a2 = _mm_add_ps (a2, _mm_mul_ps (u, _mm_loadu_ps (w2 + i)));
+                b2 = _mm_add_ps (b2, _mm_mul_ps (v, _mm_loadu_ps (w2 + i + 4)));
+                a3 = _mm_add_ps (a3, _mm_mul_ps (u, _mm_loadu_ps (w3 + i)));
+                b3 = _mm_add_ps (b3, _mm_mul_ps (v, _mm_loadu_ps (w3 + i + 4)));
+            }
+            a0 = _mm_add_ps (a0, b0);
+            a1 = _mm_add_ps (a1, b1);
+            a2 = _mm_add_ps (a2, b2);
+            a3 = _mm_add_ps (a3, b3);
+            _MM_TRANSPOSE4_PS (a0, a1, a2, a3);
+            __m128 r = _mm_add_ps (_mm_add_ps (a0, a2), _mm_add_ps (a1, a3));
+            for (; i < entram; ++i)
+                r = _mm_add_ps (r, _mm_mul_ps (_mm_set1_ps (x[i]), _mm_setr_ps (w0[i], w1[i], w2[i], w3[i])));
+            _mm_storeu_ps (y + s, _mm_max_ps (_mm_setzero_ps(), _mm_add_ps (_mm_loadu_ps (bias.data() + s), r)));
+        }
+       #endif
+        for (; s < saem; ++s)
             y[s] = juce::jmax (0.0f, bias[(size_t) s] + produto (x, w.data() + s * entram, entram));
     }
 }
@@ -195,7 +229,16 @@ bool OuvidoCordas::push (float x)
     ++etapa;
     if (etapa == 1)      paraGrelha (0);
     else if (etapa == 2) espetro (1);
-    else if (etapa == 3) paraGrelha (1);
+    else if (etapa == 3)
+    {
+        paraGrelha (1);
+        saltou = metade && ! saltou;
+        if (saltou)
+        {
+            trama = (trama + 1) % trilhos;
+            etapa = -1;
+        }
+    }
     else if (etapa == 4)
     {
         // O logaritmo, à volta do mais forte da trama de agora (em cada janela).

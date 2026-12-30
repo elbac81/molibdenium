@@ -23,6 +23,8 @@ namespace synth
         void prepare (double sampleRate);
         void reset();
         bool push (float x);   // verdadeiro quando há probabilidades novas
+        // Para processadores lentos: a rede corre trama sim, trama não (de 21 em 21 ms), e o espetro sempre.
+        void setMetade (bool m) { metade = m; }
 
         const std::array<float, numNotas>& aSoar() const { return soa; }
         const std::array<float, numNotas>& aComecar() const { return comeca; }
@@ -67,5 +69,6 @@ namespace synth
         std::array<float, numBandas> pr {}, pj {}, gb {}, x1r {}, x1i {}, x2r {}, x2i {}, ar {}, ai {}, freq {}, amplitude {}, centro {}, antes {};
         std::array<int, numBandas> firme {};
         int faltaAltura = 0;
+        bool metade = false, saltou = false;
     };
 }

@@ -124,3 +124,6 @@ de um filtro por meio-tom. Sem som na guitarra, a rede não corre.
 **Medido**: volume de cada som a menos de 3 dB da guitarra sintética, com o ganho a meio caminho entre ela e as gravações do utilizador; afinação em lá3 e mi5
 dentro de poucos cents (os sons com várias serras oscilam à volta). Gasta entre 5 e 10 % de um núcleo na máquina da sessão, conforme o som. As vozes imitam famílias
 de instrumentos, não um aparelho nem uma marca; não há amostras gravadas.
+
+**Mais leve** (30/12). Pela ordem do que rendeu: calcular quatro linhas da rede ao mesmo tempo (-32 % no ouvido, os mesmos números ao bit); a rede trama sim, trama não
+(degrau 2); menos osciladores por nota (3 e 2, degraus 1 e 2: 10 a 15 %). Saltar os zeros entre camadas não rendeu: só 48 % o são. As vozes nunca descem de seis, uma por corda.

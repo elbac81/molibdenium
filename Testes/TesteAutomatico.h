@@ -190,6 +190,43 @@ static void testaAutomatico (double sr, int bloco)
                   "automático (v1.26): desce também quando o som falha com a média em baixo, e não sobe enquanto falhar");
     }
 
+    // 5c. (v1.26) O Synth polifónico adapta-se: com o PC ocupado desce primeiro ele, sem tocar nos modelos; com folga volta; e a Qualidade escolhida manda.
+    {
+        ficheiro.deleteFile();
+        using P = BactoneProcessor;
+        auto p = novo (0.02);
+        p->loadNamModel (0, a2, erro);
+        const auto topo = nivel (*p);
+        for (int s = 0; s < 6; ++s)
+            p->verificaCarga (0.9f);
+        const bool semSynth = p->getSynthLeve() == 0;   // desligado: não é ele que pesa
+        p->setQualidade (P::automatica);
+        p->aplicaSomPoli (0);
+        liga (*p, "synth_on", 1.0f);
+        for (int s = 0; s < 3; ++s)
+            p->verificaCarga (0.9f);
+        const bool primeiro = p->getSynthLeve() == 1 && nivel (*p) == topo;
+        for (int s = 0; s < 40; ++s)
+            p->verificaCarga (0.9f);
+        const bool fundo = p->getSynthLeve() == 2 && nivel (*p) == Nivel { 1, true };
+        const bool guardado = novo (0.02)->getSynthLeve() == 2;
+        int segundos = 0;
+        for (; segundos < 600 && ! (p->getSynthLeve() == 0 && nivel (*p) == topo); ++segundos)
+            p->verificaCarga (0.04f);
+        p->setQualidade (P::baixa);
+        bool manda = p->getSynthLeve() == 2;
+        p->setQualidade (P::media);
+        manda = manda && p->getSynthLeve() == 1;
+        p->setQualidade (P::maxima);
+        for (int s = 0; s < 20; ++s)
+            p->verificaCarga (0.9f);
+        manda = manda && p->getSynthLeve() == 0;
+        p->setPoupanca (true);
+        manda = manda && p->getSynthLeve() == 2;
+        std::printf ("      Synth: sem ele %d, primeiro %d, fundo %d, guardado %d, voltou em %d s, a escolha manda %d\n", (int) semSynth, (int) primeiro, (int) fundo, (int) guardado, segundos, (int) manda);
+        verifica (semSynth && primeiro && fundo && guardado && segundos < 200 && manda, "automático (v1.26): o Synth polifónico adapta-se ao processador antes dos modelos, e volta com folga");
+    }
+
     // 6. A medida a sério: finita, positiva, e o Lite mais leve do que o Full.
     {
         NamModel::custoDeTeste = -1.0;

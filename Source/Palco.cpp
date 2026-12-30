@@ -11027,7 +11027,7 @@ namespace
         if (const float total = p.getCargaMedia(); total > 0.005f)
         {
             const auto partes = p.getPartesDaCarga();
-            const juce::String nomesP[] { "Amp", N ("Pedal NAM"), "Outboard", T ("Coluna") };
+            const juce::String nomesP[] { "Amp", N ("Pedal NAM"), "Outboard", T ("Coluna"), "Synth" };
             float resto = total;
             juce::StringArray linha;
             for (size_t q = 0; q < partes.size(); ++q)
