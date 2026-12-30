@@ -22,6 +22,8 @@ namespace novidades
             { "1.26", {
                 { "Synth novo, polifónico: ouve cada corda com uma rede neuronal treinada em guitarra e toca acordes inteiros, em estéreo, com 46 sons em sete famílias: pads, cordas, teclas, sinos, leads, metais e baixos. Segue bends e vibrato.",
                   "New polyphonic Synth: it hears every string with a neural network trained on guitar and plays full chords, in stereo, with 46 sounds in seven families: pads, strings, keys, bells, leads, brass and basses. It follows bends and vibrato." },
+                { "O Synth adapta-se ao processador: segue a Qualidade e, na Automática, fica mais leve sozinho quando o PC não chega.",
+                  "The Synth adapts to your processor: it follows the Quality setting and, on Automatic, gets lighter by itself when the PC can't keep up." },
                 { "Slicer novo: seis sons prontos com acentos, Filtro (os passos escurecem em vez de calar), Balanço e Volume estável.",
                   "New Slicer: six ready-made sounds with accents, Filter (steps go dark instead of quiet), Swing and Steady volume." },
                 { "Qualidade como nos jogos: Automática, Baixa, Média, Alta ou Máxima, com o que cada uma gasta no teu PC. Nas Opções, ou a tocar no medidor do DSP.",

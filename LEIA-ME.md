@@ -18,6 +18,10 @@ histórico do git. Ficam no programa de testes as opções que ele usava (`--map
   próprios, e os efeitos dele (saturação, conjunto, chorus, phaser, altifalante rotativo, eco, espaço). A gaveta mostra as famílias à esquerda e os sons da escolhida à direita.
   A altura fina vem da fase de um filtro por meio-tom (bends e vibrato). Gasta ~5 a 10 % de um núcleo, conforme o som, na máquina da sessão. O de antes fica («Polifónico» desligado):
   os sons guardados não mudam, e um Synth novo entra já com o polifónico. Testes: `Testes/TesteSintePoli.h` (`--synth-poli`).
+- **O Synth adapta-se ao processador** (30/12): segue a Qualidade (Baixa ou Poupança: o mais leve; Média: a meio; Alta e Máxima: inteiro). Na Automática desce
+  primeiro ele, só nas notas que começam a seguir e sem recarregar nada; depois os modelos; e volta a subir com folga (`getSynthLeve`, `verificaCarga`). Num pad, de 5,9
+  para 4,4 % de um núcleo, com o mesmo volume. Antes disso, a rede ficou 32 % mais leve para todos, com os mesmos números (`camada`: quatro linhas ao mesmo tempo). O menu do
+  DSP mostra também o que o Synth gasta.
 - **Slicer** (30/12): seis sons prontos (`sonsSlicer`), cada um com o seu padrão de acentos; **Filtro** (o passo fechado desce um passa-baixo dos 18 kHz aos
   220 Hz em vez de calar), **Balanço** (até à tercina) e **Volume estável** (`fx::VolumeIgual`, o mesmo do Auto-wah, mas pelas partes mais fortes: igualar a
   média punha os ataques altos de mais). Antes, os padrões espaçados subiam 2,6 dB e o Crescendo descia 6. Tudo desligado de origem: os sons guardados
