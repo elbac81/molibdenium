@@ -211,6 +211,11 @@ public:
     static const std::vector<SomWah>& sonsEq();
     void aplicaSomEq (int indice);
     int somEqAgora() const;
+    // (v1.25) Os do Arpeggiator.
+    static const std::vector<SomWah>& sonsArp();
+    void aplicaSomArp (int indice);
+    int somArpAgora() const;
+    bool arpDeOrigem() const;
     // (v1.25) Os do Synth.
     static const std::vector<SomWah>& sonsSynth();
     void aplicaSomSynth (int indice);

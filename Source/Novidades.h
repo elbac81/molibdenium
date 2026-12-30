@@ -22,6 +22,8 @@ namespace novidades
             { "1.25", {
                 { "Synth refeito: segue os bends e o vibrato de perto, apanha melhor as notas a seguir à palhetada, e tem seis sons prontos (Baixo, Lead, Pad, Órgão, Dedilhado e Muralha). A Sustentação segura a nota, o Sub junta uma oitava abaixo e a Queda fecha o filtro sozinha. Quatro botões à vista; o resto está em «Mais».",
                   "Synth rebuilt: it follows bends and vibrato closely, catches notes better right after the pick, and has six ready-made sounds (Bass, Lead, Pad, Organ, Pluck and Wall). Sustain holds the note, Sub adds an octave below and Decay closes the filter by itself. Four knobs in view; the rest is under More." },
+                { "Arpeggiator com seis sons prontos (Cascata, Caixa de música, Pulsar, Baixo vivo, Nuvem e Consola) e quatro botões à vista. Corrige mais depressa o acorde e o baixo depois da palhetada, e já não inventa acordes num bend.",
+                  "Arpeggiator with six ready-made sounds (Cascade, Music box, Pulse, Live bass, Cloud and Console) and four knobs in view. It corrects the chord and the bass faster after the pick, and no longer invents chords on a bend." },
                 { "Outboard: o nível de cada unidade, no menu dela. Compressor: de origem já não baixa tanto o volume.",
                   "Outboard: the level of each unit, in its menu. Compressor: by default it no longer lowers the volume as much." } } },
             { "1.24", {

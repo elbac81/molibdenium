@@ -47,6 +47,8 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - **Synth** (30/12; **v1.25, por lançar**): seguimento novo, Sustentação, Sub, Queda e seis sons. **Por ouvir com guitarra**: os sons e se as notas
   abafadas graves saltam de oitava (no riff dele ainda acontece em ~8 % do tempo claro). O Octaver a baixar 1 a 3 dB é de propósito (a energia que
   entra no modelo fica igual; a oitava grave ouve-se menos): não se mexeu.
+- **Arpeggiator** (30/12, v1.25): leitura dos acordes corrigida e seis sons. **Por ouvir com guitarra**: os sons, e se entra certo a tocar a sério (aqui
+  mediu-se com o andamento já conhecido).
 - **EQ gráfico exato** (30/12, «melhora outro pedal»; v1.24): cada fader dá o que marca (`fx::GraphicEq::Acerto`; antes dez faders a
   +6 davam +9,7), a curva por trás dos faders e seis sons prontos (`sonsGeq`). `geq_exato` desligado nos sons já feitos. Por ouvir com guitarra.
 - **Mac da 1.23** (30/12): o GitHub esteve sem máquinas; saiu do ramo do pull request 271 (com o Auto-wah já acertado, ao contrário do Windows).
