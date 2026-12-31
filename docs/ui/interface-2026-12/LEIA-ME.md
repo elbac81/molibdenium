@@ -70,7 +70,10 @@ a A (ou o Sound da C, se ele quiser o amp sempre inteiro); a B para depois; a D 
   `BactoneTeste --captura f.png 1600 940 --maquete --nam-exemplos --lingua en --niveis -9 -8 --outboard --abre PEDAL`
   (e `--live`, `--juntar 1 PHASER`, `--lista-nam`, `--abre COLUNA`).
 - Testes das alternativas (precisam do Playwright com o Chromium): dentro de `alternativas/`,
-  `node teste.js` (58 verificações; a última linha é «Todos os testes passaram.») e `node macaco.js`
-  (carrega em todos os botões e abre os 17 pedais em cada alternativa).
+  `node teste.js` (67 verificações, com a navegação entre a análise e as alternativas; a última linha é
+  «Todos os testes passaram.») e `node macaco.js` (carrega em todos os botões e abre os 17 pedais em cada
+  alternativa).
+- A página é servida dentro de uma moldura do claude.ai: o que se guarda no browser pode falhar (está tudo em
+  `try`), o ecrã inteiro pode estar vedado (o botão esconde-se) e só passam âncoras simples (`#a`, `#p11`).
 - O código: `js/dados.js` (pedais, modos e sons prontos, com os nomes do programa), `js/nucleo.js` (estado,
   cadeia do som, gestos), `js/pecas.js` (peças comuns), `js/alt-*.js` (uma alternativa cada) e `js/analise.js`.

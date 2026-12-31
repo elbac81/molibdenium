@@ -9,6 +9,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 
 /* ---------- a página: título, separadores e a nota de cada alternativa ---------- */
 .pg{max-width:1700px;margin:auto;padding:14px 16px 10px}
+/* o título e os separadores ficam presos ao topo, para se saltar de vista sem voltar acima */
+.pg-cab{position:sticky;top:0;z-index:60;background:#0f1215;padding-bottom:8px;box-shadow:0 1px 0 #20262c}
 .pg-topo{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}
 .pg h1{font-size:26px;line-height:1.1;margin:0;font-weight:700;flex:1 1 300px}
 .pg-nav{display:flex;gap:6px;overflow-x:auto;padding:2px}
@@ -24,7 +26,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .pg-bt button{min-height:44px;padding:0 16px;border-radius:8px;background:#262c33;font-weight:600}
 .pg-bt button.on{background:#e4e8ed;color:#14181b}
 .pg-bt span{color:#aeb7c0;font:400 15px/1.3 "Source Sans 3","Segoe UI",system-ui,sans-serif;flex:1 1 260px}
-@media(max-width:900px){.pg-nota{grid-template-columns:1fr}.pg h1{flex-basis:100%}}
+/* em ecrãs estreitos o título fica numa linha própria e só os separadores ficam presos */
+@media(max-width:900px){.pg-nota{grid-template-columns:1fr}.pg h1{flex-basis:100%}.pg-cab{top:-45px}}
 
 #caixa{overflow-x:auto;padding:0 0 18px}
 #caixa:fullscreen{display:grid;place-items:center;background:#0f1215;padding:0;overflow:auto}

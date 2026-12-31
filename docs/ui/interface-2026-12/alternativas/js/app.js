@@ -69,11 +69,28 @@ const mede = () => {
   const alt = TD.ALT[S.vista];
   if (alt && alt.depois) alt.depois($('#p'));
 };
+// A âncora diz a vista (#a, #b…); #p11 é um achado da análise.
+// A vista escondida não ocupa altura, por isso o browser não consegue repor o sítio sozinho: a análise
+// lembra-se de onde ia, e entre duas alternativas o programa simulado fica no mesmo sítio do ecrã.
+const VISTAS = ['analise', 'a', 'b', 'c', 'd'];
+let atual = '', roloAnalise = null;
+const topoCaixa = () => $('#caixa').getBoundingClientRect().top;
 const rota = () => {
-  const h = location.hash.slice(1);
-  S.vista = ['analise', 'a', 'b', 'c', 'd'].includes(h) ? h : (location.hash ? S.vista : 'analise');
+  const h = location.hash.slice(1), achado = /^p\d+$/.test(h) ? h : '';
+  const v = VISTAS.includes(h) ? h : 'analise';
+  const mudou = v !== atual, eraSim = !!atual && atual !== 'analise', eSim = v !== 'analise';
+  if (atual === 'analise') roloAnalise = scrollY;
+  const antes = eraSim && eSim ? topoCaixa() : null;
+  atual = S.vista = v;
   TD.ui.pop = null; TD.ui.aviso = ''; S.palco = false;
   TD.desenha(); mede();
+  const alvo = achado && document.getElementById(achado);
+  if (!mudou) { if (alvo) alvo.scrollIntoView(); }
+  else if (antes != null) scrollBy(0, topoCaixa() - antes);          // de uma alternativa para outra
+  else if (eSim) scrollTo(0, 0);                                      // da análise para uma alternativa
+  else if (roloAnalise != null) scrollTo(0, roloAnalise);             // de volta à análise: onde se ia
+  else if (alvo) alvo.scrollIntoView();
+  else scrollTo(0, 0);
 };
 
 addEventListener('DOMContentLoaded', () => {
@@ -85,7 +102,10 @@ addEventListener('DOMContentLoaded', () => {
     niveis();
   };
   $('#real').onclick = e => { real = !real; e.currentTarget.classList.toggle('on', real); e.currentTarget.setAttribute('aria-pressed', real); mede(); };
-  $('#ecra').onclick = () => { const c = $('#caixa'); if (c.requestFullscreen) c.requestFullscreen().catch(() => {}); };
+  // o ecrã inteiro pode estar vedado onde a página é mostrada: nesse caso o botão não aparece
+  if (!document.fullscreenEnabled || !$('#caixa').requestFullscreen) $('#ecra').hidden = true;
+  $('#ecra').onclick = () => { try { const r = $('#caixa').requestFullscreen(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* recusado */ } };
+  try { history.scrollRestoration = 'manual'; } catch (e) { /* fica a do browser */ }
   $('#repor').onclick = () => { TD.repor(); TD.ui.pop = null; TD.ui.aviso = ''; TD.desenha(); };
   const obs = new ResizeObserver(mede); obs.observe($('#caixa'));
   document.addEventListener('fullscreenchange', mede);

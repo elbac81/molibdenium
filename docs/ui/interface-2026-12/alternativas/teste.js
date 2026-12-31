@@ -145,6 +145,32 @@ const { chromium } = require('playwright');
   await p.click('#real');
   ok('tamanho real', await S(() => TD.escala === 1));
 
+  // ---------- navegação entre a análise e as alternativas
+  const topo = sel => p.evaluate(s => Math.round(document.querySelector(s).getBoundingClientRect().top), sel);
+  const fundoCab = () => p.evaluate(() => Math.round(document.querySelector('.pg-cab').getBoundingClientRect().bottom));
+  await p.setViewportSize({ width: 1300, height: 800 });
+  await p.goto('about:blank'); await p.goto('file://' + __dirname + '/index.html'); await p.waitForTimeout(350);
+  ok('sem âncora abre na análise', await S(() => TD.S.vista === 'analise' && !document.querySelector('#pagina-analise').hidden));
+  await p.click('.pino[href="#p11"]'); await p.waitForTimeout(250);
+  ok('um pino leva ao achado, por baixo da barra presa', (await topo('#p11')) >= (await fundoCab()) && (await topo('#p11')) < 200, [await topo('#p11'), await fundoCab()]);
+  await p.evaluate(() => document.querySelector('#p14').scrollIntoView()); await p.waitForTimeout(80);
+  const ondeIa = await S(() => scrollY);
+  await p.click('#p14 .chp.on'); await p.waitForTimeout(300);
+  ok('o chip de um achado abre a alternativa no topo', await S(() => TD.S.vista === 'a' && scrollY === 0));
+  ok('a barra das vistas fica presa', (await topo('.pg-nav')) >= 0 && (await topo('.pg-nav')) < 40);
+  await p.evaluate(() => scrollTo(0, 260)); await p.waitForTimeout(80);
+  const caixa = await topo('#caixa');
+  await p.click('.pg-nav a[data-v=b]'); await p.waitForTimeout(300);
+  ok('de A para B o programa fica no mesmo sítio do ecrã', Math.abs((await topo('#caixa')) - caixa) <= 1 && await S(() => TD.S.vista === 'b'), [caixa, await topo('#caixa')]);
+  await p.click('.pg-nav a[data-v=analise]'); await p.waitForTimeout(300);
+  ok('de volta à análise, a página está onde ia', Math.abs((await S(() => scrollY)) - ondeIa) <= 1, [ondeIa, await S(() => scrollY)]);
+  await p.click('#p14 .chp.on'); await p.waitForTimeout(250); await p.goBack(); await p.waitForTimeout(300);
+  ok('«voltar atrás» regressa à análise', await S(() => TD.S.vista === 'analise') && Math.abs((await S(() => scrollY)) - ondeIa) <= 1);
+  await p.goto('about:blank'); await p.goto('file://' + __dirname + '/index.html#p11'); await p.waitForTimeout(350);
+  ok('abrir já com um achado na âncora mostra a análise nesse achado', await S(() => TD.S.vista === 'analise') && (await topo('#p11')) < 200, await topo('#p11'));
+  await p.goto('about:blank'); await p.goto('file://' + __dirname + '/index.html#xpto'); await p.waitForTimeout(300);
+  ok('âncora desconhecida abre na análise', await S(() => TD.S.vista === 'analise'));
+
   // ---------- larguras pequenas
   for (const w of [760, 400]) {
     await p.setViewportSize({ width: w, height: 900 });
