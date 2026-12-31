@@ -4,6 +4,16 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## Interface nova: em conversa num simulador (31/12/2026; nada no programa ainda)
+
+- Pedido dele: decidir primeiro o ecrã num simulador sem som e só depois passar ao programa. Artifact privado (tem o código todo):
+  https://claude.ai/artifact/SUmQLNYinphtHPprQ3FwvV
+- **Escolhido**: ecrã pela ordem do som (em frente; amp e coluna; outboard em duas unidades baixas e o loop ao lado), nomes inteiros,
+  rodapé sem o «Guitar» (é o mesmo parâmetro `saida` do Output), amp desenhado como mini head e coluna como móvel, mais pequenos e com espaço vazio à volta.
+- **Fica como está**: a gaveta (todos os botões do mesmo tamanho), os medidores IN e OUT dos lados, a fila dos patches, e **os knobs atuais** (recusou os de bico).
+- **Por fechar: os amps.** Clean, Crunch e Lead terão cada um o seu. No simulador, por ele ver: castanho e creme, preto e dourado, aço e vermelho.
+- Não passar nada ao programa antes de ele fechar os amps e dizer para avançar.
+
 ## A seguir
 
 **Sem guitarra tão cedo** (dito a 21/12/2026). Combinado com o utilizador, por ordem: 1. ensaio de concerto e 2. CPU no PC de
