@@ -1242,10 +1242,14 @@ namespace stage
         std::unique_ptr<BarraWah> barraWah;           // (v1.23) só no Auto-wah
         bool synthMostra (const juce::String& pid) const;   // (v1.26)
         int synthFamilia = 0;
+        std::unique_ptr<PilulaTexto> prontos;   // (v1.27) os sons prontos do pedal, num menu na linha do nome
+        juce::String nomeDoPronto() const;
         std::unique_ptr<PilulaTexto> somDoArp;   // (v1.27) o som do arpejador: abre o menu das famílias
         bool arpEraClassico = true;
         juce::String nomeDoSomArp() const;
     public:
+        juce::PopupMenu menuDosProntos() const;
+        void escolhePronto (int id);
         juce::PopupMenu menuDoSomArp() const;
         void escolheSomArp (int id);
     private:

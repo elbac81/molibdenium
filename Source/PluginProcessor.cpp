@@ -1074,11 +1074,15 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     for (int i = 1; i <= 16; ++i)
         layout.add (choice (("slicer_p" + juce::String (i)).toRawUTF8(), "Slicer Passo " + juce::String (i), slicerPassoNames, i % 2 == 1 ? 0 : 3));
     // (v1.26) O Synth polifónico. Desligado de origem: os sons guardados ficam com o de antes; um Synth novo entra com ele.
+    layout.add (toggle ("phaser_estavel", juce::String::fromUTF8 ("Phaser Volume estável").toRawUTF8(), false));    // v1.27 (os sons prontos ligam-nos)
+    layout.add (toggle ("univibe_estavel", juce::String::fromUTF8 ("Univibe Volume estável").toRawUTF8(), false));
     layout.add (toggle ("synth_novo", juce::String::fromUTF8 ("Sintetizador Polifónico").toRawUTF8(), false));
     layout.add (choice ("synth_som", "Sintetizador Som", sonsPoliNomes, 0));
     layout.add (knob ("synth_brilho", "Sintetizador Brilho", 5.0f));
     layout.add (knob ("synth_larga", "Sintetizador Largada", 5.0f));
     layout.add (knob ("synth_espaco", juce::String::fromUTF8 ("Sintetizador Espaço").toRawUTF8(), 5.0f));
+    layout.add (knob ("synth_toque", "Sintetizador Toque", 5.0f));     // v1.27
+    layout.add (knob ("synth_cresce", "Sintetizador Crescer", 0.0f));
     layout.add (choice ("synth_oitava", "Sintetizador Oitava", synthOitavaNames, 1));
     layout.add (toggle ("synth_polos", "Sintetizador 24 dB", false));
     // v1.25: a Sustentação, o Sub e a Queda do filtro (a zero, o som de sempre).
@@ -1318,6 +1322,8 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
         o.igual.prepare (sampleRate, samplesPerBlock);
     }
     estavelComp.prepare (sampleRate, samplesPerBlock);
+    estavelPhaser.prepare (sampleRate, samplesPerBlock);
+    estavelUnivibe.prepare (sampleRate, samplesPerBlock);
     odParalelo.assign ((size_t) juce::jmax (1, samplesPerBlock), 0.0f);
     pedalLatency = latenciaPedais();
     updateLatency();
@@ -2528,24 +2534,30 @@ void BactoneProcessor::Estabiliza::prepare (double sampleRate, int bloco)
 {
     igual.prepare (sampleRate, 0.0f, 0.5f, 18.0f, 3.0f);
     entrou.assign ((size_t) bloco, 0.0f);
+    entrouLado.assign ((size_t) bloco, 0.0f);
     passo = (float) (1.0 / (0.05 * sampleRate));
     mistura = 0.0f;
     conta = quer = false;
 }
 
-void BactoneProcessor::Estabiliza::antes (const float* d, int n, bool ligado)
+void BactoneProcessor::Estabiliza::antes (const float* d, int n, bool ligado, const float* lado)
 {
     quer = ligado;
     if (ligado && ! conta)
         igual.reset();   // a ligar: sem restos de outra vez
     conta = (ligado || mistura > 0.0f) && n <= (int) entrou.size();
     if (conta)
+    {
         std::copy (d, d + n, entrou.begin());
+        comLado = lado != nullptr;
+        if (comLado)
+            std::copy (lado, lado + n, entrouLado.begin());
+    }
     else
         mistura = 0.0f;
 }
 
-void BactoneProcessor::Estabiliza::depois (float* d, int n, float nivelDb)
+void BactoneProcessor::Estabiliza::depois (float* d, int n, float nivelDb, float* lado)
 {
     if (! conta)
         return;
@@ -2553,8 +2565,18 @@ void BactoneProcessor::Estabiliza::depois (float* d, int n, float nivelDb)
     for (int i = 0; i < n; ++i)
     {
         mistura = quer ? juce::jmin (1.0f, mistura + passo) : juce::jmax (0.0f, mistura - passo);
-        igual.ouve (entrou[(size_t) i], d[i] * semNivel);
-        d[i] *= 1.0f + mistura * (igual.ganho() - 1.0f);
+        if (comLado && lado != nullptr)
+        {
+            const float m = entrou[(size_t) i], l = entrouLado[(size_t) i];
+            igual.ouve (m + l, (d[i] + lado[i]) * semNivel);
+            igual.ouveDireita (m - l, (d[i] - lado[i]) * semNivel);
+        }
+        else
+            igual.ouve (entrou[(size_t) i], d[i] * semNivel);
+        const float g = 1.0f + mistura * (igual.ganho() - 1.0f);
+        d[i] *= g;
+        if (lado != nullptr)
+            lado[i] *= g;
     }
 }
 
@@ -4081,6 +4103,125 @@ int BactoneProcessor::somEqAgora() const
     }
     return -1;
 }
+// (v1.27) Os sons prontos dos pedais de movimento e do reverb. A sincronia fica livre: o TAP ou um toque nela põem-nos a tempo.
+const std::vector<BactoneProcessor::SomWah>& BactoneProcessor::sonsDoPedal (const juce::String& pedal)
+{
+    auto t = [] (const char* s) { return juce::String::fromUTF8 (s); };
+    // O varrimento: 0 Moderno, 1 Clássico, 2 Vibrato, 3 sobe sem fim, 4 desce sem fim; os andares: 0 quatro, 1 seis, 2 oito, 3 doze.
+    auto ph = [t] (const char* nome, float modo, float andares, float hz, float prof, float fb, float centro, float cor, float largura)
+    {
+        return SomWah { t (nome), { { "phaser_modo", modo }, { "phaser_andares", andares }, { "phaser_sync", 0.0f }, { "phaser_rate", hz }, { "phaser_depth", prof }, { "phaser_fb", fb },
+                                    { "phaser_centro", centro }, { "phaser_cor", cor }, { "phaser_largura", largura }, { "phaser_estavel", 1.0f } } };
+    };
+    static const std::vector<SomWah> phaser { ph ("Anos 70",        1.0f, 0.0f, 0.45f, 80.0f, 20.0f, 600.0f, 60.0f, 30.0f),
+                                              ph ("Lento e largo",  0.0f, 1.0f, 0.12f, 85.0f, 35.0f, 650.0f, 40.0f, 100.0f),
+                                              ph ("Funk",           0.0f, 0.0f, 1.40f, 65.0f, 50.0f, 850.0f, 50.0f, 40.0f),
+                                              ph ("Avião",          0.0f, 3.0f, 0.10f, 100.0f, 80.0f, 700.0f, 50.0f, 70.0f),
+                                              ph ("Bolhas",         0.0f, 2.0f, 4.20f, 55.0f, 60.0f, 900.0f, 35.0f, 80.0f),
+                                              ph ("Escada sem fim", 3.0f, 1.0f, 0.18f, 85.0f, 45.0f, 600.0f, 30.0f, 80.0f) };
+    auto uv = [t] (const char* nome, float modo, float circuito, float hz, float prof, float cor, float largura)
+    {
+        return SomWah { t (nome), { { "univibe_mode", modo }, { "univibe_modelo", circuito }, { "univibe_sync", 0.0f }, { "univibe_rate", hz }, { "univibe_depth", prof }, { "univibe_cor", cor },
+                                    { "univibe_largura", largura }, { "univibe_level", 5.0f }, { "univibe_estavel", 1.0f } } };
+    };
+    static const std::vector<SomWah> univibe { uv ("Psicadélico", 0.0f, 1.0f, 1.60f, 85.0f, 60.0f, 40.0f),
+                                               uv ("Nevoeiro",    0.0f, 1.0f, 0.65f, 80.0f, 45.0f, 90.0f),
+                                               uv ("Coração",     0.0f, 1.0f, 3.60f, 95.0f, 75.0f, 25.0f),
+                                               uv ("Rotativo",    0.0f, 0.0f, 6.40f, 70.0f, 50.0f, 100.0f),
+                                               uv ("Tremido",     1.0f, 1.0f, 5.20f, 60.0f, 40.0f, 0.0f),
+                                               uv ("Seda",        0.0f, 0.0f, 0.95f, 50.0f, 20.0f, 100.0f) };
+    // 0 Clássico, 1 Largo, 2 Analógico, 3 Ensemble.
+    auto ch = [t] (const char* nome, float modo, float hz, float prof, float mistura, float cor, float corte)
+    {
+        return SomWah { t (nome), { { "chorus_modo", modo }, { "chorus_sync", 0.0f }, { "chorus_rate", hz }, { "chorus_depth", prof }, { "chorus_mix", mistura }, { "chorus_cor", cor }, { "chorus_lowcut", corte } } };
+    };
+    static const std::vector<SomWah> chorus { ch ("Limpo dos 80",   2.0f, 0.65f, 45.0f, 50.0f, 50.0f, 150.0f),
+                                              ch ("Parede larga",   1.0f, 0.35f, 40.0f, 60.0f, 25.0f, 180.0f),
+                                              ch ("Quase nada",     1.0f, 0.25f, 22.0f, 28.0f, 20.0f, 250.0f),
+                                              ch ("Doze cordas",    1.0f, 1.10f, 18.0f, 70.0f, 0.0f, 300.0f),
+                                              ch ("Conjunto",       3.0f, 0.60f, 55.0f, 65.0f, 40.0f, 120.0f),
+                                              ch ("Debaixo de água", 2.0f, 2.80f, 85.0f, 80.0f, 65.0f, 80.0f) };
+    auto tr = [t] (const char* nome, float onda, float modo, float hz, float prof, float simetria, float dinamica)
+    {
+        return SomWah { t (nome), { { "trem_wave", onda }, { "trem_modo", modo }, { "trem_sync", 0.0f }, { "trem_rate", hz }, { "trem_depth", prof }, { "trem_simetria", simetria }, { "trem_dinamica", dinamica } } };
+    };
+    // 0 Normal, 1 Panorâmico, 2 Harmónico, 3 Válvulas, 4 Fotocélula.
+    static const std::vector<SomWah> tremolo { tr ("Amp antigo",   0.0f, 3.0f, 5.2f, 55.0f, 50.0f, 0.0f),
+                                               tr ("Surf",         1.0f, 0.0f, 7.4f, 75.0f, 50.0f, 0.0f),
+                                               tr ("Deserto",      0.0f, 4.0f, 2.6f, 80.0f, 55.0f, 0.0f),
+                                               tr ("Metralhadora", 2.0f, 0.0f, 9.0f, 100.0f, 50.0f, 0.0f),
+                                               tr ("Harmónico",    0.0f, 2.0f, 3.8f, 80.0f, 50.0f, 0.0f),
+                                               tr ("Pingue-pongue", 1.0f, 1.0f, 3.0f, 85.0f, 50.0f, 0.0f),
+                                               tr ("Respira",      0.0f, 0.0f, 4.4f, 70.0f, 45.0f, 70.0f) };
+    // 0 Hall, 1 Sala, 2 Ambiente, 3 Mola, 4 Plate, 5 Shimmer, 6 Catedral, 7 Cortada.
+    auto rv = [t] (const char* nome, float modo, float sala, float mistura, float antes, float tom, float duck, float mod, float graves)
+    {
+        return SomWah { t (nome), { { "reverb_mode", modo }, { "reverb_mode2", 0.0f }, { "reverb_size", sala }, { "reverb_mix", mistura }, { "reverb_predelay", antes }, { "reverb_tom", tom },
+                                    { "reverb_duck", duck }, { "reverb_mod", mod }, { "reverb_graves", graves }, { "reverb_width", 100.0f }, { "reverb_hold", 0.0f } } };
+    };
+    static const std::vector<SomWah> reverb { rv ("Palco",      0.0f, 50.0f, 22.0f, 20.0f, 48.0f, 20.0f, 50.0f, 40.0f),
+                                              rv ("Quarto",     1.0f, 32.0f, 20.0f,  0.0f, 50.0f,  0.0f, 30.0f, 45.0f),
+                                              rv ("Praia",      3.0f, 55.0f, 34.0f,  0.0f, 58.0f,  0.0f, 40.0f, 40.0f),
+                                              rv ("Placa",      4.0f, 55.0f, 26.0f, 25.0f, 60.0f, 15.0f, 45.0f, 40.0f),
+                                              rv ("Céu",        5.0f, 80.0f, 38.0f, 30.0f, 50.0f, 35.0f, 65.0f, 35.0f),
+                                              rv ("Pedra",      6.0f, 85.0f, 34.0f, 35.0f, 42.0f, 25.0f, 50.0f, 45.0f),
+                                              rv ("Anos 80",    7.0f, 50.0f, 34.0f,  0.0f, 55.0f,  0.0f, 40.0f, 45.0f) };
+    auto oc = [t] (const char* nome, float modo, float abaixo, float acima, float direto, float ataque, float desafina, float nudge)
+    {
+        return SomWah { t (nome), { { "oct_mode", modo }, { "oct_level", abaixo }, { "oct_up_mix", acima }, { "oct_dry", direto }, { "oct_ataque", ataque }, { "oct_detune", desafina }, { "oct_nudge", nudge } } };
+    };
+    static const std::vector<SomWah> octaver { oc ("Grave de sempre", 0.0f, 60.0f,  0.0f,  80.0f,   0.0f, 0.0f, 0.0f),
+                                               oc ("Baixista",        1.0f, 100.0f, 0.0f,   0.0f,   0.0f, 0.0f, 1.5f),
+                                               oc ("Doze cordas",     1.0f, 0.0f,  45.0f, 100.0f,   0.0f, 6.0f, 0.0f),
+                                               oc ("Órgão",           1.0f, 60.0f, 60.0f,  35.0f, 110.0f, 8.0f, 0.0f),
+                                               oc ("Violinos",        1.0f, 0.0f,  80.0f,  40.0f, 220.0f, 10.0f, 0.0f),
+                                               oc ("Muralha",         0.0f, 75.0f, 40.0f,  90.0f,   0.0f, 5.0f, -2.0f) };
+    static const std::vector<SomWah> nenhum;
+    return pedal == "PHASER" ? phaser : pedal == "UNIVIBE" ? univibe : pedal == "CHORUS" ? chorus : pedal == "TREMOLO" ? tremolo : pedal == "REVERB" ? reverb : pedal == "OCTAVER" ? octaver : nenhum;
+}
+void BactoneProcessor::aplicaSomDoPedal (const juce::String& pedal, int indice)
+{
+    const auto& sons = sonsDoPedal (pedal);
+    if (indice < 0 || indice >= (int) sons.size())
+        return;
+    for (const auto& [id, v] : sons[(size_t) indice].valores)
+        if (auto* p = params.getParameter (id))
+        {
+            p->beginChangeGesture();
+            p->setValueNotifyingHost (p->convertTo0to1 (v));
+            p->endChangeGesture();
+        }
+}
+int BactoneProcessor::somDoPedalAgora (const juce::String& pedal) const
+{
+    static const juce::StringArray deQuemToca { "phaser_estavel", "univibe_estavel", "univibe_level", "chorus_mix", "reverb_mix", "reverb_hold", "phaser_sync", "univibe_sync", "chorus_sync", "trem_sync" };
+    const auto& sons = sonsDoPedal (pedal);
+    for (int i = 0; i < (int) sons.size(); ++i)
+    {
+        bool este = true;
+        for (const auto& [id, v] : sons[(size_t) i].valores)
+            if (este && ! deQuemToca.contains (id))
+                este = std::abs (params.getParameter (id)->getValue() - params.getParameter (id)->convertTo0to1 (v)) < 0.004f;
+        if (este)
+            return i;
+    }
+    return -1;
+}
+bool BactoneProcessor::pedalDeOrigem (const juce::String& pedal) const
+{
+    const auto& sons = sonsDoPedal (pedal);
+    if (sons.empty())
+        return false;
+    for (const auto& [id, v] : sons.front().valores)
+        if (std::abs (params.getParameter (id)->getValue() - params.getParameter (id)->getDefaultValue()) > 0.004f)
+            return false;
+    return true;
+}
+const char* BactoneProcessor::estavelDoPedal (const juce::String& pedal)
+{
+    return pedal == "PHASER" ? "phaser_estavel" : pedal == "UNIVIBE" ? "univibe_estavel" : nullptr;
+}
+
 // (v1.25) Os sons prontos do Arpeggiator: o padrão, o som e o desenho dos passos. O Tom, a Mistura, o Nível e a Posição são de quem toca.
 const std::vector<BactoneProcessor::SomWah>& BactoneProcessor::sonsArp()
 {
@@ -4250,7 +4391,7 @@ const std::vector<BactoneProcessor::SomWah>& BactoneProcessor::sonsSynth()
 }
 // (v1.26) Um som do Synth polifónico: põe o som e os botões a meio (o que o som traz). A Mistura e a Posição são de quem toca.
 static constexpr std::pair<const char*, float> botoesDoPoli[] { { "synth_brilho", 5.0f }, { "synth_attack", 0.0f }, { "synth_larga", 5.0f }, { "synth_espaco", 5.0f },
-                                                                { "synth_sustain", 80.0f }, { "synth_oitava", 1.0f }, { "synth_novo", 1.0f } };
+                                                                { "synth_sustain", 80.0f }, { "synth_oitava", 1.0f }, { "synth_cresce", 0.0f }, { "synth_novo", 1.0f } };
 void BactoneProcessor::aplicaSomPoli (int indice)
 {
     if (indice < 0 || indice >= sonsPoliNomes.size())
@@ -4929,6 +5070,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         s.sustentacao = rawParam ("synth_sustain")->load() * 0.01f;
         s.espaco = rawParam ("synth_espaco")->load();
         s.oitava = juce::jlimit (0, 2, (int) rawParam ("synth_oitava")->load()) - 1;
+        s.toque = rawParam ("synth_toque")->load();
+        s.cresce = rawParam ("synth_cresce")->load();
         s.leve = getSynthLeve();
         const MedeParte mede (*this, parteSynth);
         synthOut.setSize (2, numSamples, false, false, true);
@@ -5330,19 +5473,25 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
             }
             case pPhaser:   // (v0.36: no loop, antes do chorus; até à v0.35, o último em frente)
                 currentPhaserHz = movimentoHz ("phaser_sync", "phaser_rate", hostBpmNow);
+                estavelPhaser.antes (mono.getChannelPointer (0), numSamples, rawParam ("phaser_on")->load() > 0.5f && rawParam ("phaser_estavel")->load() > 0.5f,
+                                     noLoop && numOut >= 2 ? chorusSide.getReadPointer (0) : nullptr);
                 phaser.process (mono.getChannelPointer (0), noLoop && numOut >= 2 ? chorusSide.getWritePointer (0) : nullptr, numSamples, rawParam ("phaser_on")->load() > 0.5f,
                                 currentPhaserHz.load(), rawParam ("phaser_depth")->load() * 0.01f,
                                 rawParam ("phaser_fb")->load() * 0.01f,
                                 fx::Phaser::opcoesAndares[(size_t) juce::jlimit (0, 3, (int) rawParam ("phaser_andares")->load())],
                                 rawParam ("phaser_centro")->load(), rawParam ("phaser_largura")->load() * 0.01f, rawParam ("phaser_cor")->load() * 0.01f,
                                 (int) rawParam ("phaser_modo")->load());
+                estavelPhaser.depois (mono.getChannelPointer (0), numSamples, 0.0f, noLoop && numOut >= 2 ? chorusSide.getWritePointer (0) : nullptr);
                 break;
             case pUnivibe:   // a seguir ao Phaser (v0.25)
                 currentUnivibeHz = movimentoHz ("univibe_sync", "univibe_rate", hostBpmNow);
+                estavelUnivibe.antes (mono.getChannelPointer (0), numSamples, rawParam ("univibe_on")->load() > 0.5f && rawParam ("univibe_estavel")->load() > 0.5f,
+                                      noLoop && numOut >= 2 ? chorusSide.getReadPointer (0) : nullptr);
                 univibe.process (mono.getChannelPointer (0), noLoop && numOut >= 2 ? chorusSide.getWritePointer (0) : nullptr, numSamples, rawParam ("univibe_on")->load() > 0.5f,
                                  (int) rawParam ("univibe_mode")->load(), currentUnivibeHz.load(),
                                  rawParam ("univibe_depth")->load() * 0.01f, rawParam ("univibe_level")->load(), rawParam ("univibe_largura")->load() * 0.01f, rawParam ("univibe_cor")->load() * 0.01f,
                                  (int) rawParam ("univibe_modelo")->load());
+                estavelUnivibe.depois (mono.getChannelPointer (0), numSamples, juce::Decibels::gainToDecibels (fx::Univibe::levelGain (rawParam ("univibe_level")->load())), noLoop && numOut >= 2 ? chorusSide.getWritePointer (0) : nullptr);
                 break;
             case pAutoWah:   // v0.34
             {

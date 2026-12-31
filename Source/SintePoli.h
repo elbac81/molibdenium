@@ -28,6 +28,8 @@ namespace synth
             float sustentacao = 0.8f;   // 0..1: 0 morre com a corda, 1 fica
             float espaco = 5.0f;        // 0..10 (5: o do som)
             int oitava = 0;             // -1, 0, 1
+            float toque = 5.0f;         // 0..10: quanto a força da palhetada muda o som (5: o do som; 0: sempre igual)
+            float cresce = 0.0f;        // 0..10: o som abre-se e ganha vibrato enquanto a nota dura
             int leve = 0;               // 0 tudo; 1 e 2 poupam o processador (menos osciladores por nota e menos vozes), só nas notas que começam
         };
         static int numSons();
@@ -84,7 +86,7 @@ namespace synth
             float faseSub = 0.0f, m1 = 0.0f, m2 = 0.0f, razao = 0.0f;
             double lfo = 0.0;
             float env = 0.0f, envF = 0.0f, envM = 1.0f, volume = 1.0f, volumeSoa = 0.7f;
-            float G = 0.1f, g = 0.1f, k = 0.0f, inv = 1.0f;
+            float G = 0.1f, g = 0.1f, k = 0.0f, inv = 1.0f, florido = 0.0f;   // florido: o Crescer, 0 a 1
             int etapa = 0, etapaF = 0;
             std::array<float, 4> esq {}, dir {};
             std::array<std::array<float, 2>, 6> formantes {};

@@ -1088,15 +1088,18 @@ namespace fx
     {
     public:
         void prepare (double sampleRate, float seguraS, float ganhoS, float maximoDb, float energiaS = 0.4f);   // energiaS: o tempo em que se mede
-        void reset() { entra = sai = {}; ganhoAgora = 1.0f; }
+        void reset() { entra = sai = entraD = saiD = {}; ganhoAgora = 1.0f; }
         float ganho()   // o de agora, a cada amostra
         {
             // Só com som que se ouça: no silêncio o ganho fica onde estava.
-            if (entra.forte > 1.0e-8f && sai.forte > 1.0e-10f)
-                ganhoAgora += kGanho * (juce::jlimit (1.0f / maximo, maximo, std::sqrt (entra.forte / sai.forte)) - ganhoAgora);
+            // (v1.27: com o estéreo contam os dois lados; em mono os da direita estão a zero)
+            const float e = entra.forte + entraD.forte, s = sai.forte + saiD.forte;
+            if (e > 1.0e-8f && s > 1.0e-10f)
+                ganhoAgora += kGanho * (juce::jlimit (1.0f / maximo, maximo, std::sqrt (e / s)) - ganhoAgora);
             return ganhoAgora;
         }
         void ouve (float entrada, float saida) { pesa (entra, entrada); pesa (sai, saida); }
+        void ouveDireita (float entrada, float saida) { pesa (entraD, entrada); pesa (saiD, saida); }
 
     private:
         struct Ouvido { float hp = 0.0f, hpAntes = 0.0f, alto = 0.0f, altoAntes = 0.0f, energia = 0.0f, forte = 0.0f; };
@@ -1110,7 +1113,7 @@ namespace fx
             o.energia += kEnergia * (y * y - o.energia);
             o.forte = juce::jmax (o.energia, o.forte * kSegura);
         }
-        Ouvido entra, sai;
+        Ouvido entra, sai, entraD, saiD;
         float cHp = 0.0f, cAlto = 0.0f, kEnergia = 0.0f, kGanho = 0.0f, kSegura = 0.0f, maximo = 1.0f, ganhoAgora = 1.0f;
     };
 
