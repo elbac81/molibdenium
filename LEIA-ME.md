@@ -9,7 +9,7 @@ mandou tirar primeiro o som («Não quero lá isso») e depois a página toda (�
 `distribuir/site/try/`, o botão e a ligação da página inicial, a entrada do sitemap e o gerador `distribuir/try/gerar.py`. Está tudo no
 histórico do git. Ficam no programa de testes as opções que ele usava (`--mapa`, `--faixas`, `--beta`). **Não voltar a propor.**
 
-## Novidades da v1.26 (por lançar)
+## Novidades da v1.26 (lançada a 31/12/2026)
 
 - **Synth polifónico** (pedido do utilizador, 30/12: «quero um synth muito melhor do que este»). `OuvidoCordas`: uma rede de 17 442 pesos, treinada por nós
   com o GuitarSet (CC BY 4.0; ver `treino/ouvido`), diz que notas soam, em acordes também: 94 % certas e 10 % a mais num guitarrista que nunca ouviu, ~41 ms.
