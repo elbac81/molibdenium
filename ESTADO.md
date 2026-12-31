@@ -27,6 +27,15 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 - **Fica como está**: o tamanho dos botões da gaveta (todos iguais), os medidores IN e OUT dos lados, a fila dos patches, e **os knobs atuais** (recusou os de bico).
 - **Por fechar: os amps.** Clean, Crunch e Lead terão cada um o seu. No simulador, por ele ver: castanho e creme, preto e dourado, aço e vermelho.
 - Não passar nada ao programa antes de ele fechar os amps e dizer para avançar.
+- **Análise crítica e quatro alternativas** (pedido dele, 31/12: «dá-me 4 alternativas… análise crítica do flow, do trabalho, dos pedais»; o simulador
+  de antes fica como está): artifact https://claude.ai/artifact/YMLDCqr46EZijSRphEwSu3, com o código e o resumo em `docs/ui/interface-2026-12/`
+  (cópias dos dois artifacts, para a outra conta). 18 achados com provas (código da 1.27 e capturas do `BactoneTeste`) e A Foco, B Pedaleira,
+  C Três ecrãs, D Rack. Recomendei: primeiro o que é comum às quatro (a mesma arrumação em todas as gavetas, cada pedal onde soa, botões à vista
+  para o que hoje é segurar, palco novo), a C como estrutura e a A dentro do ecrã Sound. **À espera da escolha dele.**
+- **Achados no código que não dependem do desenho** (por decidir com ele; nada mexido): o painel que tinha o ganho de entrada, o Tight, «Loop antes
+  da coluna» e «Botões por canal» ficou sem entrada no ecrã desde a v0.81; as setas ← →, o Ctrl+S e o Program Change ainda falam com os presets
+  e não com os patches; o Looper diz «at the end of the chain» e «after the amp» na mesma gaveta; a letra do atalho de cada pedal (`keyHint`)
+  guarda-se e nunca se desenha; o medidor OUT nunca fica vermelho.
 
 ## A seguir
 
