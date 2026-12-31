@@ -5,6 +5,7 @@
 #include <atomic>
 #include <vector>
 #include "SomArpejo.h"
+#include "SintePoli.h"
 #include "FftRapida.h"
 
 // Arpejador: ouve a guitarra, mede o andamento por alguns ataques (2 a 8, 3 por omissão), identifica o acorde
@@ -148,6 +149,8 @@ namespace arp
             float swing = 0.0f;      // 0..1: atrasa as notas pares até 1/3 do passo (shuffle de tercina)
             float gate = 0.8f;       // duração de cada nota, em fração do passo (0,1 a 1)
             int wave = 0;            // som (SomArpejo::Som): pluck, quadrada, dente de serra, sino, pad, baixo, órgão, lead
+            int poli = -1;           // (v1.27) um dos sons do Synth polifónico (SintePoli), em vez do 'wave'; -1: nenhum
+            int leve = 0;            // o degrau de poupança dele
             float tone = 6.0f;       // brilho do som (0..10)
             float synthGain = 0.3f;
             double hostBpm = 0.0;    // > 0: segue o andamento do anfitrião
@@ -275,6 +278,11 @@ namespace arp
 
         // (v0.84) O sintetizador: polifónico e em estéreo (SomArpejo.h).
         SomArpejo som;
+        // (v1.27) Os sons do Synth, tocados à mão. O ganho iguala-os ao Pluck de sempre (medido, ver o ganhoPoli).
+        synth::SintePoli poli;
+        int somPoli = -1, somPoliSoa = 0;
+        static float ganhoPoli (int som);
+        void rendePoli (float* out, float* outDir, int de, int ate, const Settings& settings);
 
         // Para a interface.
         std::atomic<int> uiState { 0 }, uiAttacks { 0 }, uiAttacksNeeded { 3 }, uiSource { 0 }, uiRoot { -1 }, uiType { -1 }, uiBass { -1 }, uiNumNotes { 0 };

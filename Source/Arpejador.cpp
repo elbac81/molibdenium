@@ -493,6 +493,8 @@ void Arpeggiator::prepare (double sampleRate, int)
     ultimoAtaque = -1;
     candidato = {};
     som.prepare (sampleRate);
+    poli.prepare (sampleRate, true);
+    somPoli = -1;
     for (auto& pd : pendentes)
         pd.ativa = false;
     state = State::off;
@@ -844,7 +846,10 @@ void Arpeggiator::toca (int offset, juce::MidiBuffer& midiOut, int note, float g
     midiOut.addEvent (juce::MidiMessage::noteOn (midiChannel, note, (juce::uint8) vel), offset);
     midiNoteOn = note;
     midiNoteOffAt = now + offset + length;
-    som.nota (note, ganho, length);
+    if (somPoli >= 0)
+        poli.nota (note, 0.62f * ganho, length);
+    else
+        som.nota (note, ganho, length);
 }
 
 void Arpeggiator::startStep (int offset, juce::MidiBuffer& midiOut, float)
@@ -897,6 +902,44 @@ void Arpeggiator::startStep (int offset, juce::MidiBuffer& midiOut, float)
     }
 }
 
+void Arpeggiator::rendePoli (float* out, float* outDir, int de, int ate, const Settings& settings)
+{
+    synth::SintePoli::Ajustes a;
+    a.som = somPoliSoa;
+    a.brilho = juce::jlimit (0.0f, 10.0f, settings.tone - 1.0f);   // (o Tom a 6, o de origem, é o som como foi feito)
+    a.leve = settings.leve;
+    const float g = settings.synthGain * ganhoPoli (somPoliSoa);
+    float e[64], d[64];
+    while (de < ate && poli.aSoar())
+    {
+        const int n = juce::jmin (64, ate - de);
+        poli.process (nullptr, e, d, n, a);
+        for (int i = 0; i < n; ++i)
+        {
+            if (outDir != nullptr)
+            {
+                out[de + i] += g * e[i];
+                outDir[de + i] += g * d[i];
+            }
+            else
+                out[de + i] += 0.5f * g * (e[i] + d[i]);
+        }
+        de += n;
+    }
+}
+
+float Arpeggiator::ganhoPoli (int som)
+{
+    // Em dB, pela ordem dos sons do SintePoli: o que falta a cada um para um arpejo ficar ao volume do Pluck (colcheias e semicolcheias a 100, em média).
+    static constexpr float dB[] {
+        10.9f, 8.8f, 10.0f, 9.9f, 11.6f, 7.4f, 10.5f, 9.8f, 11.8f, 12.1f, 12.4f, 10.5f,
+        7.7f, 7.7f, 9.6f, 9.8f, 7.6f, 11.8f, 12.4f, 11.5f, 6.6f, 10.2f, 9.1f, 8.3f,
+        7.7f, 9.3f, 7.6f, 8.4f, 7.4f, 6.8f, 11.5f, 7.2f, 6.4f, 6.4f, 5.8f, 10.6f,
+        11.3f, 11.9f, 11.7f, 11.8f, 4.1f, 3.9f, 3.7f, 2.2f, 4.6f, -0.7f
+    };
+    return juce::Decibels::decibelsToGain (som >= 0 && som < (int) std::size (dB) ? dB[som] : 0.0f);
+}
+
 void Arpeggiator::stopNotes (juce::MidiBuffer& midiOut, int offset)
 {
     if (midiNoteOn >= 0)
@@ -922,6 +965,9 @@ void Arpeggiator::process (const float* in, float* out, float* outDir, int numSa
     gate = juce::jlimit (0.1f, 1.0f, settings.gate);
     wave = juce::jlimit (0, SomArpejo::numSons - 1, settings.wave);
     som.ajusta (wave, settings.tone);
+    somPoli = juce::jlimit (-1, synth::SintePoli::numSons() - 1, settings.poli);
+    if (somPoli >= 0)
+        somPoliSoa = somPoli;
     attacksNeeded = juce::jlimit (2, maxAttacks, settings.attacksNeeded);
     if (numAttacks >= attacksNeeded && state != State::playing)
         numAttacks = 0;   // passou a precisar de menos ataques a meio da contagem: recomeça
@@ -944,6 +990,7 @@ void Arpeggiator::process (const float* in, float* out, float* outDir, int numSa
     {
         stopNotes (midiOut, 0);
         som.larga();
+        poli.larga();
         for (auto& pd : pendentes)
             pd.ativa = false;
         state = State::off;
@@ -970,7 +1017,7 @@ void Arpeggiator::process (const float* in, float* out, float* outDir, int numSa
         source = TempoSource::tap;
     }
 
-    int tapIndex = 0;
+    int tapIndex = 0, poliFeito = 0;
     for (int i = 0; i < numSamples; ++i)
     {
         const juce::int64 t = now + i;
@@ -1018,6 +1065,8 @@ void Arpeggiator::process (const float* in, float* out, float* outDir, int numSa
             if (pd.ativa && t >= pd.quando)
             {
                 pd.ativa = false;
+                rendePoli (out, outDir, poliFeito, i, settings);   // (até aqui ainda não havia esta nota)
+                poliFeito = i;
                 if (state == State::playing)
                     toca (i, midiOut, pd.nota, pd.ganho, pd.duracao);
             }
@@ -1037,6 +1086,8 @@ void Arpeggiator::process (const float* in, float* out, float* outDir, int numSa
         const double swingDelay = oddStep ? swing * stepLength / 3.0 : 0.0;
         if (state == State::playing && (double) t >= nextStep + swingDelay)
         {
+            rendePoli (out, outDir, poliFeito, i, settings);
+            poliFeito = i;
             if (chord.isValid())
                 startStep (i, midiOut, settings.synthGain);
             nextStep += stepLength;   // o andamento pode ter mudado neste bloco
@@ -1058,6 +1109,7 @@ void Arpeggiator::process (const float* in, float* out, float* outDir, int numSa
                 out[i] += 0.5f * (l + r) * g;
         }
     }
+    rendePoli (out, outDir, poliFeito, numSamples, settings);
 
     // Batidas para lá do fim do bloco contam na última amostra.
     for (; tapIndex < numPendingTaps; ++tapIndex)
