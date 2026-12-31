@@ -12,7 +12,8 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   rodapé sem o «Guitar» (é o mesmo parâmetro `saida` do Output), amp desenhado como mini head e coluna como móvel, mais pequenos e com espaço vazio à volta.
 - O outboard leva «OUTBOARD GEAR» na vertical, como «IN FRONT» e «IN THE LOOP»; os pedais em frente e no loop mais pequenos (68 px de alto, ~226 de largo).
 - **Cabeçalho inteiro**: a barra de cima de ponta a ponta, por cima dos medidores, mais escura, com linha por baixo e zonas separadas por traços em vez de caixas.
-- **Fica como está**: a gaveta (todos os botões do mesmo tamanho), os medidores IN e OUT dos lados, a fila dos patches, e **os knobs atuais** (recusou os de bico).
+- **Painel de baixo (a gaveta)** mais baixo (168 px em vez de 210) e arrumado: botões juntos por função, com um título pequeno por grupo, encostados à esquerda; a altura que sobra é espaço entre as filas.
+- **Fica como está**: o tamanho dos botões da gaveta (todos iguais), os medidores IN e OUT dos lados, a fila dos patches, e **os knobs atuais** (recusou os de bico).
 - **Por fechar: os amps.** Clean, Crunch e Lead terão cada um o seu. No simulador, por ele ver: castanho e creme, preto e dourado, aço e vermelho.
 - Não passar nada ao programa antes de ele fechar os amps e dizer para avançar.
 
