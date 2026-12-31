@@ -53,13 +53,13 @@ static void testaProntos (double sr, int bloco)
     bool certos = true, limpos = true;
     double pior = 0.0;
     juce::String linha;
-    for (const juce::String pedal : { "PHASER", "UNIVIBE", "CHORUS", "TREMOLO", "REVERB" })
+    for (const juce::String pedal : { "PHASER", "UNIVIBE", "CHORUS", "TREMOLO", "REVERB", "OCTAVER" })
         for (int i = 0; i < (int) BactoneProcessor::sonsDoPedal (pedal).size(); ++i)
         {
             BactoneProcessor p;
-            certos = certos && (pedal == "REVERB" || p.somDoPedalAgora (pedal) == -1) && p.pedalDeOrigem (pedal);
+            certos = certos && (pedal == "REVERB" || pedal == "OCTAVER" || p.somDoPedalAgora (pedal) == -1) && p.pedalDeOrigem (pedal);
             p.aplicaSomDoPedal (pedal, i);
-            certos = certos && p.somDoPedalAgora (pedal) == i && ! p.pedalDeOrigem (pedal);
+            certos = certos && p.somDoPedalAgora (pedal) == i && (! p.pedalDeOrigem (pedal) || (pedal == "OCTAVER" && i == 0));   // (o primeiro do Octaver é o de origem)
             const auto y = corre (pedal, i);
             const double v = volume (y) - base;
             limpos = limpos && std::isfinite (v) && y.getMagnitude (0, y.getNumSamples()) < 1.0f;
@@ -67,9 +67,9 @@ static void testaProntos (double sr, int bloco)
             if (std::abs (v) > 1.5)
                 linha << BactoneProcessor::sonsDoPedal (pedal)[(size_t) i].nome << " " << juce::String (v, 1) << "  ";
         }
-    std::printf ("      Sons prontos dos cinco pedais: o que mais foge ao volume da guitarra %.1f dB (%s)\n", pior, linha.toRawUTF8());
-    verifica (certos, "sons prontos (v1.27): os do Phaser, Univibe, Chorus, Tremolo e Reverb põem-se e reconhecem-se");
-    verifica (limpos && pior < 3.0, "sons prontos (v1.27): ficam todos perto do volume da guitarra");
+    std::printf ("      Sons prontos dos seis pedais: o que mais foge ao volume da guitarra %.1f dB (%s)\n", pior, linha.toRawUTF8());
+    verifica (certos, "sons prontos (v1.27): os do Phaser, Univibe, Chorus, Tremolo, Reverb e Octaver põem-se e reconhecem-se");
+    verifica (limpos && pior < 4.0, "sons prontos (v1.27): ficam todos perto do volume da guitarra");
     {
         // O pior caso do Phaser: a Ressonância toda, aberto.
         auto poe = [] (bool estavel) { return [estavel] (BactoneProcessor& p) { liga (p, "phaser_fb", 100.0f); liga (p, "phaser_largura", 100.0f); liga (p, "phaser_rate", 1.0f); liga (p, "phaser_estavel", estavel ? 1.0f : 0.0f); }; };

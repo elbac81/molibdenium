@@ -1081,6 +1081,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (knob ("synth_brilho", "Sintetizador Brilho", 5.0f));
     layout.add (knob ("synth_larga", "Sintetizador Largada", 5.0f));
     layout.add (knob ("synth_espaco", juce::String::fromUTF8 ("Sintetizador Espaço").toRawUTF8(), 5.0f));
+    layout.add (knob ("synth_toque", "Sintetizador Toque", 5.0f));     // v1.27
+    layout.add (knob ("synth_cresce", "Sintetizador Crescer", 0.0f));
     layout.add (choice ("synth_oitava", "Sintetizador Oitava", synthOitavaNames, 1));
     layout.add (toggle ("synth_polos", "Sintetizador 24 dB", false));
     // v1.25: a Sustentação, o Sub e a Queda do filtro (a zero, o som de sempre).
@@ -4164,8 +4166,18 @@ const std::vector<BactoneProcessor::SomWah>& BactoneProcessor::sonsDoPedal (cons
                                               rv ("Céu",        5.0f, 80.0f, 38.0f, 30.0f, 50.0f, 35.0f, 65.0f, 35.0f),
                                               rv ("Pedra",      6.0f, 85.0f, 34.0f, 35.0f, 42.0f, 25.0f, 50.0f, 45.0f),
                                               rv ("Anos 80",    7.0f, 50.0f, 34.0f,  0.0f, 55.0f,  0.0f, 40.0f, 45.0f) };
+    auto oc = [t] (const char* nome, float modo, float abaixo, float acima, float direto, float ataque, float desafina, float nudge)
+    {
+        return SomWah { t (nome), { { "oct_mode", modo }, { "oct_level", abaixo }, { "oct_up_mix", acima }, { "oct_dry", direto }, { "oct_ataque", ataque }, { "oct_detune", desafina }, { "oct_nudge", nudge } } };
+    };
+    static const std::vector<SomWah> octaver { oc ("Grave de sempre", 0.0f, 60.0f,  0.0f,  80.0f,   0.0f, 0.0f, 0.0f),
+                                               oc ("Baixista",        1.0f, 100.0f, 0.0f,   0.0f,   0.0f, 0.0f, 1.5f),
+                                               oc ("Doze cordas",     1.0f, 0.0f,  45.0f, 100.0f,   0.0f, 6.0f, 0.0f),
+                                               oc ("Órgão",           1.0f, 60.0f, 60.0f,  35.0f, 110.0f, 8.0f, 0.0f),
+                                               oc ("Violinos",        1.0f, 0.0f,  80.0f,  40.0f, 220.0f, 10.0f, 0.0f),
+                                               oc ("Muralha",         0.0f, 75.0f, 40.0f,  90.0f,   0.0f, 5.0f, -2.0f) };
     static const std::vector<SomWah> nenhum;
-    return pedal == "PHASER" ? phaser : pedal == "UNIVIBE" ? univibe : pedal == "CHORUS" ? chorus : pedal == "TREMOLO" ? tremolo : pedal == "REVERB" ? reverb : nenhum;
+    return pedal == "PHASER" ? phaser : pedal == "UNIVIBE" ? univibe : pedal == "CHORUS" ? chorus : pedal == "TREMOLO" ? tremolo : pedal == "REVERB" ? reverb : pedal == "OCTAVER" ? octaver : nenhum;
 }
 void BactoneProcessor::aplicaSomDoPedal (const juce::String& pedal, int indice)
 {
@@ -4379,7 +4391,7 @@ const std::vector<BactoneProcessor::SomWah>& BactoneProcessor::sonsSynth()
 }
 // (v1.26) Um som do Synth polifónico: põe o som e os botões a meio (o que o som traz). A Mistura e a Posição são de quem toca.
 static constexpr std::pair<const char*, float> botoesDoPoli[] { { "synth_brilho", 5.0f }, { "synth_attack", 0.0f }, { "synth_larga", 5.0f }, { "synth_espaco", 5.0f },
-                                                                { "synth_sustain", 80.0f }, { "synth_oitava", 1.0f }, { "synth_novo", 1.0f } };
+                                                                { "synth_sustain", 80.0f }, { "synth_oitava", 1.0f }, { "synth_cresce", 0.0f }, { "synth_novo", 1.0f } };
 void BactoneProcessor::aplicaSomPoli (int indice)
 {
     if (indice < 0 || indice >= sonsPoliNomes.size())
@@ -5058,6 +5070,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         s.sustentacao = rawParam ("synth_sustain")->load() * 0.01f;
         s.espaco = rawParam ("synth_espaco")->load();
         s.oitava = juce::jlimit (0, 2, (int) rawParam ("synth_oitava")->load()) - 1;
+        s.toque = rawParam ("synth_toque")->load();
+        s.cresce = rawParam ("synth_cresce")->load();
         s.leve = getSynthLeve();
         const MedeParte mede (*this, parteSynth);
         synthOut.setSize (2, numSamples, false, false, true);

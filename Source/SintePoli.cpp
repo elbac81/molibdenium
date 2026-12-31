@@ -592,7 +592,9 @@ void SintePoli::atribui (const Receita& r, const Ajustes& a)
     const auto& soa = ouvido.aSoar();
     const auto& novo = ouvido.aComecar();
     constexpr int n = OuvidoCordas::numNotas;
-    const float forcaDaPalheta = juce::jlimit (0.15f, 1.0f, std::pow (6.0f * guitarraEnv, 0.5f));
+    // (o Toque estica ou encolhe a diferença entre uma palhetada fraca e uma forte, à volta de uma média)
+    const float forcaCrua = juce::jlimit (0.15f, 1.0f, std::pow (6.0f * guitarraEnv, 0.5f));
+    const float forcaDaPalheta = juce::jlimit (0.05f, 1.3f, 0.62f + (forcaCrua - 0.62f) * 0.2f * a.toque);
     const bool calado = guitarraEnv < 0.0012f;
     const int passo = juce::jlimit (0, 2, a.leve) == 2 ? 2 : 1;   // (as tramas que passaram desde a última vez)
     // Que notas estão ligadas (com histerese), e quais acabaram de ser tocadas.
@@ -725,7 +727,9 @@ void SintePoli::acerta (Voz& v, VozCamada& c, const Camada& m, const Ajustes& a)
     const float T = (float) (1.0 / rate);
     c.lfo += 16.0 * m.lfoHz / rate;
     const float quando = juce::jmin (1.0f, (float) v.idade * 16.0f * T / juce::jmax (0.02f, m.lfoEntra)), onda = quando * quando * seno (c.lfo);
-    const float base = v.hz * std::exp2 (m.semitons / 12.0f + (m.lfoTom * onda + v.deriva) / 1200.0f);
+    // (v1.27) O Crescer: a nota abre-se em ~2 s, com um pouco de vibrato.
+    const float florido = a.cresce > 0.0f ? 0.1f * a.cresce * (1.0f - std::exp (-(float) v.idade * 16.0f * T / 1.2f)) : 0.0f;
+    const float base = v.hz * std::exp2 (m.semitons / 12.0f + ((m.lfoTom + 9.0f * florido) * onda + v.deriva) / 1200.0f);
     const int uni = juce::jlimit (1, v.tetoUni, m.uni);
     for (int j = 0; j < uni; ++j)
     {
@@ -738,7 +742,9 @@ void SintePoli::acerta (Voz& v, VozCamada& c, const Camada& m, const Ajustes& a)
         c.pe[(size_t) j] = std::cos (th);
         c.pd[(size_t) j] = std::sin (th);
     }
-    const float brilho = (a.brilho - 5.0f) * 0.45f;
+    // (acima do meio, o Toque abre e fecha também o filtro com a força)
+    const float doToque = juce::jmax (0.0f, a.toque - 5.0f) * 0.4f * (v.vel - 0.62f);
+    const float brilho = (a.brilho - 5.0f) * 0.45f + 1.8f * florido + doToque;
     if (m.filtro != aberto)
     {
         const float oitavas = brilho + m.env * c.envF * (1.0f - 0.45f * juce::jmin (1.0f, m.velFiltro)) + m.velFiltro * (v.vel - 0.6f) * 1.2f * (0.3f + 0.7f * c.envF) + m.lfoFiltro * onda;
@@ -762,7 +768,8 @@ void SintePoli::acerta (Voz& v, VozCamada& c, const Camada& m, const Ajustes& a)
         c.atraso = (float) (rate / base) - (1.0f - fecha) / fecha;
         c.perda = std::pow (0.001f, 1.0f / juce::jmax (1.0f, base * juce::jmax (0.05f, m.p2 * std::pow (220.0f / v.hz, 0.35f) * (v.solta ? 0.25f * std::exp2 (0.6f * (a.larga - 5.0f)) : 1.0f))));
     }
-    c.volume = m.nivel * (1.0f - m.vel + m.vel * v.vel) * (1.0f + m.lfoVolume * (onda - quando));
+    c.volume = m.nivel * (1.0f - m.vel + m.vel * v.vel) * (1.0f + m.lfoVolume * (onda - quando)) * (1.0f + 0.35f * florido);
+    c.florido = florido + 0.55f * doToque;
 }
 
 bool SintePoli::tocaCamada (Voz& v, int qual, const Camada& m, const Ajustes& a, int n, float* e, float* d)
@@ -872,7 +879,7 @@ bool SintePoli::tocaCamada (Voz& v, int qual, const Camada& m, const Ajustes& a,
             {
                 auto& mod = j == 0 ? c.m1 : c.m2;
                 const float dtM = juce::jmin (0.45f, m.p1 * c.dt[j]);
-                const float indice = 0.31831f * m.p2 * std::exp2 ((a.brilho - 5.0f) * 0.35f) * (0.25f + 0.75f * c.envM) * (1.0f - 0.5f * juce::jmin (1.0f, m.velFiltro) + 0.7f * m.velFiltro * v.vel)
+                const float indice = 0.31831f * m.p2 * std::exp2 ((a.brilho - 5.0f) * 0.35f + 1.2f * c.florido) * (0.25f + 0.75f * c.envM) * (1.0f - 0.5f * juce::jmin (1.0f, m.velFiltro) + 0.7f * m.velFiltro * v.vel)
                                      * juce::jmin (1.0f, 0.12f / juce::jmax (0.001f, dtM));
                 const float de = c.indice[j] < 0.0f ? indice : c.indice[j], sobe = (indice - de) / (float) n;
                 c.indice[j] = indice;
@@ -887,7 +894,7 @@ bool SintePoli::tocaCamada (Voz& v, int qual, const Camada& m, const Ajustes& a,
         {
             // Dois pares: o corpo (1:1) e o brilho (razão alta), com o segundo a cair depressa.
             const float dtM = juce::jmin (0.45f, m.p1 * c.dt[0]), dt2 = c.dt[0] * 1.0007f, corpo = 0.2f * c.env;
-            const float indice = 0.32f * m.p2 * std::exp2 ((a.brilho - 5.0f) * 0.35f) * c.envM * (0.4f + 0.9f * v.vel) * juce::jmin (1.0f, 0.12f / juce::jmax (0.001f, dtM));
+            const float indice = 0.32f * m.p2 * std::exp2 ((a.brilho - 5.0f) * 0.35f + 1.2f * c.florido) * c.envM * (0.4f + 0.9f * v.vel) * juce::jmin (1.0f, 0.12f / juce::jmax (0.001f, dtM));
             const float de = c.indice[0] < 0.0f ? indice : c.indice[0], sobe = (indice - de) / (float) n;
             c.indice[0] = indice;
             for (int i = 0; i < fatia; ++i)

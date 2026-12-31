@@ -375,6 +375,7 @@ namespace
         { "Conjunto", "String ensemble" }, { "Debaixo de água", "Underwater" }, { "Amp antigo", "Old amp" }, { "Surf", "Surf" }, { "Deserto", "Desert" },
         { "Metralhadora", "Machine gun" }, { "Pingue-pongue", "Ping-pong" }, { "Respira", "Breathing" }, { "Quarto", "Room" }, { "Praia", "Beach" },
         { "Placa", "Plate" }, { "Céu", "Sky" }, { "Pedra", "Stone" }, { "Anos 80", "80s gate" }, { "Sons prontos", "Ready sounds" },
+        { "Grave de sempre", "Classic low" }, { "Baixista", "Bass player" }, { "Violinos", "Violins" }, { "Toque", "Touch" }, { "Crescer", "Bloom" },
         { "Estrelas", "Stars" }, { "Estádio", "Stadium" }, { "Barroco", "Baroque" }, { "Dança", "Dance" }, { "Serenata", "Serenade" }, { "Ácido", "Acid" }, { "Clássicos", "Classics" },
         { "Cascata", "Cascade" }, { "Caixa de música", "Music box" }, { "Pulsar", "Pulse" }, { "Baixo vivo", "Live bass" }, { "Nuvem", "Cloud" }, { "Consola", "Console" },
         { "Dedilhado", "Pluck" }, { "Muralha", "Wall" }, { "Sustentação", "Sustain" }, { "Queda", "Decay" }, { "Sub", "Sub" },
@@ -928,7 +929,7 @@ namespace
         { "Arpejo Passo 15", "Arpeggiator Step 15" },
         { "Arpejo Passo 16", "Arpeggiator Step 16" },
         { "Arpejo Duração", "Arpeggiator Length" }, { "Arpejo Som", "Arpeggiator Sound" }, { "Arpejo Som do Synth", "Arpeggiator Synth Sound" },
-        { "Phaser Volume estável", "Phaser Steady volume" }, { "Univibe Volume estável", "Univibe Steady volume" }, { "Arpejo Tom", "Arpeggiator Tone" },
+        { "Phaser Volume estável", "Phaser Steady volume" }, { "Sintetizador Toque", "Synth Touch" }, { "Sintetizador Crescer", "Synth Bloom" }, { "Univibe Volume estável", "Univibe Steady volume" }, { "Arpejo Tom", "Arpeggiator Tone" },
         // v0.34
         { "Flanger", "Flanger" }, { "Flanger Velocidade", "Flanger Rate" }, { "Flanger Atraso", "Flanger Delay" },
         { "Flanger Profundidade", "Flanger Depth" }, { "Flanger Realimentação", "Flanger Feedback" },

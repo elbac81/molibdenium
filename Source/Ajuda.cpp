@@ -490,6 +490,8 @@ namespace
             { "synth_mix", { "Mistura do sintetizador com a guitarra.", "Blend of synth and guitar." } },
             { "synth_novo", { "O sintetizador polifónico: ouve cada corda e toca acordes inteiros. Desligado, o de antes, de uma nota só.",
                               "The polyphonic synth: it hears every string and plays full chords. Off, the earlier one-note synth." } },
+            { "synth_toque", { "Quanto a força da palhetada muda o som. A meio, o do som escolhido; a 0, sempre igual; a 10, um toque leve fica escuro e um forte abre-se todo.", "How much your picking strength changes the sound. In the middle, as the sound was made; at 0, always the same; at 10, soft picks stay dark and hard ones open right up." } },
+            { "synth_cresce", { "O som abre-se e ganha vibrato enquanto a nota dura. A 0, fica como começou.", "The sound opens up and gains vibrato while the note lasts. At 0, it stays as it started." } },
             { "synth_som", { "O som do sintetizador polifónico.", "The polyphonic synth's sound." } },
             { "synth_brilho", { "Abre ou fecha o filtro do som. A 5, como ele vem.", "Opens or closes the sound's filter. At 5, as it comes." } },
             { "synth_larga", { "Quanto tempo o som fica depois de a corda parar. A 5, como ele vem.", "How long the sound lingers after the string stops. At 5, as it comes." } },

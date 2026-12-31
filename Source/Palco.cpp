@@ -6290,7 +6290,7 @@ namespace
                                                                         { "synth_brilho", "Brilho" }, { "synth_espaco", "Espaço" },
                                                                         { "synth_filter", "Filtro" }, { "synth_env", "Envelope" }, { "synth_sustain", "Sustentação" },
                                                                         { "synth_wave", "Onda" }, { "synth_pos", "Posição" }, { "synth_reso", "Ressonância" },
-                                                                        { "synth_attack", "Ataque" }, { "synth_larga", "Largada" }, { "synth_oitava", "Oitava" },
+                                                                        { "synth_attack", "Ataque" }, { "synth_larga", "Largada" }, { "synth_oitava", "Oitava" }, { "synth_toque", "Toque" }, { "synth_cresce", "Crescer" },
                                                                         { "synth_queda", "Queda" }, { "synth_sub", "Sub" },
                                                                         { "synth_detune", "Desafinação" }, { "synth_polos", "24 dB" }, { "synth_novo", "Polifónico" } } };
     else if (key == "ARPEJO")       e = { "arp_on", { { "arp_division", "Divisão" }, { "arp_oitavas", "Oitavas" },   // (v1.25: a 1.ª página são os quatro primeiros)
@@ -7298,7 +7298,7 @@ std::vector<AmpKnob*> PainelPropriedades::getKnobs() const
 bool PainelPropriedades::synthMostra (const juce::String& pid) const
 {
     // Os botões que cada motor do Synth usa.
-    static const juce::StringArray soDoNovo { "synth_brilho", "synth_espaco", "synth_larga", "synth_oitava" },
+    static const juce::StringArray soDoNovo { "synth_brilho", "synth_espaco", "synth_larga", "synth_oitava", "synth_toque", "synth_cresce" },
                                    soDoAntigo { "synth_filter", "synth_env", "synth_wave", "synth_reso", "synth_queda", "synth_sub", "synth_detune", "synth_polos" };
     return ! (proc.params.getRawParameterValue ("synth_novo")->load() > 0.5f ? soDoAntigo : soDoNovo).contains (pid);
 }

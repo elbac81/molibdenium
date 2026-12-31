@@ -137,6 +137,44 @@ static void testaSintePoli (double sr, int bloco)
         verifica (finitos && cala && pior < 4.0, "synth (v1.26): os sons ficam perto do volume da guitarra e calam-se com ela");
         std::printf ("      reconhece %d, maior diferença entre os lados %.3f\n", (int) reconhece, estereo);
         verifica (reconhece && estereo > 0.05, "synth (v1.26): os sons escolhem-se e reconhecem-se, e saem em estéreo");
+        // (v1.27) O Toque e o Crescer: quanto brilha uma palhetada forte contra uma fraca, e o fim da nota contra o princípio.
+        {
+            auto brilho = [&] (float forca, float toque, float cresce, double de)
+            {
+                std::vector<float> g ((size_t) (3.0 * sr), 0.0f);
+                corda (g, 57.0, 0.1, 2.8);
+                synth::SintePoli s;
+                s.prepare (sr);
+                synth::SintePoli::Ajustes aj;
+                aj.som = 28;   // o Lead clássico
+                aj.toque = toque;
+                aj.cresce = cresce;
+                aj.sustentacao = 1.0f;
+                double alto = 0.0, tudo = 0.0, antes = 0.0;
+                for (size_t pos = 0; pos + 64 <= g.size(); pos += 64)
+                {
+                    float x64[64], e[64], d[64];
+                    for (int i = 0; i < 64; ++i)
+                        x64[i] = forca * g[pos + (size_t) i];
+                    s.process (x64, e, d, 64, aj);
+                    for (int i = 0; i < 64; ++i)
+                    {
+                        const double m = 0.5 * (e[i] + d[i]), dif = m - std::exchange (antes, m);
+                        if ((double) pos > de * sr && (double) pos < (de + 0.4) * sr)
+                        {
+                            alto += dif * dif;
+                            tudo += m * m;
+                        }
+                    }
+                }
+                return 10.0 * std::log10 (alto / tudo);
+            };
+            const double t0 = brilho (1.0f, 0.0f, 0.0f, 0.2) - brilho (0.15f, 0.0f, 0.0f, 0.2), t5 = brilho (1.0f, 5.0f, 0.0f, 0.2) - brilho (0.15f, 5.0f, 0.0f, 0.2),
+                         t10 = brilho (1.0f, 10.0f, 0.0f, 0.2) - brilho (0.15f, 10.0f, 0.0f, 0.2);
+            const double fica = brilho (1.0f, 5.0f, 0.0f, 2.2) - brilho (1.0f, 5.0f, 0.0f, 0.2), abre = brilho (1.0f, 5.0f, 10.0f, 2.2) - brilho (1.0f, 5.0f, 10.0f, 0.2);
+            std::printf ("      Synth: uma palhetada forte brilha mais do que uma fraca %.1f / %.1f / %.1f dB com o Toque a 0, 5 e 10; do princípio ao fim da nota %+.1f dB, com o Crescer %+.1f\n", t0, t5, t10, fica, abre);
+            verifica (std::abs (t0) < 0.6 && t5 > t0 + 0.4 && t10 > t5 + 2.0 && abre > fica + 2.0, "synth (v1.27): o Toque e o Crescer fazem o que dizem");
+        }
         // Nos degraus de poupança: o mesmo volume, as mesmas notas, e trocar a meio não estala.
         {
             synth::SintePoli inteiro, leve, troca;
