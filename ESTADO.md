@@ -15,6 +15,38 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   do bloco da placa e de saber se há estalos. Dividir por núcleos ficou de fora (docs/dsp/12). O caminho leve para ele: Qualidade Média ou Baixa.
 - Por ouvir por ele: os 46 sons do Synth polifónico (mandados a 30/12; os oito primeiros «não estão mal», pediu mais e melhores); se o Synth antigo se cala nas palhetadas abafadas (sem nota 12 % do tempo, antes 5,5 %).
 
+## Volta a fundo de 31/12/2026 (só medir e rever; nada mudado no código; à espera de ele dizer o que se corrige)
+
+Pedido dele: «dá uma volta a fundo e vê o que pode ser melhorado, tudo do bom e do melhor». Feito com um teste de esforço (parâmetros ao
+acaso nos 394 parâmetros, blocos de 1 a 512, 22 a 192 kHz, com ASan e UBSan), estados guardados estragados, cada pedal a 44,1/48/96 kHz e as
+gravações dele. Os programas de teste ficaram fora do projeto (perdem-se com a sessão): vale a pena refazê-los como opções do `BactoneTeste`.
+
+**Defeitos (por ordem):**
+1. **Synth, corda dedilhada lê fora da memória** (`SintePoli.cpp`, `tocaCamada`, `case corda`: o atraso passa de `cordaTamanho` quando a nota
+   fica abaixo de 30 Hz). Está na 1.26 lançada: «Baixo de dedos» com a Oitava em -1 e notas abaixo do Si2. A 44,1/48 kHz o som dessas notas
+   sai errado; a 192 kHz o programa foi abaixo (2 em 4 voltas). Com isto tapado, o Synth e o programa inteiro ficam limpos nos verificadores.
+2. **Arpejador não arranca a tempo livre**: precisa de 3 palhetadas regulares com menos de 2 s entre elas. Nos acordes dele (2,4 s entre
+   rasgados): 0 notas em 21 s; no solo, riff e notas soltas só começa aos 4 a 7 s. Correção começada e parada por ele: arrancar ao primeiro
+   acorde com o último andamento (ou 120) e acertar depois.
+3. **Synth novo baixo contra a guitarra**: sozinho (Mistura 100) fica 8 a 11 dB abaixo da guitarra pelo amp (pads, leads, órgãos, metais), 5 a 6
+   nos dedilhados; o antigo ficava 4 a 5. Corrigir sem mexer nos sons guardados (um Nível novo, que os guardados leem a 0 dB).
+4. **Sons que mudam com a taxa da placa**: as cordas dedilhadas do Synth a 96 kHz (Harpa +11 dB nos agudos, Baixo de dedos +8, Cravo +7) e a
+   Mola do Reverb (a dispersão sobe uma oitava). No resto o volume fica a menos de 0,3 dB entre 44,1, 48 e 96 kHz (por bandas, o Octaver a
+   44,1 kHz e o Phaser a 96 kHz mexem 1 a 2 dB numa banda).
+5. **Blocos pesados ao ligar**: o Delay ao acordar limpa a fita toda no áudio (211 µs a 48 kHz, cerca de 1 ms a 192 kHz); o Reverb 101 µs e cerca de 1 ms.
+   A regra da casa é nada acima de ~50 µs de uma vez.
+6. **Reservas de memória no áudio**: `arp::chordTypes()` faz 55 na primeira vez que o Arpejador ouve um acorde (chamar no `prepare`).
+7. **Ecrã**: «Tempo da daw» / «Daw tempo» e «Midi: um botão» (`misto()` não conhece DAW nem «MIDI:»); no Phaser com nomes em português a
+   1100 de largura, «4 compassos» e «2 compassos» ficam cortados; os painéis de ecrã inteiro (ajustes do amp, opções do afinador, MIDI para
+   fora) têm o aspeto antigo, e o pedal de expressão está dentro das opções do afinador.
+
+**Para ser do melhor (não são defeitos):** o Synth responde em 31 ms nos acordes e 46 a 57 ms nas notas soltas (90 %: até 82 ms; alvo ~25 ms:
+janela mais curta na rede, ou arrancar a nota com o detetor de uma nota e a rede confirmar); aliasing do Overdrive (nota pura de 1245 Hz, Drive no máximo): Leve -36 dB; Normal
+-60 (Metal), -68 (Laranja) e -79 ou melhor nas outras; Alta -71 (Metal), -92 ou melhor nas outras; Máxima -93 ou melhor; Auto-wah ligado de origem sobe 7 dB (o Volume estável só vem nos sons prontos).
+
+**O que está de primeira (medido):** atraso de 0,15 ms sem amp e 0,5 ms com amp, nenhum pedal acrescenta; 0 sons inválidos e nada preso em 20
+min de esforço; 6000 estados estragados carregados sem um erro; mexer em qualquer parâmetro a meio de tocar não pesa; nada perde mais de 3 dB em mono.
+
 ## A seguir
 
 **Sem guitarra tão cedo** (dito a 21/12/2026). Combinado com o utilizador, por ordem: 1. ensaio de concerto e 2. CPU no PC de
