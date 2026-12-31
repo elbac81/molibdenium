@@ -6,7 +6,8 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 ## Onde está (31/12/2026)
 
-- **1.27 por lançar** (só quando ele disser): o Arpejador toca os 46 sons do Synth, com doze arpejos prontos. Por ouvir por ele.
+- **1.27 por lançar** (só quando ele disser): o Arpejador toca os 46 sons do Synth, com doze arpejos prontos; 32 sons prontos no Phaser, Univibe, Chorus, Tremolo e Reverb. Por ouvir por ele.
+  Pedido dele a 31/12, por esta ordem: Phaser e Univibe (feito), Octaver, Synth mais expressivo, Chorus/Reverb/Tremolo (sons prontos feitos), vídeo e imagens do site.
 - **1.26 lançada** a 31/12/2026 (Windows, Mac e site): **Synth polifónico** (rede própria, `treino/ouvido`; adapta-se ao processador),
   Volume estável do Auto-wah, Synth nos graves abafados,
   Slicer (seis sons, Filtro, Balanço, Volume estável), Volume estável do Outboard e do Compressor, a Automática desce também com as falhas, aviso de CPU alto, o peso de cada parte no menu do DSP, escolha da Qualidade (Automática a Máxima, nas Opções e no medidor do DSP) e motor NAM sem AVX2 8 a 9 % mais leve.
