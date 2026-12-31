@@ -1,11 +1,12 @@
 #pragma once
 
 #include <juce_audio_basics/juce_audio_basics.h>
-#include <juce_dsp/juce_dsp.h>
 #include <array>
 #include <atomic>
 #include <vector>
 #include "SomArpejo.h"
+#include "SintePoli.h"
+#include "FftRapida.h"
 
 // Arpejador: ouve a guitarra, mede o andamento por alguns ataques (2 a 8, 3 por omissão), identifica o acorde
 // e toca-o em arpejo, em ciclo, num sintetizador interno e em notas MIDI.
@@ -70,7 +71,8 @@ namespace arp
     class ChordDetector
     {
     public:
-        static constexpr int fftOrder = 14;
+        // (v1.25) As contas fazem-se a ~12 kHz (só interessa até 4,5 kHz): uma FFT de 4096 com os mesmos bins que uma de 16384 a 48 kHz.
+        static constexpr int fftOrder = 12;
         static constexpr int fftSize = 1 << fftOrder;
         // A janela analisada: começa 'atrasoSegundos' depois do ataque (fugir ao ruído da palheta)
         // e dura 'janelaSegundos'.
@@ -79,7 +81,13 @@ namespace arp
 
         ChordDetector();
         void prepare (double sampleRate);
-        Chord analyse (const float* samples, int numSamples);   // sem alocar memória
+        Chord analyse (const float* samples, int numSamples);   // tudo de uma vez, sem alocar memória
+        // (v1.25) O mesmo, às fatias, para a thread de áudio: 'comeca' guarda o som e cada 'avanca' faz um bocado pequeno das contas;
+        // devolve verdadeiro quando o 'resultado' está pronto. De uma só vez chegava a 60 % do tempo de um bloco de 64 amostras.
+        void comeca (const float* samples, int numSamples);
+        bool avanca();
+        bool aTrabalhar() const { return etapa != 0; }
+        const Chord& resultado() const { return acordeFeito; }
         const std::array<float, 12>& getChroma() const { return chroma; }
 
         // As notas procuradas: do Ré grave (afinação «drop D») ao Mi 3 oitavas acima do Mi grave.
@@ -89,8 +97,13 @@ namespace arp
 
     private:
         void preparaModelos (int comprimento);
+        Chord nomeia();   // do que soa ao acorde (a última etapa)
+        int etapa = 0, posicao = 0, volta = 0, passoReduz = 4, reduzidas = 0, entradas = 0;
+        float maiorEspetro = 0.0f;
+        std::vector<float> entrada, filtroReduz;
+        Chord acordeFeito;
 
-        juce::dsp::FFT fft { fftOrder };
+        FftRapida fft { fftOrder };
         std::vector<float> fftData, spectrum;
         std::array<float, 12> chroma {};
         double rate = 48000.0;
@@ -136,6 +149,8 @@ namespace arp
             float swing = 0.0f;      // 0..1: atrasa as notas pares até 1/3 do passo (shuffle de tercina)
             float gate = 0.8f;       // duração de cada nota, em fração do passo (0,1 a 1)
             int wave = 0;            // som (SomArpejo::Som): pluck, quadrada, dente de serra, sino, pad, baixo, órgão, lead
+            int poli = -1;           // (v1.27) um dos sons do Synth polifónico (SintePoli), em vez do 'wave'; -1: nenhum
+            int leve = 0;            // o degrau de poupança dele
             float tone = 6.0f;       // brilho do som (0..10)
             float synthGain = 0.3f;
             double hostBpm = 0.0;    // > 0: segue o andamento do anfitrião
@@ -228,7 +243,8 @@ namespace arp
         // aparecer duas vezes seguidas.
         std::vector<float> recente;
         int recentePos = 0;
-        juce::int64 proximaRevisao = -1;
+        juce::int64 proximaRevisao = -1, ultimoAtaque = -1;
+        bool analiseDoAtaque = false;   // a que está a correr às fatias
         Chord candidato;
         bool comoTocado = true;
 
@@ -262,6 +278,11 @@ namespace arp
 
         // (v0.84) O sintetizador: polifónico e em estéreo (SomArpejo.h).
         SomArpejo som;
+        // (v1.27) Os sons do Synth, tocados à mão. O ganho iguala-os ao Pluck de sempre (medido, ver o ganhoPoli).
+        synth::SintePoli poli;
+        int somPoli = -1, somPoliSoa = 0;
+        static float ganhoPoli (int som);
+        void rendePoli (float* out, float* outDir, int de, int ate, const Settings& settings);
 
         // Para a interface.
         std::atomic<int> uiState { 0 }, uiAttacks { 0 }, uiAttacksNeeded { 3 }, uiSource { 0 }, uiRoot { -1 }, uiType { -1 }, uiBass { -1 }, uiNumNotes { 0 };

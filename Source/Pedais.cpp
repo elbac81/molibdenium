@@ -190,7 +190,7 @@ void Octaver::process (float* d, int n, const Vozes& v)
         // ruído da entrada tal e qual).
         const float nivel = pitch.getLevel();
         portaAcima += portaCoef * (nivel * nivel / (nivel * nivel + 9.0e-8f) - portaAcima);
-        const float up = (classico ? classicUpGain : modernoUpGain) * portaAcima * naturalUp.process (x);
+        const float up = (classico ? classicUpGain : modernoUpGain) * portaAcima * naturalUp.process (x, gateUp.getTargetValue() > 0.0f || gateUp.getCurrentValue() > 0.0f);
 
         // Volume constante com qualquer mistura: divide-se pela "soma" das partes, com as oitavas a
         // contar ~1,83 vezes (são mais fortes do que o som direto). Só direto (100 %) fica igual ao
@@ -4259,6 +4259,7 @@ float AutoWah::formante (int qual, float ab)
 
 void AutoWah::prepare (double sampleRate)
 {
+    igual.prepare (sampleRate, 0.0f, 0.12f, 9.0f);
     lfoMix.reset (sampleRate, 0.05);
     rate = sampleRate;
     bypass.prepare (sampleRate);
@@ -4280,6 +4281,18 @@ void AutoWah::prepare (double sampleRate)
     reset();
 }
 
+void VolumeIgual::prepare (double sampleRate, float seguraS, float ganhoS, float maximoDb, float energiaS)
+{
+    const float rate = (float) sampleRate;
+    cHp = std::exp (-juce::MathConstants<float>::twoPi * 100.0f / rate);
+    cAlto = std::exp (-juce::MathConstants<float>::twoPi * 1500.0f / rate);
+    kEnergia = 1.0f - std::exp (-1.0f / (energiaS * rate));
+    kGanho = 1.0f - std::exp (-1.0f / (ganhoS * rate));
+    kSegura = seguraS > 0.0f ? std::exp (-2.0f / (seguraS * rate)) : 0.0f;
+    maximo = juce::Decibels::decibelsToGain (maximoDb);
+    reset();
+}
+
 void AutoWah::reset()
 {
     env = luz = luzPico = luzMix = 0.0f;
@@ -4287,6 +4300,7 @@ void AutoWah::reset()
     haLado = false;
     gV[0] = gV[1] = gVPasso[0] = gVPasso[1] = 0.0f;
     fase = 0.0;
+    igual.reset();
     g = gPasso = kPasso = 0.0f;
     k = 0.25f;
     for (int t = 0; t < numTipos; ++t)
@@ -4367,6 +4381,7 @@ void AutoWah::process (float* d, float* side, int n, bool on, const Ajustes& a)
         misturaNow.setCurrentAndTargetValue (juce::jlimit (0.0f, 1.0f, a.mistura));
         corNow.setCurrentAndTargetValue (juce::jlimit (0.0f, 1.0f, a.cor));
         luzMix = a.controlo == fotocelula ? 1.0f : 0.0f;
+        estavelMix = a.estavel ? 1.0f : 0.0f;
         hzAgora = frequencia (0.0f, baseHz, alcance, a.desce);
         g = gPara (hzAgora);
         k = 1.0f / q;
@@ -4395,6 +4410,8 @@ void AutoWah::process (float* d, float* side, int n, bool on, const Ajustes& a)
     const float desceCoef = 1.0f - std::exp (-1.0f / (juce::jlimit (5.0f, 3000.0f, a.libertacaoMs) * 0.001f * (float) rate));
     qNow.setTargetValue (q);   // (v1.03) o Q desliza, com o ganho que o acompanha, e a frequência também
     baseNow.setTargetValue (baseHz);
+    const float passoEstavel = 1.0f / (0.05f * (float) rate);   // (o Volume estável entra e sai em 50 ms)
+    const bool comEstavel = a.estavel || estavelMix > 0.0f;
     float qAgora = qNow.getCurrentValue(), gBP = ganhoDoTipo (passaBanda, qAgora), gLP = ganhoDoTipo (passaBaixo, qAgora),
           gHP = ganhoDoTipo (passaAlto, qAgora), gVo = ganhoDoTipo (vogal, qAgora);
     for (int i = 0; i < n; ++i)
@@ -4460,6 +4477,12 @@ void AutoWah::process (float* d, float* side, int n, bool on, const Ajustes& a)
         const float mist = misturaNow.getNextValue(), co = corNow.getNextValue(), nivel = nivelNow.getNextValue(), b = bypass.next();
         // (o corte tira volume à ressonância: devolve-se)
         const float kV = 1.0f / (3.0f + qAgora), sobeCor = 1.0f + 0.2f * co;
+        float ganhoEstavel = 1.0f;
+        if (comEstavel)
+        {
+            estavelMix = a.estavel ? juce::jmin (1.0f, estavelMix + passoEstavel) : juce::jmax (0.0f, estavelMix - passoEstavel);
+            ganhoEstavel = igual.ganho();
+        }
         for (int c = 0; c < (haLado ? 2 : 1); ++c)
         {
             auto& l = lados[(size_t) c];
@@ -4484,11 +4507,19 @@ void AutoWah::process (float* d, float* side, int n, bool on, const Ajustes& a)
                         l.v1[f] = dobraBranda (l.v1[f], co, 0.5f * forcaCor);   // (os formantes ressoam mais)
                     wet += pVo * gVo * (f == 0 ? 1.0f : 1.4f) * kV * u1;
                 }
-            wet *= nivel;
             if (co > 0.0f)
                 wet *= sobeCor;
+            const float semNivel = wet;
+            wet *= nivel;
             if (mist < 1.0f)
                 wet = xc + mist * (wet - xc);
+            if (comEstavel)
+            {
+                const float tudo = mist < 1.0f ? xc + mist * (semNivel - xc) : semNivel;
+                if (c == 0)
+                    igual.ouve (xc, tudo);
+                wet += estavelMix * (ganhoEstavel * nivel * tudo - wet);
+            }
             s = xc + b * (wet - xc);
         }
     }
@@ -4724,6 +4755,9 @@ void Slicer::prepare (double sampleRate)
     depthNow.reset (sampleRate, 0.05);
     ganhoNow.reset (sampleRate, 0.1);
     estereoNow.reset (sampleRate, 0.05);
+    filtroNow.reset (sampleRate, 0.05);
+    filtroNow.setCurrentAndTargetValue (0.0f);
+    igual.prepare (sampleRate, 3.0f, 0.25f, 8.0f);
     ganhoNow.setCurrentAndTargetValue (1.0f);
     estereoNow.setCurrentAndTargetValue (0.0f);
     reset();
@@ -4756,10 +4790,20 @@ void Slicer::ouveGuitarra (const float* d, int n, float forca)
     }
 }
 
-void Slicer::process (float* mid, float* side, int n, bool on, double passoHz, int padraoN, float depth, float suavidadeMs,
-                      int forma, float estereo, float duracao)
+double Slicer::comBalanco (double pos, double balanco)
 {
-    const double dura = juce::jlimit (0.1, 1.0, (double) duracao);
+    if (balanco <= 0.0)
+        return pos;
+    // De dois em dois passos: o primeiro alonga-se até 4/3 e o segundo encolhe o mesmo.
+    const double par = 2.0 * std::floor (pos * 0.5), u = pos - par, meio = 1.0 + juce::jmin (1.0, balanco) / 3.0;
+    return par + (u < meio ? u / meio : juce::jmin (1.0 + (u - meio) / (2.0 - meio), 1.999999));
+}
+
+void Slicer::process (float* mid, float* side, int n, bool on, double passoHz, int padraoN, float depth, float suavidadeMs,
+                      int forma, float estereo, const Extras& extras)
+{
+    const double dura = juce::jlimit (0.1, 1.0, (double) extras.duracao);
+    const float filtro = juce::jlimit (0.0f, 1.0f, extras.filtro);
     const bool curto = dura < 0.999;
     const bool estava = bypass.isActive();
     bypass.setOn (on);
@@ -4768,7 +4812,8 @@ void Slicer::process (float* mid, float* side, int n, bool on, double passoHz, i
     forma = juce::jlimit (0, 2, forma);
     const Niveis niveis = padraoN == meu ? niveisMeu : niveisDe (padraoN);
     constexpr int total = 16;
-    const float ganhoDoPadrao = ganhoMedio (niveis, depth, forma);
+    // (com o Filtro tira-se menos volume, e no Volume estável quem o acerta é o ouvido)
+    const float ganhoDoPadrao = extras.estavel ? 1.0f : 1.0f + (ganhoMedio (niveis, depth, forma) - 1.0f) * (1.0f - filtro);
     // O volume de um passo desenhado, na escala da rampa (que passa por um cosseno).
     Niveis alvos;
     for (size_t i = 0; i < alvos.size(); ++i)
@@ -4787,6 +4832,11 @@ void Slicer::process (float* mid, float* side, int n, bool on, double passoHz, i
         pan = 0.0f;
         depthNow.setCurrentAndTargetValue (juce::jlimit (0.0f, 1.0f, depth));
         ganhoNow.setCurrentAndTargetValue (ganhoDoPadrao);
+        filtroNow.setCurrentAndTargetValue (filtro);
+        filtros = {};
+        gFiltro = 0.0f;
+        igual.reset();
+        estavelMix = extras.estavel ? 1.0f : 0.0f;
         estereoNow.setCurrentAndTargetValue (juce::jlimit (0.0f, 1.0f, estereo));
     }
     if (preso >= 0.0)
@@ -4801,14 +4851,18 @@ void Slicer::process (float* mid, float* side, int n, bool on, double passoHz, i
     preso = -1.0;
     depthNow.setTargetValue (juce::jlimit (0.0f, 1.0f, depth));
     ganhoNow.setTargetValue (ganhoDoPadrao);
+    filtroNow.setTargetValue (filtro);
     estereoNow.setTargetValue (side != nullptr ? juce::jlimit (0.0f, 1.0f, estereo) : 0.0f);
     const double avanco = juce::jlimit (0.1, 100.0, passoHz) / rate;
     const float passoNivel = 1.0f / juce::jmax (1.0f, juce::jlimit (0.5f, 30.0f, suavidadeMs) * 0.001f * (float) rate);
     const float passoSaiForma = 1.0f / (0.02f * (float) rate);
+    const bool comFiltro = filtro > 0.0f || filtroNow.getCurrentValue() > 0.0f, comEstavel = extras.estavel || estavelMix > 0.0f;
+    const float passoEstavel = 1.0f / (0.05f * (float) rate);
     for (int i = 0; i < n; ++i)
     {
-        const int passo = (int) passoPos;
-        const bool soa = niveis[(size_t) (passo % total)] > 0.0f && (! curto || passoPos - (double) passo < dura);
+        const double pos = posVista = comBalanco (passoPos, extras.balanco);
+        const int passo = (int) pos;
+        const bool soa = niveis[(size_t) (passo % total)] > 0.0f && (! curto || pos - (double) passo < dura);
         const float alvo = soa ? alvos[(size_t) (passo % total)] : 0.0f;
         const float sobe = entrada > 0 ? juce::jmax (passoNivel, 1.0f / (0.001f * (float) rate)) : passoNivel;
         entrada -= entrada > 0 ? 1 : 0;
@@ -4816,7 +4870,7 @@ void Slicer::process (float* mid, float* side, int n, bool on, double passoHz, i
         if (forma != corte || formaNivel != 1.0f)
         {
             // A forma só mexe nos passos que soam (nos calados fica onde estava).
-            const float f = forma == corte ? 1.0f : (soa ? envolvente (forma, (float) (passoPos - passo)) : formaNivel);
+            const float f = forma == corte ? 1.0f : (soa ? envolvente (forma, (float) (pos - passo)) : formaNivel);
             const float passoForma = forma == corte ? juce::jmin (passoNivel, passoSaiForma) : passoNivel;   // (v1.03) sai da forma em 20 ms
             formaNivel = f > formaNivel ? juce::jmin (f, formaNivel + passoForma) : juce::jmax (f, formaNivel - passoForma);
         }
@@ -4830,8 +4884,39 @@ void Slicer::process (float* mid, float* side, int n, bool on, double passoHz, i
         if (passoPos >= (double) total)
             passoPos -= (double) total;
         const float curva = (0.5f - 0.5f * std::cos (juce::MathConstants<float>::pi * nivel)) * formaNivel;
-        const float gCorte = ganhoNow.getNextValue() * (1.0f - depthNow.getNextValue() * (1.0f - curva));
+        const float fechado = depthNow.getNextValue() * (1.0f - curva), fil = filtroNow.getNextValue();
+        float gCorte = ganhoNow.getNextValue() * (1.0f - fechado * (1.0f - fil));
         const float b = bypass.next();
+        const float entrou = mid[i];
+        if (comFiltro)
+        {
+            // O passa-baixo (de estado, 12 dB por oitava, sem ressonância) desce dos 18 kHz aos 220 Hz com o passo fechado.
+            if ((i & 7) == 0)
+            {
+                const float hz = 18000.0f * std::pow (220.0f / 18000.0f, juce::jmin (1.0f, 2.0f * fil) * fechado);
+                const float quer = std::tan (juce::MathConstants<float>::pi * juce::jmin (hz, 0.45f * (float) rate) / (float) rate);
+                if (gFiltro <= 0.0f)
+                    gFiltro = quer;
+                gFiltroPasso = (quer - gFiltro) * 0.125f;
+            }
+            gFiltro += gFiltroPasso;
+            const float a1 = 1.0f / (1.0f + gFiltro * (gFiltro + 1.414f)), a2 = gFiltro * a1, a3 = gFiltro * a2, entra = b * juce::jmin (1.0f, 10.0f * fil);
+            for (int c = 0; c < (side != nullptr ? 2 : 1); ++c)
+            {
+                float& s = c == 0 ? mid[i] : side[i];
+                auto& e = filtros[(size_t) c];
+                const float v3 = s - e.ic2, v1 = a1 * e.ic1 + a2 * v3, v2 = e.ic2 + a2 * e.ic1 + a3 * v3;
+                e.ic1 = 2.0f * v1 - e.ic1;
+                e.ic2 = 2.0f * v2 - e.ic2;
+                s += entra * (v2 - s);
+            }
+        }
+        if (comEstavel)
+        {
+            estavelMix = extras.estavel ? juce::jmin (1.0f, estavelMix + passoEstavel) : juce::jmax (0.0f, estavelMix - passoEstavel);
+            igual.ouve (entrou, mid[i] * gCorte);
+            gCorte *= 1.0f + estavelMix * (igual.ganho() - 1.0f);
+        }
         const float gFinal = 1.0f + b * (gCorte - 1.0f);
         mid[i] *= gFinal;
         if (side != nullptr)
@@ -4847,6 +4932,11 @@ void Slicer::process (float* mid, float* side, int n, bool on, double passoHz, i
                 side[i] = m * dif + sd * soma;
             }
         }
+    }
+    for (auto& f : filtros)
+    {
+        juce::dsp::util::snapToZero (f.ic1);
+        juce::dsp::util::snapToZero (f.ic2);
     }
 }
 }

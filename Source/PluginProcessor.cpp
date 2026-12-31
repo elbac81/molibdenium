@@ -123,6 +123,14 @@ const std::array<const char*, 7> BactoneProcessor::pedaisLoop { "PARAM EQ", "PHA
 const juce::StringArray BactoneProcessor::flangerSyncNames { "Do TAP", "1/4", "1/2", "1 compasso", "2 compassos", "4 compassos" };
 const juce::StringArray BactoneProcessor::movimentoSyncNames { "Do TAP", "1/8", "1/4", "1/2", "1 compasso", "2 compassos", "4 compassos",
                                                                 "1/4 pont.", "1/4 terc.", "1/8 pont.", "1/8 terc.", "1/16" };
+const juce::StringArray BactoneProcessor::sonsPoliNomes = []
+{
+    juce::StringArray nomes;
+    for (int i = 0; i < synth::SintePoli::numSons(); ++i)
+        nomes.add (juce::String::fromUTF8 (synth::SintePoli::nomeDoSom (i)));
+    return nomes;
+}();
+const juce::StringArray BactoneProcessor::synthOitavaNames { "-1", "0", "+1" };
 const juce::StringArray BactoneProcessor::slicerDivNames { "1/4", "1/8 pont.", "1/8", "1/8 terc.",
                                                            "1/16", "1/16 terc." };
 const juce::StringArray BactoneProcessor::slicerPassoNames { "Cheio", "Meio", "Fraco", "Mudo" };
@@ -206,6 +214,7 @@ BactoneProcessor::BactoneProcessor()
         o.drive = params.getRawParameterValue (outboardParam (u, "drive"));
         o.mix = params.getRawParameterValue (outboardParam (u, "mix"));
         o.level = params.getRawParameterValue (outboardParam (u, "level"));
+        o.estavel = params.getRawParameterValue (outboardParam (u, "estavel"));
     }
 
     pDelayOn   = raw ("delay_on");
@@ -553,7 +562,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("boost_level", "Boost Nível", { 0.0f, 24.0f, 0.1f }, 6.0f, "dB"));
     layout.add (toggle ("comp_on",      "Compressor", false));
     layout.add (knob   ("comp_sustain", "Compressor Sustain", 5.0f));
-    layout.add (knob   ("comp_level",   "Compressor Nível", 5.0f));
+    layout.add (knob   ("comp_level",   "Compressor Nível", 5.5f));   // (v1.25: era 5; com guitarras a sério baixava até 3 dB)
     layout.add (toggle ("oct_on",      "Octaver", false));
     layout.add (ranged ("oct_level",   "Octaver Oitava", { 0.0f, 100.0f, 0.1f }, 60.0f, "%"));
     layout.add (ranged ("oct_dry",     "Octaver Direto", { 0.0f, 100.0f, 0.1f }, 80.0f, "%"));
@@ -710,6 +719,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (choice ("arp_wave", "Arpejo Som",
                                                         StringArray { "Pluck", "Quadrada", "Dente de serra", "Sino", "Pad", "Baixo", juce::String::fromUTF8 ("Órgão"), "Lead" }, 0));
     layout.add (knob ("arp_tone", "Arpejo Tom", 6.0f));
+    // (v1.27) Um dos sons do Synth polifónico. «Clássico» (de origem, para os sons guardados não mudarem): os oito de sempre, pelo «Arpejo Som».
+    {
+        StringArray nomes { String::fromUTF8 ("Clássico") };
+        nomes.addArray (sonsPoliNomes);
+        layout.add (choice ("arp_som", "Arpejo Som do Synth", nomes, 0));
+    }
     // (v0.74) A mistura guitarra/arpejo (a meio, os dois inteiros, como antes) e que notas arpeja.
     layout.add (ranged ("arp_mix", "Arpejo Mistura", { 0.0f, 100.0f, 1.0f }, 50.0f, "%"));
     layout.add (choice ("arp_voz", "Arpejo Notas", arpVozNames, 0));
@@ -1010,12 +1025,15 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("oct_nudge", "Octaver 200 Hz Nudge", { -12.0f, 12.0f, 0.1f }, 0.0f, "dB"));
     // v1.18: o Tom do Compressor (os de topo têm-no): inclina o som à saída do pedal. Medido com uma DI: com o Sustain alto o
     // compressor sobe os graves (+2,5 dB) e o chiado (+4 a 5 dB dos 5 aos 10 kHz). 5 = neutro (o som de sempre, amostra a amostra).
+    layout.add (toggle ("comp_estavel", juce::String::fromUTF8 ("Compressor Volume estável").toRawUTF8(), false));   // v1.26
     layout.add (knob ("comp_tom", "Compressor Tom", 5.0f));
     // v1.19: o outboard (duas unidades a seguir à coluna, cada uma com uma captura NAM).
     layout.add (toggle ("outb1_on", "Outboard 1", false));
     layout.add (knob ("outb1_drive", "Outboard 1 Drive", 5.0f));
     layout.add (ranged ("outb1_mix", "Outboard 1 Mistura", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));
     layout.add (knob ("outb1_level", juce::String::fromUTF8 ("Outboard 1 Nível").toRawUTF8(), 5.0f));
+    layout.add (toggle ("outb1_estavel", juce::String::fromUTF8 ("Outboard 1 Volume estável").toRawUTF8(), false));   // v1.26 (ao pôr uma captura numa unidade vazia, liga-se)
+    layout.add (toggle ("outb2_estavel", juce::String::fromUTF8 ("Outboard 2 Volume estável").toRawUTF8(), false));
     layout.add (toggle ("outb2_on", "Outboard 2", false));
     layout.add (knob ("outb2_drive", "Outboard 2 Drive", 5.0f));
     layout.add (ranged ("outb2_mix", "Outboard 2 Mistura", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));
@@ -1044,14 +1062,33 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("trem_dinamica", juce::String::fromUTF8 ("Tremolo Dinâmica").toRawUTF8(), { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
     layout.add (ranged ("reverb_mod", juce::String::fromUTF8 ("Reverb Modulação").toRawUTF8(), { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     layout.add (ranged ("awah_mix", "Auto-wah Mistura", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));
+    layout.add (toggle ("awah_estavel", juce::String::fromUTF8 ("Auto-wah Volume estável").toRawUTF8(), false));   // v1.26 (os sons prontos ligam-no)
     layout.add (ranged ("awah_cor", "Auto-wah Cor", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
     // v1.23: o Phaser com o varrimento medido, o vibrato e o sem fim; o passo a passo do Slicer; a Desafinação e o filtro de 24 dB do
     // Sintetizador; o Ataque e a Desafinação do Octaver; o Looper ao contrário, com desgaste e a desvanecer. De origem, tudo como antes.
     layout.add (choice ("phaser_modo", "Phaser Modo", phaserModoNames, 0));
+    layout.add (ranged ("slicer_filtro", "Slicer Filtro", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));   // v1.26, os três: a 0 e desligado, o som de antes
+    layout.add (ranged ("slicer_balanco", juce::String::fromUTF8 ("Slicer Balanço").toRawUTF8(), { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
+    layout.add (toggle ("slicer_estavel", juce::String::fromUTF8 ("Slicer Volume estável").toRawUTF8(), false));
     layout.add (toggle ("slicer_meu", juce::String::fromUTF8 ("Slicer Meu padrão").toRawUTF8(), false));
     for (int i = 1; i <= 16; ++i)
         layout.add (choice (("slicer_p" + juce::String (i)).toRawUTF8(), "Slicer Passo " + juce::String (i), slicerPassoNames, i % 2 == 1 ? 0 : 3));
+    // (v1.26) O Synth polifónico. Desligado de origem: os sons guardados ficam com o de antes; um Synth novo entra com ele.
+    layout.add (toggle ("phaser_estavel", juce::String::fromUTF8 ("Phaser Volume estável").toRawUTF8(), false));    // v1.27 (os sons prontos ligam-nos)
+    layout.add (toggle ("univibe_estavel", juce::String::fromUTF8 ("Univibe Volume estável").toRawUTF8(), false));
+    layout.add (toggle ("synth_novo", juce::String::fromUTF8 ("Sintetizador Polifónico").toRawUTF8(), false));
+    layout.add (choice ("synth_som", "Sintetizador Som", sonsPoliNomes, 0));
+    layout.add (knob ("synth_brilho", "Sintetizador Brilho", 5.0f));
+    layout.add (knob ("synth_larga", "Sintetizador Largada", 5.0f));
+    layout.add (knob ("synth_espaco", juce::String::fromUTF8 ("Sintetizador Espaço").toRawUTF8(), 5.0f));
+    layout.add (knob ("synth_toque", "Sintetizador Toque", 5.0f));     // v1.27
+    layout.add (knob ("synth_cresce", "Sintetizador Crescer", 0.0f));
+    layout.add (choice ("synth_oitava", "Sintetizador Oitava", synthOitavaNames, 1));
     layout.add (toggle ("synth_polos", "Sintetizador 24 dB", false));
+    // v1.25: a Sustentação, o Sub e a Queda do filtro (a zero, o som de sempre).
+    layout.add (ranged ("synth_sustain", juce::String::fromUTF8 ("Sintetizador Sustentação").toRawUTF8(), { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
+    layout.add (ranged ("synth_sub", "Sintetizador Sub", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
+    layout.add (knob   ("synth_queda", "Sintetizador Queda", 0.0f));
     layout.add (ranged ("synth_detune", juce::String::fromUTF8 ("Sintetizador Desafinação").toRawUTF8(), { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
     layout.add (ranged ("oct_ataque", "Octaver Ataque", { 0.0f, 1000.0f, 1.0f, 0.5f }, 0.0f, "ms"));
     layout.add (ranged ("oct_detune", juce::String::fromUTF8 ("Octaver Desafinação").toRawUTF8(), { 0.0f, 20.0f, 0.1f }, 0.0f, "ct"));
@@ -1104,6 +1141,9 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     samplesPerBlock = juce::jmax (1, samplesPerBlock);   // um anfitrião estranho pode dizer 0
     prepared = true;
     cargaMedia = 0.0f;
+    partesGasto.fill (0);
+    for (auto& p : partesMedia)
+        p = 0.0f;
     cargaPico = 0.0f;
     cargaEstouros = 0;
     currentSampleRate = sampleRate;
@@ -1277,7 +1317,13 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
             o.captura.prepare (sampleRate, samplesPerBlock);
     }
     for (auto& o : outboards)
+    {
         o.motor.prepare (sampleRate, samplesPerBlock);
+        o.igual.prepare (sampleRate, samplesPerBlock);
+    }
+    estavelComp.prepare (sampleRate, samplesPerBlock);
+    estavelPhaser.prepare (sampleRate, samplesPerBlock);
+    estavelUnivibe.prepare (sampleRate, samplesPerBlock);
     odParalelo.assign ((size_t) juce::jmax (1, samplesPerBlock), 0.0f);
     pedalLatency = latenciaPedais();
     updateLatency();
@@ -1327,8 +1373,9 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     ordemSoa = ordemPedida.le();
     metronome.prepare (sampleRate);
     guitarSynth.prepare (sampleRate);
+    synthPoli.prepare (sampleRate);
     synthBypass.prepare (sampleRate);
-    synthOut.setSize (1, samplesPerBlock);
+    synthOut.setSize (2, samplesPerBlock);
     arpSeco.reset (sampleRate, 0.05);
     arpMolhado.reset (sampleRate, 0.05);
     arpSeco.setCurrentAndTargetValue (1.0f);
@@ -2483,6 +2530,56 @@ int BactoneProcessor::latenciaOutboards() const
     return total;
 }
 
+void BactoneProcessor::Estabiliza::prepare (double sampleRate, int bloco)
+{
+    igual.prepare (sampleRate, 0.0f, 0.5f, 18.0f, 3.0f);
+    entrou.assign ((size_t) bloco, 0.0f);
+    entrouLado.assign ((size_t) bloco, 0.0f);
+    passo = (float) (1.0 / (0.05 * sampleRate));
+    mistura = 0.0f;
+    conta = quer = false;
+}
+
+void BactoneProcessor::Estabiliza::antes (const float* d, int n, bool ligado, const float* lado)
+{
+    quer = ligado;
+    if (ligado && ! conta)
+        igual.reset();   // a ligar: sem restos de outra vez
+    conta = (ligado || mistura > 0.0f) && n <= (int) entrou.size();
+    if (conta)
+    {
+        std::copy (d, d + n, entrou.begin());
+        comLado = lado != nullptr;
+        if (comLado)
+            std::copy (lado, lado + n, entrouLado.begin());
+    }
+    else
+        mistura = 0.0f;
+}
+
+void BactoneProcessor::Estabiliza::depois (float* d, int n, float nivelDb, float* lado)
+{
+    if (! conta)
+        return;
+    const float semNivel = juce::Decibels::decibelsToGain (-nivelDb);
+    for (int i = 0; i < n; ++i)
+    {
+        mistura = quer ? juce::jmin (1.0f, mistura + passo) : juce::jmax (0.0f, mistura - passo);
+        if (comLado && lado != nullptr)
+        {
+            const float m = entrou[(size_t) i], l = entrouLado[(size_t) i];
+            igual.ouve (m + l, (d[i] + lado[i]) * semNivel);
+            igual.ouveDireita (m - l, (d[i] - lado[i]) * semNivel);
+        }
+        else
+            igual.ouve (entrou[(size_t) i], d[i] * semNivel);
+        const float g = 1.0f + mistura * (igual.ganho() - 1.0f);
+        d[i] *= g;
+        if (lado != nullptr)
+            lado[i] *= g;
+    }
+}
+
 void BactoneProcessor::processaOutboards (float* d, int numSamples)
 {
     for (auto& o : outboards)
@@ -2494,7 +2591,11 @@ void BactoneProcessor::processaOutboards (float* d, int numSamples)
         // O Drive empurra o aparelho (2,4 dB por ponto) e o Nível desce o mesmo: muda a cor, não o volume.
         const float drive = juce::jlimit (0.0f, 10.0f, o.drive->load());
         const float nivel = juce::jlimit (0.0f, 10.0f, o.level->load()) - (drive - 5.0f);
-        o.motor.process (d, numSamples, o.on->load() > 0.5f, drive, 5.0f, nivel, fx::Overdrive::captura, 5.0f, 0, e);
+        const bool ligada = o.on->load() > 0.5f;
+        // (v1.26) O Volume estável: a unidade fica ao volume do que lhe chega, com qualquer Drive; o Nível conta a partir daí.
+        o.igual.antes (d, numSamples, ligada && o.estavel->load() > 0.5f && o.captura.temModelo());
+        o.motor.process (d, numSamples, ligada, drive, 5.0f, nivel, fx::Overdrive::captura, 5.0f, 0, e);
+        o.igual.depois (d, numSamples, 2.4f * (juce::jlimit (0.0f, 10.0f, o.level->load()) - 5.0f));
     }
 }
 
@@ -2586,6 +2687,7 @@ void BactoneProcessor::setNamQualityFile (const juce::File& file)
         namQualidade = f >= 4 ? 4 : f >= 2 ? 2 : f >= 1 ? 1 : 0;
         const auto a2 = xml->getStringAttribute ("a2");
         namA2Modo = a2 == "lite" ? 2 : a2 == "full" ? 1 : 0;
+        synthLeveAuto = juce::jlimit (0, 2, xml->getIntAttribute ("synthLeve", 0));
     }
     namTetoAuto = 4;
     cargaAltaSegundos = 0;
@@ -2621,6 +2723,8 @@ void BactoneProcessor::gravaQualidade()
         xml.setAttribute ("aprendidoTeto", namTetoAuto.load());
         xml.setAttribute ("aprendidoLite", a2 == 0 && namA2Lite.load());
     }
+    if (synthLeveAuto.load() > 0)
+        xml.setAttribute ("synthLeve", synthLeveAuto.load());
     namQualityFile.getParentDirectory().createDirectory();
     xml.writeTo (namQualityFile);
 }
@@ -2712,7 +2816,60 @@ bool BactoneProcessor::degrauAcima (int& teto, bool& lite) const
     return true;
 }
 
-double BactoneProcessor::cargaPrevista (int teto, bool lite) const
+// As qualidades, da mais leve à melhor: a sobreamostragem e os A2 (1 = Full, 2 = Lite). O Lite a 2x tem menos aliasing do que o Full a 1x e gasta
+// menos de metade (docs/dsp/12).
+static constexpr int asQualidades[BactoneProcessor::numQualidades][2] { { 0, 0 }, { 1, 2 }, { 2, 2 }, { 2, 1 }, { 4, 1 } };
+
+void BactoneProcessor::setQualidade (int qual)
+{
+    qual = juce::jlimit (0, numQualidades - 1, qual);
+    const int fases = asQualidades[qual][0], a2 = asQualidades[qual][1];
+    const bool lite = a2 == 2;
+    const bool mudou = fases != namQualidade.exchange (fases), mudouLite = lite != namA2Lite.exchange (lite);
+    namA2Modo = a2;
+    if (qual == automatica)
+    {
+        namTetoAuto = 4;   // recomeça do topo, como ao escolher cada automático
+        synthLeveAuto = 0;
+        aprendidoSessoes = 0;
+        aprendidoNesta = false;
+    }
+    gravaQualidade();
+    if (mudou || mudouLite || qual == automatica)
+        recarregaModelos();
+}
+
+int BactoneProcessor::getQualidade() const
+{
+    for (int q = 0; q < numQualidades; ++q)
+        if (namQualidade.load() == asQualidades[q][0] && namA2Modo.load() == asQualidades[q][1])
+            return q;
+    return aMinha;
+}
+
+int BactoneProcessor::getSynthLeve() const
+{
+    if (poupanca.load())
+        return 2;
+    const int q = getQualidade();
+    return q == baixa ? 2 : q == media ? 1 : q == alta || q == maxima ? 0 : synthLeveAuto.load();
+}
+
+bool BactoneProcessor::synthAdapta() const
+{
+    const int q = getQualidade();
+    return ! poupanca.load() && (q == automatica || q == aMinha)
+           && ((rawParam ("synth_on")->load() > 0.5f && rawParam ("synth_novo")->load() > 0.5f) || (pArpOn->load() > 0.5f && somDoArpejo() >= 0));
+}
+
+double BactoneProcessor::cargaDaQualidade (int qual) const
+{
+    if (qual <= automatica || qual >= numQualidades)
+        return cargaPrevista (namTetoAuto.load(), namA2Lite.load());
+    return cargaPrevista (4, asQualidades[qual][1] == 2, asQualidades[qual][0]);
+}
+
+double BactoneProcessor::cargaPrevista (int teto, bool lite, int fasesEscolhidas) const
 {
     auto deUm = [lite] (double custo, bool a2) { return a2 && lite ? custo / NamModel::fullSobreLite : custo; };
     // Só toca um canal de cada vez: conta o mais pesado.
@@ -2721,8 +2878,7 @@ double BactoneProcessor::cargaPrevista (int teto, bool lite) const
         if (namTem[(size_t) a].load())
         {
             const double d = namDistorcoes[(size_t) a].load();
-            const int escolhida = namQualidade.load();
-            const int fases = d <= 0.0 ? 1 : escolhida > 0 ? escolhida : juce::jmin (teto, d >= NamModel::distorcaoMuitoGanho ? 4 : 2);
+            const int fases = d <= 0.0 ? 1 : fasesEscolhidas > 0 ? fasesEscolhidas : juce::jmin (teto, d >= NamModel::distorcaoMuitoGanho ? 4 : 2);
             amp = juce::jmax (amp, fases * deUm (namCustos[(size_t) a].load(), namA2s[(size_t) a].load()));
         }
     double total = amp;
@@ -2761,20 +2917,37 @@ void BactoneProcessor::timerCallback()
     if (! toca || isNonRealtime() || NamModel::custoDeTeste.load() >= 0.0)
         return;
     ajustaAoPc();   // ligar o pedal NAM ou uma unidade do outboard também pesa
-    verificaCarga (cargaMedia.load(), pico < 0.003f);
+    const int estouros = cargaEstouros.load();
+    const bool falhou = estouros > 0 && estouros != estourosVistos;   // (o prepareToPlay põe a conta a zero)
+    estourosVistos = estouros;
+    verificaCarga (cargaMedia.load(), pico < 0.003f, falhou);
 }
 
-bool BactoneProcessor::verificaCarga (float carga, bool calado)
+bool BactoneProcessor::verificaCarga (float carga, bool calado, bool falhou)
 {
     // Só mexe com um modelo a tocar e com algum automático ligado.
     int teto = namTetoAuto.load();
     bool lite = namA2Lite.load();
     // Acima de 100 % o som já está a falhar: conta a dobrar (desce em 2 s, não em 3).
     cargaAltaSegundos = carga > cargaAlta ? cargaAltaSegundos + (carga > 1.0f ? 2 : 1) : 0;
-    if (cargaAltaSegundos >= 3)
+    falhasRecentes = ((falhasRecentes << 1) | (falhou ? 1u : 0u)) & 0x3ffu;   // os últimos dez segundos
+    if (falhou)
+        folgaSegundos = 0;
+    if (cargaAltaSegundos >= 3 || juce::countNumberOfBits (falhasRecentes) >= falhasParaDescer)
     {
         cargaAltaSegundos = folgaSegundos = 0;
-        if (! degrauAbaixo (teto, lite))
+        falhasRecentes = 0;
+        folgaSynth = 0;
+        // Primeiro o Synth, que muda sem se dar por isso; depois os modelos; e só no fim o Synth no mínimo.
+        const bool synth = synthAdapta();
+        const int leve = synthLeveAuto.load();
+        if (synth && leve == 0)
+            synthLeveAuto = 1;
+        else if (degrauAbaixo (teto, lite))
+            ;
+        else if (synth && leve == 1)
+            synthLeveAuto = 2;
+        else
             return false;
         if (subiuNesta)   // a subida não chegou a servir: a próxima espera mais
             esperaSubir = juce::jmin (1800, esperaSubir * 5);
@@ -2785,8 +2958,20 @@ bool BactoneProcessor::verificaCarga (float carga, bool calado)
             aprendidoSessoes = juce::jmin (2, aprendidoSessoes + 1);
         aprendidoNesta = true;
         gravaQualidade();
-        recarregaModelos();
+        if (synthLeveAuto.load() == leve)
+            recarregaModelos();
         return true;
+    }
+
+    // O Synth volta a subir com folga, mesmo a meio de uma nota: só as que começam a seguir é que mudam.
+    folgaSynth = synthAdapta() && synthLeveAuto.load() > 0 && carga * 1.3f < cargaFolga && ! falhou ? folgaSynth + 1 : 0;
+    if (folgaSynth >= esperaSubir)
+    {
+        folgaSynth = 0;
+        subiuNesta = true;
+        --synthLeveAuto;
+        gravaQualidade();
+        return false;
     }
 
     // Há folga para o degrau de cima? Pela carga medida (como se tudo fosse o modelo, o pior caso) e pelo custo dele.
@@ -3826,8 +4011,8 @@ const std::vector<BactoneProcessor::ReceitaOd>& BactoneProcessor::receitasOd()
     return lista;
 }
 
-// (v1.23) Afinados com a guitarra de referência e a sintética, com os graves da guitarra lá. (v1.24) O nível foi acertado a meio caminho entre
-// quatro gravações do utilizador (riff abafado, acordes, notas soltas, solo): o volume destes sons depende muito de como se toca. Com
+// (v1.23) Afinados com a guitarra de referência e a sintética, com os graves da guitarra lá. (v1.26) O volume destes sons muda 5 a 7 dB conforme
+// se toca (medido com um riff abafado, acordes, notas soltas e um solo): ligam o Volume estável, e o Volume fica a meio. Com
 // os valores de origem do pedal (só o passa-banda, sem som direto) os 80 a 200 Hz desciam 17 a 19 dB: era por isso que soava fino.
 const std::vector<BactoneProcessor::SomWah>& BactoneProcessor::sonsWah()
 {
@@ -3835,15 +4020,15 @@ const std::vector<BactoneProcessor::SomWah>& BactoneProcessor::sonsWah()
     {
         return SomWah { juce::String::fromUTF8 (nome), { { "awah_type", tipo }, { "awah_dir", sentido }, { "awah_controlo", controlo }, { "awah_sens", sens }, { "awah_freq", hz },
                                                          { "awah_range", alcance }, { "awah_q", q }, { "awah_cor", cor }, { "awah_mix", mistura }, { "awah_attack", ataque },
-                                                         { "awah_release", libertacao }, { "awah_level", nivel } } };
+                                                         { "awah_release", libertacao }, { "awah_level", nivel }, { "awah_estavel", 1.0f } } };
     };
     //                                        tipo  sent. contr. sens  base    alc.  Q     cor    mist.   ataque libert. nível
-    static const std::vector<SomWah> lista { som ("Funk",         0.0f, 0.0f, 0.0f, 5.0f, 350.0f, 2.3f, 3.5f, 25.0f, 62.0f, 6.0f, 170.0f, 4.15f),
-                                             som ("Quá-quá",      0.0f, 0.0f, 0.0f, 5.5f, 480.0f, 1.8f, 5.5f, 35.0f, 70.0f, 3.0f, 80.0f, 4.3f),
-                                             som ("Gordo",        1.0f, 0.0f, 7.0f, 5.0f, 220.0f, 3.0f, 3.5f, 30.0f, 100.0f, 8.0f, 260.0f, 4.3f),
-                                             som ("Ao contrário", 1.0f, 1.0f, 0.0f, 4.0f, 450.0f, 2.6f, 3.5f, 20.0f, 90.0f, 12.0f, 200.0f, 5.6f),
-                                             som ("Fala",         3.0f, 0.0f, 0.0f, 5.0f, 350.0f, 2.5f, 5.0f, 20.0f, 75.0f, 10.0f, 220.0f, 5.45f),
-                                             som ("Vaivém",       0.0f, 0.0f, 3.0f, 5.0f, 420.0f, 2.0f, 3.5f, 20.0f, 65.0f, 8.0f, 150.0f, 4.6f) };
+    static const std::vector<SomWah> lista { som ("Funk",         0.0f, 0.0f, 0.0f, 5.0f, 350.0f, 2.3f, 3.5f, 25.0f, 62.0f, 6.0f, 170.0f, 5.0f),
+                                             som ("Quá-quá",      0.0f, 0.0f, 0.0f, 5.5f, 480.0f, 1.8f, 5.5f, 35.0f, 70.0f, 3.0f, 80.0f, 5.0f),
+                                             som ("Gordo",        1.0f, 0.0f, 7.0f, 5.0f, 220.0f, 3.0f, 3.5f, 30.0f, 100.0f, 8.0f, 260.0f, 5.0f),
+                                             som ("Ao contrário", 1.0f, 1.0f, 0.0f, 4.0f, 450.0f, 2.6f, 3.5f, 20.0f, 90.0f, 12.0f, 200.0f, 5.0f),
+                                             som ("Fala",         3.0f, 0.0f, 0.0f, 5.0f, 350.0f, 2.5f, 5.0f, 20.0f, 75.0f, 10.0f, 220.0f, 5.0f),
+                                             som ("Vaivém",       0.0f, 0.0f, 3.0f, 5.0f, 420.0f, 2.0f, 3.5f, 20.0f, 65.0f, 8.0f, 150.0f, 5.0f) };
     return lista;
 }
 void BactoneProcessor::aplicaSomWah (int indice)
@@ -3865,7 +4050,7 @@ int BactoneProcessor::somWahAgora() const
     {
         bool este = true;
         for (const auto& [id, v] : sonsWah()[(size_t) i].valores)
-            if (const juce::String s (id); este && s != "awah_sens" && s != "awah_level")
+            if (const juce::String s (id); este && s != "awah_sens" && s != "awah_level" && s != "awah_estavel")   // (os sons da v1.23 a v1.25 não o traziam)
                 este = std::abs (params.getParameter (id)->getValue() - params.getParameter (id)->convertTo0to1 (v)) < 0.004f;
         if (este)
             return i;
@@ -3917,6 +4102,349 @@ int BactoneProcessor::somEqAgora() const
             return i;
     }
     return -1;
+}
+// (v1.27) Os sons prontos dos pedais de movimento e do reverb. A sincronia fica livre: o TAP ou um toque nela põem-nos a tempo.
+const std::vector<BactoneProcessor::SomWah>& BactoneProcessor::sonsDoPedal (const juce::String& pedal)
+{
+    auto t = [] (const char* s) { return juce::String::fromUTF8 (s); };
+    // O varrimento: 0 Moderno, 1 Clássico, 2 Vibrato, 3 sobe sem fim, 4 desce sem fim; os andares: 0 quatro, 1 seis, 2 oito, 3 doze.
+    auto ph = [t] (const char* nome, float modo, float andares, float hz, float prof, float fb, float centro, float cor, float largura)
+    {
+        return SomWah { t (nome), { { "phaser_modo", modo }, { "phaser_andares", andares }, { "phaser_sync", 0.0f }, { "phaser_rate", hz }, { "phaser_depth", prof }, { "phaser_fb", fb },
+                                    { "phaser_centro", centro }, { "phaser_cor", cor }, { "phaser_largura", largura }, { "phaser_estavel", 1.0f } } };
+    };
+    static const std::vector<SomWah> phaser { ph ("Anos 70",        1.0f, 0.0f, 0.45f, 80.0f, 20.0f, 600.0f, 60.0f, 30.0f),
+                                              ph ("Lento e largo",  0.0f, 1.0f, 0.12f, 85.0f, 35.0f, 650.0f, 40.0f, 100.0f),
+                                              ph ("Funk",           0.0f, 0.0f, 1.40f, 65.0f, 50.0f, 850.0f, 50.0f, 40.0f),
+                                              ph ("Avião",          0.0f, 3.0f, 0.10f, 100.0f, 80.0f, 700.0f, 50.0f, 70.0f),
+                                              ph ("Bolhas",         0.0f, 2.0f, 4.20f, 55.0f, 60.0f, 900.0f, 35.0f, 80.0f),
+                                              ph ("Escada sem fim", 3.0f, 1.0f, 0.18f, 85.0f, 45.0f, 600.0f, 30.0f, 80.0f) };
+    auto uv = [t] (const char* nome, float modo, float circuito, float hz, float prof, float cor, float largura)
+    {
+        return SomWah { t (nome), { { "univibe_mode", modo }, { "univibe_modelo", circuito }, { "univibe_sync", 0.0f }, { "univibe_rate", hz }, { "univibe_depth", prof }, { "univibe_cor", cor },
+                                    { "univibe_largura", largura }, { "univibe_level", 5.0f }, { "univibe_estavel", 1.0f } } };
+    };
+    static const std::vector<SomWah> univibe { uv ("Psicadélico", 0.0f, 1.0f, 1.60f, 85.0f, 60.0f, 40.0f),
+                                               uv ("Nevoeiro",    0.0f, 1.0f, 0.65f, 80.0f, 45.0f, 90.0f),
+                                               uv ("Coração",     0.0f, 1.0f, 3.60f, 95.0f, 75.0f, 25.0f),
+                                               uv ("Rotativo",    0.0f, 0.0f, 6.40f, 70.0f, 50.0f, 100.0f),
+                                               uv ("Tremido",     1.0f, 1.0f, 5.20f, 60.0f, 40.0f, 0.0f),
+                                               uv ("Seda",        0.0f, 0.0f, 0.95f, 50.0f, 20.0f, 100.0f) };
+    // 0 Clássico, 1 Largo, 2 Analógico, 3 Ensemble.
+    auto ch = [t] (const char* nome, float modo, float hz, float prof, float mistura, float cor, float corte)
+    {
+        return SomWah { t (nome), { { "chorus_modo", modo }, { "chorus_sync", 0.0f }, { "chorus_rate", hz }, { "chorus_depth", prof }, { "chorus_mix", mistura }, { "chorus_cor", cor }, { "chorus_lowcut", corte } } };
+    };
+    static const std::vector<SomWah> chorus { ch ("Limpo dos 80",   2.0f, 0.65f, 45.0f, 50.0f, 50.0f, 150.0f),
+                                              ch ("Parede larga",   1.0f, 0.35f, 40.0f, 60.0f, 25.0f, 180.0f),
+                                              ch ("Quase nada",     1.0f, 0.25f, 22.0f, 28.0f, 20.0f, 250.0f),
+                                              ch ("Doze cordas",    1.0f, 1.10f, 18.0f, 70.0f, 0.0f, 300.0f),
+                                              ch ("Conjunto",       3.0f, 0.60f, 55.0f, 65.0f, 40.0f, 120.0f),
+                                              ch ("Debaixo de água", 2.0f, 2.80f, 85.0f, 80.0f, 65.0f, 80.0f) };
+    auto tr = [t] (const char* nome, float onda, float modo, float hz, float prof, float simetria, float dinamica)
+    {
+        return SomWah { t (nome), { { "trem_wave", onda }, { "trem_modo", modo }, { "trem_sync", 0.0f }, { "trem_rate", hz }, { "trem_depth", prof }, { "trem_simetria", simetria }, { "trem_dinamica", dinamica } } };
+    };
+    // 0 Normal, 1 Panorâmico, 2 Harmónico, 3 Válvulas, 4 Fotocélula.
+    static const std::vector<SomWah> tremolo { tr ("Amp antigo",   0.0f, 3.0f, 5.2f, 55.0f, 50.0f, 0.0f),
+                                               tr ("Surf",         1.0f, 0.0f, 7.4f, 75.0f, 50.0f, 0.0f),
+                                               tr ("Deserto",      0.0f, 4.0f, 2.6f, 80.0f, 55.0f, 0.0f),
+                                               tr ("Metralhadora", 2.0f, 0.0f, 9.0f, 100.0f, 50.0f, 0.0f),
+                                               tr ("Harmónico",    0.0f, 2.0f, 3.8f, 80.0f, 50.0f, 0.0f),
+                                               tr ("Pingue-pongue", 1.0f, 1.0f, 3.0f, 85.0f, 50.0f, 0.0f),
+                                               tr ("Respira",      0.0f, 0.0f, 4.4f, 70.0f, 45.0f, 70.0f) };
+    // 0 Hall, 1 Sala, 2 Ambiente, 3 Mola, 4 Plate, 5 Shimmer, 6 Catedral, 7 Cortada.
+    auto rv = [t] (const char* nome, float modo, float sala, float mistura, float antes, float tom, float duck, float mod, float graves)
+    {
+        return SomWah { t (nome), { { "reverb_mode", modo }, { "reverb_mode2", 0.0f }, { "reverb_size", sala }, { "reverb_mix", mistura }, { "reverb_predelay", antes }, { "reverb_tom", tom },
+                                    { "reverb_duck", duck }, { "reverb_mod", mod }, { "reverb_graves", graves }, { "reverb_width", 100.0f }, { "reverb_hold", 0.0f } } };
+    };
+    static const std::vector<SomWah> reverb { rv ("Palco",      0.0f, 50.0f, 22.0f, 20.0f, 48.0f, 20.0f, 50.0f, 40.0f),
+                                              rv ("Quarto",     1.0f, 32.0f, 20.0f,  0.0f, 50.0f,  0.0f, 30.0f, 45.0f),
+                                              rv ("Praia",      3.0f, 55.0f, 34.0f,  0.0f, 58.0f,  0.0f, 40.0f, 40.0f),
+                                              rv ("Placa",      4.0f, 55.0f, 26.0f, 25.0f, 60.0f, 15.0f, 45.0f, 40.0f),
+                                              rv ("Céu",        5.0f, 80.0f, 38.0f, 30.0f, 50.0f, 35.0f, 65.0f, 35.0f),
+                                              rv ("Pedra",      6.0f, 85.0f, 34.0f, 35.0f, 42.0f, 25.0f, 50.0f, 45.0f),
+                                              rv ("Anos 80",    7.0f, 50.0f, 34.0f,  0.0f, 55.0f,  0.0f, 40.0f, 45.0f) };
+    auto oc = [t] (const char* nome, float modo, float abaixo, float acima, float direto, float ataque, float desafina, float nudge)
+    {
+        return SomWah { t (nome), { { "oct_mode", modo }, { "oct_level", abaixo }, { "oct_up_mix", acima }, { "oct_dry", direto }, { "oct_ataque", ataque }, { "oct_detune", desafina }, { "oct_nudge", nudge } } };
+    };
+    static const std::vector<SomWah> octaver { oc ("Grave de sempre", 0.0f, 60.0f,  0.0f,  80.0f,   0.0f, 0.0f, 0.0f),
+                                               oc ("Baixista",        1.0f, 100.0f, 0.0f,   0.0f,   0.0f, 0.0f, 1.5f),
+                                               oc ("Doze cordas",     1.0f, 0.0f,  45.0f, 100.0f,   0.0f, 6.0f, 0.0f),
+                                               oc ("Órgão",           1.0f, 60.0f, 60.0f,  35.0f, 110.0f, 8.0f, 0.0f),
+                                               oc ("Violinos",        1.0f, 0.0f,  80.0f,  40.0f, 220.0f, 10.0f, 0.0f),
+                                               oc ("Muralha",         0.0f, 75.0f, 40.0f,  90.0f,   0.0f, 5.0f, -2.0f) };
+    static const std::vector<SomWah> nenhum;
+    return pedal == "PHASER" ? phaser : pedal == "UNIVIBE" ? univibe : pedal == "CHORUS" ? chorus : pedal == "TREMOLO" ? tremolo : pedal == "REVERB" ? reverb : pedal == "OCTAVER" ? octaver : nenhum;
+}
+void BactoneProcessor::aplicaSomDoPedal (const juce::String& pedal, int indice)
+{
+    const auto& sons = sonsDoPedal (pedal);
+    if (indice < 0 || indice >= (int) sons.size())
+        return;
+    for (const auto& [id, v] : sons[(size_t) indice].valores)
+        if (auto* p = params.getParameter (id))
+        {
+            p->beginChangeGesture();
+            p->setValueNotifyingHost (p->convertTo0to1 (v));
+            p->endChangeGesture();
+        }
+}
+int BactoneProcessor::somDoPedalAgora (const juce::String& pedal) const
+{
+    static const juce::StringArray deQuemToca { "phaser_estavel", "univibe_estavel", "univibe_level", "chorus_mix", "reverb_mix", "reverb_hold", "phaser_sync", "univibe_sync", "chorus_sync", "trem_sync" };
+    const auto& sons = sonsDoPedal (pedal);
+    for (int i = 0; i < (int) sons.size(); ++i)
+    {
+        bool este = true;
+        for (const auto& [id, v] : sons[(size_t) i].valores)
+            if (este && ! deQuemToca.contains (id))
+                este = std::abs (params.getParameter (id)->getValue() - params.getParameter (id)->convertTo0to1 (v)) < 0.004f;
+        if (este)
+            return i;
+    }
+    return -1;
+}
+bool BactoneProcessor::pedalDeOrigem (const juce::String& pedal) const
+{
+    const auto& sons = sonsDoPedal (pedal);
+    if (sons.empty())
+        return false;
+    for (const auto& [id, v] : sons.front().valores)
+        if (std::abs (params.getParameter (id)->getValue() - params.getParameter (id)->getDefaultValue()) > 0.004f)
+            return false;
+    return true;
+}
+const char* BactoneProcessor::estavelDoPedal (const juce::String& pedal)
+{
+    return pedal == "PHASER" ? "phaser_estavel" : pedal == "UNIVIBE" ? "univibe_estavel" : nullptr;
+}
+
+// (v1.25) Os sons prontos do Arpeggiator: o padrão, o som e o desenho dos passos. O Tom, a Mistura, o Nível e a Posição são de quem toca.
+const std::vector<BactoneProcessor::SomWah>& BactoneProcessor::sonsArp()
+{
+    // Os passos: n nota, A acento, - ligada, . pausa.
+    auto som = [] (const char* nome, float padrao, float divisao, float oitavas, const char* timbre, float tomDe, float duracao, float humano, const char* passos, float swing, float nivel)
+    {
+        static constexpr const char* ids[] { "arp_p1", "arp_p2", "arp_p3", "arp_p4", "arp_p5", "arp_p6", "arp_p7", "arp_p8",
+                                             "arp_p9", "arp_p10", "arp_p11", "arp_p12", "arp_p13", "arp_p14", "arp_p15", "arp_p16" };
+        const int qual = sonsPoliNomes.indexOf (juce::String::fromUTF8 (timbre));
+        jassert (qual >= 0);
+        SomWah s { juce::String::fromUTF8 (nome), { { "arp_pattern", padrao }, { "arp_division", divisao }, { "arp_oitavas", oitavas - 1.0f }, { "arp_som", (float) (qual + 1) }, { "arp_tone", tomDe },
+                                                    { "arp_gate", duracao }, { "arp_humano", humano }, { "arp_swing", swing }, { "arp_eu_hits", 0.0f } } };
+        const int n = (int) std::strlen (passos);
+        s.valores.push_back ({ "arp_level", nivel });   // (todos ao mesmo volume)
+        s.valores.push_back ({ "arp_passos", (float) (n - 1) });
+        for (int i = 0; i < n && i < 16; ++i)
+            s.valores.push_back ({ ids[i], passos[i] == 'A' ? 1.0f : passos[i] == '-' ? 2.0f : passos[i] == '.' ? 3.0f : passos[i] == '2' ? 4.0f : 0.0f });
+        return s;
+    };
+    using P = arp::Arpeggiator::Pattern;
+    // (v1.27) Doze, com os sons do Synth. A divisão: 0 colcheias, 1 semicolcheias, 2 tercinas, 3 semínimas.
+    //                                                 padrão                       div.  oit.  som                   tom   dur.    hum.   passos              swing  nível
+    static const std::vector<SomWah> lista {
+        som ("Cascata",         (float) (int) P::up,       1.0f, 2.0f, "Harpa",             7.0f,  90.0f, 15.0f, "AnnnAnnnAnnnAnnn",  0.0f, -10.0f),
+        som ("Caixa de música", (float) (int) P::upDown,   0.0f, 2.0f, "Caixa de música",   6.0f, 100.0f, 20.0f, "AnnnAnnn",          0.0f, -10.0f),
+        som ("Estrelas",        (float) (int) P::upDown,   1.0f, 3.0f, "Constelação",       6.0f,  60.0f, 10.0f, "A.nnA.n.A.nnA.n.",  0.0f, -10.0f),
+        som ("Pulsar",          (float) (int) P::pedal,    1.0f, 1.0f, "Polissíntese",      6.0f,  45.0f,  0.0f, "AnnAnnAnAnnAnnAn",  0.0f, -10.0f),
+        som ("Estádio",         (float) (int) P::up,       1.0f, 2.0f, "Muralha",           6.0f,  55.0f,  0.0f, "AnnAnnAnAnnAnnA2",  0.0f, -10.0f),
+        som ("Nuvem",           (float) (int) P::converge, 0.0f, 2.0f, "Aurora",            6.0f, 100.0f, 10.0f, "A-n-n-n-",          0.0f, -10.0f),
+        som ("Barroco",         (float) (int) P::upDown,   1.0f, 2.0f, "Cravo",             6.0f,  80.0f, 12.0f, "AnnnnnAnnnnn",      0.0f, -10.0f),
+        som ("Dança",           (float) (int) P::diverge,  2.0f, 2.0f, "Kalimba",           6.5f,  80.0f, 18.0f, "AnnAn.AnnA.n",      0.0f, -10.0f),
+        som ("Serenata",        (float) (int) P::pedal,    0.0f, 2.0f, "Pizzicato",         7.0f,  70.0f, 20.0f, "AnnAnnAn",         20.0f, -10.0f),
+        som ("Ácido",           (float) (int) P::random,   1.0f, 1.0f, "Baixo ácido",       6.5f,  60.0f,  0.0f, "An-nA.nnA-nAn.An",  0.0f, -10.0f),
+        som ("Baixo vivo",      (float) (int) P::up,       0.0f, 1.0f, "Baixo analógico",   6.0f,  65.0f,  5.0f, "An.nA-nn",          0.0f, -10.0f),
+        som ("Consola",         (float) (int) P::up,       2.0f, 3.0f, "Consola",           6.0f,  40.0f,  0.0f, "AnnAnnAnnAnn",      0.0f, -10.0f) };
+    return lista;
+}
+int BactoneProcessor::somDoArpejo() const
+{
+    return juce::jlimit (0, sonsPoliNomes.size(), (int) rawParam ("arp_som")->load()) - 1;
+}
+void BactoneProcessor::escolheSomDoArpejo (int poli, int classico)
+{
+    auto poe = [this] (const char* id, float v)
+    {
+        if (auto* p = params.getParameter (id))
+        {
+            p->beginChangeGesture();
+            p->setValueNotifyingHost (p->convertTo0to1 (v));
+            p->endChangeGesture();
+        }
+    };
+    if (poli < 0)
+        poe ("arp_wave", (float) classico);
+    poe ("arp_som", (float) (poli + 1));
+}
+void BactoneProcessor::aplicaSomArp (int indice)
+{
+    if (indice < 0 || indice >= (int) sonsArp().size())
+        return;
+    for (const auto& [id, v] : sonsArp()[(size_t) indice].valores)
+        if (auto* p = params.getParameter (id))
+        {
+            p->beginChangeGesture();
+            p->setValueNotifyingHost (p->convertTo0to1 (v));
+            p->endChangeGesture();
+        }
+}
+int BactoneProcessor::somArpAgora() const
+{
+    for (int i = 0; i < (int) sonsArp().size(); ++i)
+    {
+        bool este = true;
+        for (const auto& [id, v] : sonsArp()[(size_t) i].valores)
+            if (este && juce::String (id) != "arp_tone" && juce::String (id) != "arp_level")
+                este = std::abs (params.getParameter (id)->getValue() - params.getParameter (id)->convertTo0to1 (v)) < 0.004f;
+        if (este)
+            return i;
+    }
+    return -1;
+}
+bool BactoneProcessor::arpDeOrigem() const
+{
+    for (const auto& [id, v] : sonsArp().front().valores)
+        if (std::abs (params.getParameter (id)->getValue() - params.getParameter (id)->getDefaultValue()) > 0.004f)
+            return false;
+    return true;
+}
+// (v1.25) Os sons prontos do Synth. A Mistura é de quem toca: mudá-la não tira o som escolhido.
+// (v1.26) Os sons prontos do Slicer: cada um traz o seu padrão, com acentos (no «Meu padrão»), e o Volume estável. A Divisão e a Profundidade são de quem
+// toca: mudá-las não tira o som escolhido.
+const std::vector<BactoneProcessor::SomWah>& BactoneProcessor::sonsSlicer()
+{
+    // Os passos: A cheio, m meio, f fraco, . mudo.
+    auto som = [] (const char* nome, float divisao, const char* passos, float forma, float suavidade, float duracao, float estereo, float filtro, float balanco)
+    {
+        static constexpr const char* ids[] { "slicer_p1", "slicer_p2", "slicer_p3", "slicer_p4", "slicer_p5", "slicer_p6", "slicer_p7", "slicer_p8",
+                                             "slicer_p9", "slicer_p10", "slicer_p11", "slicer_p12", "slicer_p13", "slicer_p14", "slicer_p15", "slicer_p16" };
+        SomWah s { juce::String::fromUTF8 (nome), { { "slicer_div", divisao }, { "slicer_depth", 100.0f }, { "slicer_forma", forma }, { "slicer_smooth", suavidade },
+                                                    { "slicer_duty", duracao }, { "slicer_estereo", estereo }, { "slicer_filtro", filtro },
+                                                    { "slicer_balanco", balanco }, { "slicer_estavel", 1.0f }, { "slicer_ao_tocar", 1.0f } } };
+        for (int i = 0; i < 16; ++i)
+            s.valores.push_back ({ ids[i], passos[i] == 'A' ? 0.0f : passos[i] == 'm' ? 1.0f : passos[i] == 'f' ? 2.0f : 3.0f });
+        s.valores.push_back ({ "slicer_meu", 1.0f });
+        return s;
+    };
+    //                                            div.  passos              forma suav.  dur.    est.   filtro bal.
+    static const std::vector<SomWah> lista { som ("Trance",   4.0f, "A.m.A.mmA.m.Am.m", 0.0f,  3.0f, 100.0f, 25.0f,  0.0f,  0.0f),
+                                             som ("Galope",   4.0f, "A.mmA.mmA.mmA.mm", 1.0f,  2.0f,  90.0f,  0.0f, 20.0f,  0.0f),
+                                             som ("Máquina",  4.0f, "AmmmAmmmAmmmAmAm", 0.0f,  1.5f,  45.0f,  0.0f,  0.0f,  0.0f),
+                                             som ("Balanço",  2.0f, "AmAmAmAmAmAmAmAm", 1.0f,  4.0f, 100.0f,  0.0f, 30.0f, 80.0f),
+                                             som ("Maré",     2.0f, "A.A.A.A.A.A.A.A.", 2.0f, 15.0f, 100.0f, 40.0f, 50.0f,  0.0f),
+                                             som ("Sombra",   4.0f, "A..A..A.A..A..A.", 1.0f,  8.0f, 100.0f, 20.0f, 85.0f,  0.0f) };
+    return lista;
+}
+void BactoneProcessor::aplicaSomSlicer (int indice)
+{
+    if (indice < 0 || indice >= (int) sonsSlicer().size())
+        return;
+    for (const auto& [id, v] : sonsSlicer()[(size_t) indice].valores)
+        if (auto* p = params.getParameter (id))
+        {
+            p->beginChangeGesture();
+            p->setValueNotifyingHost (p->convertTo0to1 (v));
+            p->endChangeGesture();
+        }
+}
+int BactoneProcessor::somSlicerAgora() const
+{
+    for (int i = 0; i < (int) sonsSlicer().size(); ++i)
+    {
+        bool este = true;
+        for (const auto& [id, v] : sonsSlicer()[(size_t) i].valores)
+            if (const juce::String s (id); este && s != "slicer_div" && s != "slicer_depth")
+                este = std::abs (params.getParameter (id)->getValue() - params.getParameter (id)->convertTo0to1 (v)) < 0.004f;
+        if (este)
+            return i;
+    }
+    return -1;
+}
+bool BactoneProcessor::slicerDeOrigem() const
+{
+    if (std::abs (params.getParameter ("slicer_pattern")->getValue() - params.getParameter ("slicer_pattern")->getDefaultValue()) > 0.004f)
+        return false;
+    for (const auto& [id, v] : sonsSlicer().front().valores)
+        if (std::abs (params.getParameter (id)->getValue() - params.getParameter (id)->getDefaultValue()) > 0.004f)
+            return false;
+    return true;
+}
+
+const std::vector<BactoneProcessor::SomWah>& BactoneProcessor::sonsSynth()
+{
+    auto som = [] (const char* nome, float onda, float mistura, float filtro, float reso, float env, float ataque, float queda, float sustem, float sub, float desafina, float polos)
+    {
+        return SomWah { juce::String::fromUTF8 (nome), { { "synth_wave", onda }, { "synth_mix", mistura }, { "synth_filter", filtro }, { "synth_reso", reso }, { "synth_env", env },
+                                                         { "synth_attack", ataque }, { "synth_queda", queda }, { "synth_sustain", sustem }, { "synth_sub", sub },
+                                                         { "synth_detune", desafina }, { "synth_polos", polos } } };
+    };
+    //                                                 onda  mist.  filtro reso  env.  ataque queda sust.  sub    desaf. 24 dB
+    static const std::vector<SomWah> lista { som ("Baixo",     2.0f, 70.0f, 3.9f, 3.0f, 4.0f, 0.0f, 4.0f, 45.0f, 90.0f,  0.0f, 1.0f),
+                                             som ("Lead",      2.0f, 65.0f, 6.2f, 3.5f, 3.0f, 0.0f, 0.0f, 70.0f,  0.0f, 30.0f, 0.0f),
+                                             som ("Pad",       3.0f, 50.0f, 4.6f, 1.5f, 2.0f, 6.0f, 0.0f, 85.0f,  0.0f, 40.0f, 0.0f),
+                                             som ("Órgão",     0.0f, 55.0f, 5.2f, 0.0f, 0.0f, 1.5f, 0.0f, 90.0f, 80.0f,  0.0f, 0.0f),
+                                             som ("Dedilhado", 2.0f, 60.0f, 3.5f, 6.0f, 9.0f, 0.0f, 6.0f, 25.0f, 20.0f, 10.0f, 1.0f),
+                                             som ("Muralha",   4.0f, 60.0f, 7.0f, 2.0f, 2.0f, 0.5f, 0.0f, 65.0f, 30.0f, 45.0f, 0.0f) };
+    return lista;
+}
+// (v1.26) Um som do Synth polifónico: põe o som e os botões a meio (o que o som traz). A Mistura e a Posição são de quem toca.
+static constexpr std::pair<const char*, float> botoesDoPoli[] { { "synth_brilho", 5.0f }, { "synth_attack", 0.0f }, { "synth_larga", 5.0f }, { "synth_espaco", 5.0f },
+                                                                { "synth_sustain", 80.0f }, { "synth_oitava", 1.0f }, { "synth_cresce", 0.0f }, { "synth_novo", 1.0f } };
+void BactoneProcessor::aplicaSomPoli (int indice)
+{
+    if (indice < 0 || indice >= sonsPoliNomes.size())
+        return;
+    auto poe = [this] (const char* id, float v)
+    {
+        if (auto* p = params.getParameter (id))
+        {
+            p->beginChangeGesture();
+            p->setValueNotifyingHost (p->convertTo0to1 (v));
+            p->endChangeGesture();
+        }
+    };
+    poe ("synth_som", (float) indice);
+    for (const auto& [id, v] : botoesDoPoli)
+        poe (id, v);
+}
+int BactoneProcessor::somPoliAgora() const
+{
+    // (o som escolhido fica à vista mesmo com os botões mexidos: são dele)
+    return rawParam ("synth_novo")->load() > 0.5f ? juce::jlimit (0, sonsPoliNomes.size() - 1, (int) rawParam ("synth_som")->load()) : -1;
+}
+void BactoneProcessor::aplicaSomSynth (int indice)
+{
+    if (indice < 0 || indice >= (int) sonsSynth().size())
+        return;
+    for (const auto& [id, v] : sonsSynth()[(size_t) indice].valores)
+        if (auto* p = params.getParameter (id))
+        {
+            p->beginChangeGesture();
+            p->setValueNotifyingHost (p->convertTo0to1 (v));
+            p->endChangeGesture();
+        }
+}
+int BactoneProcessor::somSynthAgora() const
+{
+    for (int i = 0; i < (int) sonsSynth().size(); ++i)
+    {
+        bool este = true;
+        for (const auto& [id, v] : sonsSynth()[(size_t) i].valores)
+            if (este && juce::String (id) != "synth_mix")
+                este = std::abs (params.getParameter (id)->getValue() - params.getParameter (id)->convertTo0to1 (v)) < 0.004f;
+        if (este)
+            return i;
+    }
+    return -1;
+}
+bool BactoneProcessor::synthDeOrigem() const
+{
+    for (const auto& [id, v] : sonsSynth().front().valores)
+        if (std::abs (params.getParameter (id)->getValue() - params.getParameter (id)->getDefaultValue()) > 0.004f)
+            return false;
+    return true;
 }
 // (v1.24) Os sons prontos do EQ gráfico: as 10 bandas, exatas, e o Nível que os deixa ao volume de antes (o Solo sobe de propósito).
 const std::vector<BactoneProcessor::SomWah>& BactoneProcessor::sonsGeq()
@@ -4088,16 +4616,20 @@ void BactoneProcessor::handleAsyncUpdate()
 
 // --- Processamento ---
 
-void BactoneProcessor::blendSynth (float* d, int n, float wetGain)
+void BactoneProcessor::blendSynth (float* d, int n, float wetGain, float* lado)
 {
     // Mistura de potência constante: a 50 % ouvem-se os dois sem o volume subir.
+    // (v1.26) O polifónico é estéreo: o canal 1 é o meio e o 2 a metade da diferença entre os lados.
     const auto* s = synthOut.getReadPointer (0);
+    const auto* sl = synthOut.getReadPointer (1);
     for (int i = 0; i < n; ++i)
     {
         const float m = synthBypass.next() * synthTroca.getNextValue();
         const float angle = synthMix.getNextValue() * juce::MathConstants<float>::halfPi;
         const float dry = 1.0f - m + m * std::cos (angle), wet = m * std::sin (angle) * wetGain;
         d[i] = d[i] * dry + s[i] * wet;
+        if (lado != nullptr)
+            lado[i] = lado[i] * dry + sl[i] * wet;
     }
 }
 
@@ -4289,6 +4821,11 @@ struct BactoneProcessor::MedeCarga
         const double orcamento = (double) amostras / juce::jmax (1.0, proc.currentSampleRate);
         const float carga = (float) (gasto / orcamento);
         proc.cargaMedia.store (proc.cargaMedia.load() + 0.05f * (carga - proc.cargaMedia.load()));
+        for (size_t p = 0; p < proc.partesGasto.size(); ++p)
+        {
+            const float parte = (float) (juce::Time::highResolutionTicksToSeconds (std::exchange (proc.partesGasto[p], 0)) / orcamento);
+            proc.partesMedia[p].store (proc.partesMedia[p].load() + 0.05f * (parte - proc.partesMedia[p].load()));
+        }
         if (carga > proc.cargaPico.load())
             proc.cargaPico.store (carga);
         if (carga > 1.0f)
@@ -4300,6 +4837,23 @@ struct BactoneProcessor::MedeCarga
     int amostras;
     juce::int64 inicio;
 };
+
+// (v1.26) O mesmo para uma parte da cadeia, a somar durante o bloco.
+struct BactoneProcessor::MedeParte
+{
+    MedeParte (BactoneProcessor& p, Parte q) : gasto (p.partesGasto[(size_t) q]), inicio (juce::Time::getHighResolutionTicks()) {}
+    ~MedeParte() { gasto += juce::Time::getHighResolutionTicks() - inicio; }
+    juce::int64& gasto;
+    juce::int64 inicio;
+};
+
+std::array<float, BactoneProcessor::numPartes> BactoneProcessor::getPartesDaCarga() const
+{
+    std::array<float, numPartes> r {};
+    for (size_t p = 0; p < r.size(); ++p)
+        r[p] = partesMedia[p].load();
+    return r;
+}
 
 BactoneProcessor::Carga BactoneProcessor::getCarga()
 {
@@ -4490,18 +5044,50 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     // Sintetizador: também ouve a guitarra crua.
     synthBypass.setOn (pSynthOn->load() > 0.5f);
     const bool synthActive = synthBypass.isActive();
-    if (const int quer = (int) pSynthPos->load(); ! synthActive || synthPosSoa < 0 || (quer != synthPosSoa && synthTroca.getCurrentValue() <= 0.0f))
+    // (o sítio e, a partir da v1.26, qual dos dois motores: mudar qualquer um cala-o primeiro)
+    if (const int quer = (int) pSynthPos->load() + (rawParam ("synth_novo")->load() > 0.5f ? 2 : 0); ! synthActive || synthPosSoa < 0 || (quer != synthPosSoa && synthTroca.getCurrentValue() <= 0.0f))
     {
         synthPosSoa = quer;
         synthTroca.setTargetValue (1.0f);
     }
     else
         synthTroca.setTargetValue (quer == synthPosSoa ? 1.0f : 0.0f);
-    const bool synthBeforeAmp = synthPosSoa == 0;
-    if (synthActive)
+    const bool synthBeforeAmp = (synthPosSoa & 1) == 0, synthNovo = synthPosSoa >= 2;
+    if (std::exchange (synthEraNovo, synthNovo) != synthNovo || ! synthWasActive)
     {
-        if (! synthWasActive)
+        if (synthActive && synthNovo)
+            synthPoli.reset();
+        else if (synthActive)
             guitarSynth.reset();
+    }
+    if (synthActive && synthNovo)
+    {
+        synth::SintePoli::Ajustes s;
+        s.som = juce::jlimit (0, synth::SintePoli::numSons() - 1, (int) rawParam ("synth_som")->load());
+        s.brilho = rawParam ("synth_brilho")->load();
+        s.ataque = pSynthAttack->load();
+        s.larga = rawParam ("synth_larga")->load();
+        s.sustentacao = rawParam ("synth_sustain")->load() * 0.01f;
+        s.espaco = rawParam ("synth_espaco")->load();
+        s.oitava = juce::jlimit (0, 2, (int) rawParam ("synth_oitava")->load()) - 1;
+        s.toque = rawParam ("synth_toque")->load();
+        s.cresce = rawParam ("synth_cresce")->load();
+        s.leve = getSynthLeve();
+        const MedeParte mede (*this, parteSynth);
+        synthOut.setSize (2, numSamples, false, false, true);
+        float* e = synthOut.getWritePointer (0);
+        float* d = synthOut.getWritePointer (1);
+        synthPoli.process (arpInput.getReadPointer (0), e, d, numSamples, s);
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const float meio = 0.5f * (e[i] + d[i]);
+            d[i] = 0.5f * (e[i] - d[i]);
+            e[i] = meio;
+        }
+        synthMix.setTargetValue (juce::jlimit (0.0f, 1.0f, pSynthMix->load() * 0.01f));
+    }
+    else if (synthActive)
+    {
         synth::GuitarSynth::Settings s;
         s.wave = (synth::GuitarSynth::Wave) juce::jlimit (0, synthWaveNames.size() - 1, (int) pSynthWave->load());
         s.filter = pSynthFilter->load();
@@ -4510,7 +5096,12 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         s.attack = pSynthAttack->load();
         s.detune = rawParam ("synth_detune")->load() * 0.01f;
         s.quatroPolos = rawParam ("synth_polos")->load() > 0.5f;
-        synthOut.setSize (1, numSamples, false, false, true);
+        s.sustentacao = rawParam ("synth_sustain")->load() * 0.01f;
+        s.sub = rawParam ("synth_sub")->load() * 0.01f;
+        s.queda = rawParam ("synth_queda")->load();
+        synthOut.setSize (2, numSamples, false, false, true);
+        synthOut.clear (1, 0, numSamples);
+        const MedeParte mede (*this, parteSynth);
         guitarSynth.process (arpInput.getReadPointer (0), synthOut.getWritePointer (0), numSamples, s);
         synthMix.setTargetValue (juce::jlimit (0.0f, 1.0f, pSynthMix->load() * 0.01f));
     }
@@ -4538,6 +5129,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         arpSettings.swing = rawParam ("arp_swing")->load() * 0.01f;
         arpSettings.gate = rawParam ("arp_gate")->load() * 0.01f;
         arpSettings.wave = (int) rawParam ("arp_wave")->load();
+        arpSettings.poli = somDoArpejo();
+        arpSettings.leve = getSynthLeve();
         arpSettings.tone = rawParam ("arp_tone")->load();
         arpSettings.synthGain = dbGain (pArpLevel->load());
         arpSettings.hostBpm = hostBpm;
@@ -4652,13 +5245,14 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         {
             case pSynth:   // o sintetizador "antes do amp" (v0.36: no seu lugar da ordem): passa pelos pedais e pelo amp
                 if (synthActive && synthBeforeAmp)
-                    blendSynth (mono.getChannelPointer (0), numSamples, synthPreGain);
+                    blendSynth (mono.getChannelPointer (0), numSamples, synthNovo ? synthPoliGain : synthPreGain);
                 break;
             case pArpejo:   // o arpejador (v0.36): o som dele entra aqui (v0.74: com a mistura)
                 misturaArpejo (mono.getChannelPointer (0), chorusSide.getWritePointer (0), numSamples, arpPos != 0);
                 break;
             case pCompressor:
                 igualarComp.antes (mono.getChannelPointer (0), numSamples);
+                estavelComp.antes (mono.getChannelPointer (0), numSamples, pCompOn->load() > 0.5f && rawParam ("comp_estavel")->load() > 0.5f);
                 compressor.process (mono.getChannelPointer (0), numSamples, pCompOn->load() > 0.5f, (int) rawParam ("comp_modo")->load(),
                                     { pCompSustain->load(), pCompLevel->load(), rawParam ("comp_attack")->load(),
                                       rawParam ("comp_release")->load(), rawParam ("comp_mix")->load() * 0.01f,
@@ -4671,6 +5265,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                     compTomAgudos.process (mono.getChannelPointer (0), numSamples, tom);
                     compTomGraves.process (mono.getChannelPointer (0), numSamples, -0.5f * tom);
                 }
+                estavelComp.depois (mono.getChannelPointer (0), numSamples, fx::Compressor::dbPorNivel * (pCompLevel->load() - 5.5f));   // (o Nível de origem é o zero)
                 if (igualarComp.depois (mono.getChannelPointer (0), numSamples, pCompOn->load() > 0.5f, getSampleRate()))
                     triggerAsyncUpdate();
                 break;
@@ -4802,6 +5397,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 float* d = mono.getChannelPointer (0);
                 const bool on = rawParam ("nam_on")->load() > 0.5f;
                 igualarNam.antes (d, numSamples);
+                const MedeParte mede (*this, partePedalNam);
                 pedalNam.process (d, numSamples, on, rawParam ("nam_drive")->load(), valor ("nam_tone", 5.0f, 0.005f),
                                   rawParam ("nam_level")->load(), fx::Overdrive::captura, 5.0f, 0, e);
                 if (igualarNam.depois (d, numSamples, on, getSampleRate()))
@@ -4877,19 +5473,25 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
             }
             case pPhaser:   // (v0.36: no loop, antes do chorus; até à v0.35, o último em frente)
                 currentPhaserHz = movimentoHz ("phaser_sync", "phaser_rate", hostBpmNow);
+                estavelPhaser.antes (mono.getChannelPointer (0), numSamples, rawParam ("phaser_on")->load() > 0.5f && rawParam ("phaser_estavel")->load() > 0.5f,
+                                     noLoop && numOut >= 2 ? chorusSide.getReadPointer (0) : nullptr);
                 phaser.process (mono.getChannelPointer (0), noLoop && numOut >= 2 ? chorusSide.getWritePointer (0) : nullptr, numSamples, rawParam ("phaser_on")->load() > 0.5f,
                                 currentPhaserHz.load(), rawParam ("phaser_depth")->load() * 0.01f,
                                 rawParam ("phaser_fb")->load() * 0.01f,
                                 fx::Phaser::opcoesAndares[(size_t) juce::jlimit (0, 3, (int) rawParam ("phaser_andares")->load())],
                                 rawParam ("phaser_centro")->load(), rawParam ("phaser_largura")->load() * 0.01f, rawParam ("phaser_cor")->load() * 0.01f,
                                 (int) rawParam ("phaser_modo")->load());
+                estavelPhaser.depois (mono.getChannelPointer (0), numSamples, 0.0f, noLoop && numOut >= 2 ? chorusSide.getWritePointer (0) : nullptr);
                 break;
             case pUnivibe:   // a seguir ao Phaser (v0.25)
                 currentUnivibeHz = movimentoHz ("univibe_sync", "univibe_rate", hostBpmNow);
+                estavelUnivibe.antes (mono.getChannelPointer (0), numSamples, rawParam ("univibe_on")->load() > 0.5f && rawParam ("univibe_estavel")->load() > 0.5f,
+                                      noLoop && numOut >= 2 ? chorusSide.getReadPointer (0) : nullptr);
                 univibe.process (mono.getChannelPointer (0), noLoop && numOut >= 2 ? chorusSide.getWritePointer (0) : nullptr, numSamples, rawParam ("univibe_on")->load() > 0.5f,
                                  (int) rawParam ("univibe_mode")->load(), currentUnivibeHz.load(),
                                  rawParam ("univibe_depth")->load() * 0.01f, rawParam ("univibe_level")->load(), rawParam ("univibe_largura")->load() * 0.01f, rawParam ("univibe_cor")->load() * 0.01f,
                                  (int) rawParam ("univibe_modelo")->load());
+                estavelUnivibe.depois (mono.getChannelPointer (0), numSamples, juce::Decibels::gainToDecibels (fx::Univibe::levelGain (rawParam ("univibe_level")->load())), noLoop && numOut >= 2 ? chorusSide.getWritePointer (0) : nullptr);
                 break;
             case pAutoWah:   // v0.34
             {
@@ -4905,6 +5507,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 aw.tipo = (int) v ("awah_type");
                 aw.mistura = v ("awah_mix") * 0.01f;
                 aw.cor = v ("awah_cor") * 0.01f;
+                aw.estavel = v ("awah_estavel") > 0.5f;
                 aw.nivel = v ("awah_level");
                 aw.controlo = v ("awah_controlo") < 0.5f ? fx::AutoWah::palheta : v ("awah_controlo") > 6.5f ? fx::AutoWah::fotocelula : fx::AutoWah::lfo;
                 aw.lfoHz = autoWahHz (hostBpmNow);
@@ -5100,7 +5703,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
             }
             slicer.process (mono.getChannelPointer (0), chorusSide.getWritePointer (0), numSamples, v ("slicer_on") > 0.5f,
                             slicerPassoHz (hostBpmNow), meuPadrao ? fx::Slicer::meu : (int) v ("slicer_pattern"), v ("slicer_depth") * 0.01f, v ("slicer_smooth"),
-                            (int) v ("slicer_forma"), numOut >= 2 ? v ("slicer_estereo") * 0.01f : 0.0f, v ("slicer_duty") * 0.01f);
+                            (int) v ("slicer_forma"), numOut >= 2 ? v ("slicer_estereo") * 0.01f : 0.0f,
+                            { v ("slicer_duty") * 0.01f, v ("slicer_filtro") * 0.01f, v ("slicer_balanco") * 0.01f, v ("slicer_estavel") > 0.5f });
             slicerPasso = slicer.isActive() ? slicer.getPasso() : -1;
         }
         else
@@ -5205,10 +5809,11 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         std::fill (d, d + numSamples, 0.0f);
         namBlocosDormidos.fetch_add (1, std::memory_order_relaxed);
     }
-    const bool modelo = dormir || processNam (d, numSamples, amp);
+    const bool modelo = dormir || [&] { const MedeParte mede (*this, parteAmp); return processNam (d, numSamples, amp); }();
     bool modeloSaindo = false;
     if (saindo >= 0)
     {
+        const MedeParte mede (*this, parteAmp);
         modeloSaindo = processNam (canalSaida.data(), n, saindo);
         for (int i = 0; i < n; ++i)
         {
@@ -5264,11 +5869,13 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     // A cadeia do loop (o corpo de sempre; v0.96: corre aqui ou antes da coluna, ver loopAntesSoa).
     // Devolve se o arpejo fica para o fim do loop.
     bool caudaDepois = false;
+    bool ladoDoSynth = false;   // (v1.26) o Synth polifónico, ao lado do amp, entra no loop já em estéreo
     auto correCadeiaLoop = [&]
     {
-        chorusSide.clear();
+        if (! ladoDoSynth)
+            chorusSide.clear();
         noLoop = true;   // daqui em diante há dois lados
-        bool estereo = false, arpNoFim = false;
+        bool estereo = ladoDoSynth, arpNoFim = false;
         for (int k = 0; k < ordem.n[1]; ++k)
         {
             const int qual = ordem.lista[1][(size_t) k];
@@ -5333,6 +5940,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
             irSaidaLado.copyFrom (0, 0, lado, n);
             ladoSaindo = irSaidaLado.getWritePointer (0);
         }
+        const MedeParte mede (*this, parteColuna);
         processaCabine (saindo, modeloSaindo, irSaida.getWritePointer (0), n, ladoSaindo);
         processaCabine (amp, modelo, d, numSamples, lado);
         const float* s = irSaida.getReadPointer (0);
@@ -5344,7 +5952,10 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         canalFade = juce::jmax (0, canalFade - n);
     }
     else
+    {
+        const MedeParte mede (*this, parteColuna);
         processaCabine (amp, modelo, d, numSamples, lado);
+    }
     if (lado != nullptr)
         ladoResta = juce::jmax (0, ladoResta - numSamples);
 
@@ -5352,7 +5963,10 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
 
     // (v1.19) O outboard: a seguir à coluna e antes do Master (o que se empurra o aparelho não muda com o Master). Aqui o som é
     // mono; com o loop antes da coluna há um lado estéreo, que passa ao lado do outboard (como passa ao lado do amp).
-    processaOutboards (mono.getChannelPointer (0), numSamples);
+    {
+        const MedeParte mede (*this, parteOutboard);
+        processaOutboards (mono.getChannelPointer (0), numSamples);
+    }
 
     outputGain.setGainDecibels (pMaster->load());
     if (loopAntesSoa)
@@ -5366,8 +5980,13 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     else
         outputGain.process (ctx);
 
+    if (synthActive && ! synthBeforeAmp && synthNovo && ! loopAntesSoa)
+    {
+        chorusSide.clear();
+        ladoDoSynth = numOut >= 2;
+    }
     if (synthActive && ! synthBeforeAmp)
-        blendSynth (mono.getChannelPointer (0), numSamples, synthSideGain);   // limpo, ao lado do amp
+        blendSynth (mono.getChannelPointer (0), numSamples, synthNovo ? synthPoliGain : synthSideGain, synthNovo && numOut >= 2 ? chorusSide.getWritePointer (0) : nullptr);   // limpo, ao lado do amp
 
     // --- Os pedais do loop, pela ordem do som (v0.29; o de sempre é EQ paramétrico, chorus,
     // tremolo, flanger e slicer, e v0.34: também os da frente que vieram para cá). O lado estéreo que

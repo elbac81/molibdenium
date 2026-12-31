@@ -193,3 +193,24 @@ Nas medidas sintéticas (`--oitava-medidas`) o Clássico ganha no bend da oitava
 nos estalos, e perde algum corpo (77 % em vez de 81–92 % abaixo de 1,2 f0) e no legato sintético (12 →
 16 % de janelas más); o ataque da oitava acima do Clássico passou de 22 para 41 ms (o filtro de banda
 espera pelos detetores). O CPU do Clássico sobe de 0,13 % para ~1,4 % de um núcleo (os detetores).
+
+## 30/12/2026: a oitava acima por sub-bandas (ERB-PS2) contra a nossa
+
+Protótipo em Python (60 a 100 bandas ERB, 2.ª e 3.ª ordem, três larguras) contra a voz de agora (saltos + `VozDoAcorde`), com quatro gravações de guitarra
+direta. Energia fora das notas certas nos acordes sustentados: a nossa −17 dB, as sub-bandas −5 a −8. Semelhança com o ideal (a entrada lida ao dobro da
+velocidade) nos primeiros 100 ms: acordes 0,78 contra 0,60 a 0,67; notas soltas empatadas. **Não trocar.**
+
+## 31/12/2026: a oitava acima guiada pela rede do Synth
+
+Experimentou-se no programa, em C++: o `OuvidoCordas` diz que notas soam, e em cada harmónico de cada nota um filtro complexo de 14 Hz tira-o e dobra-lhe a fase. A leitura de
+agora ficava com o ataque, e a nova entrava 55 ms depois, com duas notas ou mais. Só a oitava, com quatro gravações de guitarra direta, energia fora das notas certas (mediana):
+
+| gravação | a de agora | guiada pela rede |
+|---|---|---|
+| solo | -25,3 dB | -14,6 dB |
+| riff | -11,7 dB | -7,8 dB |
+| acordes | -28,4 dB | -17,3 dB |
+| notas soltas | -15,0 dB | -12,8 dB |
+
+Além disso perdia 4 a 7 dB acima dos 1,3 kHz nos acordes, e gastava mais 19 µs por bloco de 64. **Não trocar.** Um protótipo em Python parecia melhor porque a medida da de agora levava
+também o som direto (o corte do direto já não existe no programa): os -17 dB da secção de cima, de 30/12, têm o mesmo engano, e a nossa é ainda melhor do que lá se diz.

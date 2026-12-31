@@ -1,5 +1,4 @@
 #include "Sintetizador.h"
-#include "Afinador.h"
 
 namespace synth
 {
@@ -82,6 +81,10 @@ void GuitarSynth::reset()
     uiHz = 0.0f;
     ic1 = ic2 = 0.0f;
     coefCountdown = 0;
+    notaPico = filtroEnv = 0.0f;
+    segura = seguraAlvo = 1.0f;
+    desdeAtaque = 1 << 20;
+    faseSubNota = 0.0;
 }
 
 bool GuitarSynth::haPalhetada (float a)
@@ -104,52 +107,163 @@ bool GuitarSynth::haPalhetada (float a)
     return subida > 1.3f;
 }
 
+// (v1.25) Com a nota já apanhada, procura-se só à volta dela, com uma janela de poucos períodos: a leitura é do som de há instantes, e não
+// da média dos últimos 50 ms. Antes, um vibrato largo saía ao contrário (a nota já tinha voltado para trás quando se aceitava a mudança).
+bool GuitarSynth::acompanhaNota()
+{
+    const double periodo = decimRate / targetHz;
+    const int de = juce::jmax (2, (int) (periodo / 1.15)), ate = juce::jmin (maxLag, (int) std::ceil (periodo * 1.15) + 1);
+    const int janela = juce::jlimit (juce::roundToInt (0.006 * decimRate), windowSize, juce::roundToInt (2.5 * periodo));
+    const int quantas = janela + ate + 1, needed = (int) ring.size();
+    if (ate <= de + 1 || quantas > needed)
+        return false;
+    for (int i = 0; i < quantas; ++i)
+        window[(size_t) i] = ring[(size_t) ((ringPos + needed - quantas + i) % needed)];
+    // A diferença normalizada pela energia dos dois bocados (0 = repete-se tal e qual). Uma de cada lado para afinar com a parábola.
+    auto diferenca = [&] (int tau)
+    {
+        float soma = 0.0f, energia = 1.0e-9f;
+        for (int i = 0; i < janela; ++i)
+        {
+            const float a = window[(size_t) i], b = window[(size_t) (i + tau)];
+            soma += (a - b) * (a - b);
+            energia += a * a + b * b;
+        }
+        return soma / energia;
+    };
+    int melhor = de;
+    for (int tau = de; tau <= ate; ++tau)
+    {
+        scratch[(size_t) tau] = diferenca (tau);
+        if (scratch[(size_t) tau] < scratch[(size_t) melhor])
+            melhor = tau;
+    }
+    if (melhor == de || melhor == ate || scratch[(size_t) melhor] > 0.08f)
+        return false;   // saiu daqui, ou já não é claro: a análise completa decide
+    const float a = scratch[(size_t) (melhor - 1)], b = scratch[(size_t) melhor], c = scratch[(size_t) (melhor + 1)];
+    const float curva = a - 2.0f * b + c;
+    const float hzAgora = (float) (decimRate / ((double) melhor + (curva > 0.0f ? 0.5f * (a - c) / curva : 0.0f)));
+    if (hzAgora < 55.0f || hzAgora > 1400.0f)
+        return false;
+    targetHz = hzAgora;
+    uiHz = hzAgora;
+    return true;
+}
+
+// (v1.25) A altura das últimas 'quantas' amostras, com períodos até 'ate': a semelhança normalizada pela energia (P. McLeod e G. Wyvill, «A
+// Smarter Way to Find Pitch», 2005). O YIN que cá estava engana-se com o volume a subir: logo a seguir à palhetada dava notas graves que
+// não existiam. 'clareza' vai até 1 (repete-se tal e qual).
+float GuitarSynth::procuraAltura (int quantas, int ate, float& clareza)
+{
+    clareza = 0.0f;
+    const int needed = (int) ring.size();
+    ate = juce::jmin (ate, maxLag, quantas / 2);
+    const int de = juce::jmax (2, (int) (decimRate / 1400.0));
+    if (quantas > needed || ate <= de + 2)
+        return 0.0f;
+    float media = 0.0f;
+    for (int i = 0; i < quantas; ++i)
+        media += window[(size_t) i] = ring[(size_t) ((ringPos + needed - quantas + i) % needed)];
+    media /= (float) quantas;
+    float energia = 0.0f;
+    for (int i = 0; i < quantas; ++i)
+    {
+        window[(size_t) i] -= media;
+        energia += window[(size_t) i] * window[(size_t) i];
+    }
+    if (energia < 1.0e-9f)
+        return 0.0f;
+    float m = 2.0f * energia;
+    for (int tau = 1; tau <= ate + 1; ++tau)
+    {
+        m -= window[(size_t) (tau - 1)] * window[(size_t) (tau - 1)] + window[(size_t) (quantas - tau)] * window[(size_t) (quantas - tau)];
+        float parcial[8] {};   // oito somas, para o compilador as fazer em SIMD
+        const int n = quantas - tau;
+        const float* x = window.data();
+        const float* y = x + tau;
+        int j = 0;
+        for (; j + 8 <= n; j += 8)
+            for (int c = 0; c < 8; ++c)
+                parcial[c] += x[j + c] * y[j + c];
+        float r = 0.0f;
+        for (float p : parcial)
+            r += p;
+        for (; j < n; ++j)
+            r += x[j] * y[j];
+        scratch[(size_t) tau] = 2.0f * r / juce::jmax (1.0e-9f, m);
+    }
+    // Os cumes, depois de a curva descer do zero: o primeiro que chegue perto do maior é o período (o maior pode ser o dobro).
+    int inicio = 1;
+    while (inicio <= ate && scratch[(size_t) inicio] > 0.0f)
+        ++inicio;
+    float maior = 0.0f;
+    for (int tau = juce::jmax (inicio, de); tau <= ate; ++tau)
+        if (scratch[(size_t) tau] >= scratch[(size_t) (tau - 1)] && scratch[(size_t) tau] > scratch[(size_t) (tau + 1)])
+            maior = juce::jmax (maior, scratch[(size_t) tau]);
+    if (maior <= 0.0f)
+        return 0.0f;
+    for (int tau = juce::jmax (inicio, de); tau <= ate; ++tau)
+    {
+        const float p = scratch[(size_t) (tau - 1)], q = scratch[(size_t) tau], r = scratch[(size_t) (tau + 1)];
+        if (q >= p && q > r && q >= 0.93f * maior)
+        {
+            clareza = q;
+            const float curva = p - 2.0f * q + r;
+            return (float) (decimRate / ((double) tau + (curva < 0.0f ? 0.5f * (p - r) / curva : 0.0f)));
+        }
+    }
+    return 0.0f;
+}
+
 void GuitarSynth::analysePitch()
 {
     const int needed = (int) ring.size();
     if (ringFilled < needed || env < 0.004f)
         return;
-    // Logo a seguir a uma palhetada, só o som que veio depois dela (menos o primeiro milissegundo, o da palheta): metade para a
-    // janela e metade para o período. Com pouco som ainda, só cabem as notas agudas; as graves esperam.
-    const int util = desdePalheta - (int) (0.001 * decimRate);
-    const bool cedo = util < needed;
-    const int janela = cedo ? util / 2 : windowSize, lag = cedo ? juce::jmin (maxLag, util - janela - 2) : maxLag;
-    if (cedo && lag < (int) (0.0025 * decimRate))
-        return;
-    const int quantas = janela + lag + 2;
-    for (int i = 0; i < quantas; ++i)
-        window[(size_t) i] = ring[(size_t) ((ringPos + needed - quantas + i) % needed)];
-
-    float clarity = 0.0f;
-    float found = tuner::PitchTracker::yin (window.data(), janela, lag, decimRate, clarity, scratch.data());
-    if (cedo && desdePalheta < (int) (0.045 * decimRate))
+    // De 2 em 2 ms acompanha-se a nota; a análise completa (que apanha saltos e oitavas) corre de 8 em 8.
+    bool perto = false;
+    if (tracked && desdePalheta >= needed)
     {
-        // O som continua a repetir-se no período de antes: não era uma nota nova (as cordas de um acorde a bater), segue-se nela.
-        const int deAntes = juce::roundToInt (decimRate / hz);
-        if (! tracked && deAntes < lag && scratch[(size_t) deAntes] < 0.25f && clarity < 0.85f)
-        {
-            tracked = true;
-            targetHz = hz;
-            uiHz = hz;
+        perto = acompanhaNota();
+        if (++voltaCompleta < 4)
             return;
+        voltaCompleta = 0;
+    }
+    // Logo a seguir a uma palhetada, só o som que veio depois dela (menos os 2 ms da palheta). Com pouco som ainda, só cabem as notas
+    // agudas; as graves esperam.
+    const int util = desdePalheta - (int) (0.002 * decimRate);
+    const bool cedo = util < needed;
+    float clarity = 0.0f;
+    const float found = procuraAltura (cedo ? util : needed, maxLag, clarity);
+    const bool nota = found > 55.0f && found < 1400.0f;
+    if (cedo)
+    {
+        if (! tracked)
+        {
+            // O som continua a repetir-se no período de antes: não era uma nota nova (as cordas de um acorde a bater), segue-se nela.
+            const int deAntes = juce::roundToInt (decimRate / hz);
+            if (deAntes < util / 2 && scratch[(size_t) deAntes] > 0.8f && clarity < 0.85f)
+            {
+                tracked = true;
+                targetHz = hz;
+                uiHz = hz;
+                return;
+            }
         }
-        // Ainda com pouco som: tem de ser claro e repetir-se na análise seguinte.
-        const float antes = std::exchange (candidata, clarity >= 0.85f && found > 55.0f && found < 1400.0f ? found : 0.0f);
+        // Ainda com pouco som: tem de ser clara e repetir-se na análise seguinte. No fim da janela, uma menos clara já serve.
+        const bool fim = util > (int) (0.045 * decimRate);
+        // E o dobro do período também tem de caber: senão uma nota grave, com o segundo harmónico forte, começava uma oitava acima.
+        const bool cabe = found < 120.0f || (float) util > 4.8f * (float) decimRate / juce::jmax (1.0f, found);
+        const float antes = std::exchange (candidata, nota && cabe && clarity >= (fim ? (found > 118.0f && found < 175.0f ? 0.9f : 0.75f) : 0.9f) ? found : 0.0f);
         if (candidata <= 0.0f || antes <= 0.0f || std::abs (std::log2 (candidata / antes)) > 0.04f)
             return;
     }
-    else if (found < 55.0f || found > 1400.0f || clarity < 0.6f)
+    else if (! nota || clarity < (tracked ? 0.75f : found > 118.0f && found < 175.0f && desdePalheta < (int) (0.09 * decimRate) ? 0.85f : 0.45f))
+        return;   // um acorde sem altura clara: fica a nota de agora (sem nenhuma, serve a que mais se repete, o baixo)
+    if (perto && std::abs (std::log2 (found / targetHz)) < 0.25f)
     {
-        // Um acorde: nenhuma altura clara. Sem nota ainda, a que mais se repete (um período comum às cordas: o baixo).
-        if (tracked)
-            return;
-        int melhor = 0;
-        for (int tau = juce::jmax (2, (int) (decimRate / 1000.0)); tau <= lag; ++tau)
-            if (melhor == 0 || scratch[(size_t) tau] < scratch[(size_t) melhor])
-                melhor = tau;
-        if (melhor == 0 || scratch[(size_t) melhor] > 0.7f)
-            return;
-        found = (float) (decimRate / melhor);
+        repetida = 0;   // é a mesma nota: a leitura de perto é mais recente
+        return;
     }
     // Uma altura diferente sem palhetada (um ligado, ou um acorde a mudar de ideias) tem de se repetir 3 vezes (24 ms).
     if (tracked && ! cedo && std::abs (std::log2 (found / targetHz)) > 0.04f)
@@ -277,7 +391,14 @@ void GuitarSynth::process (const float* in, float* out, int n, const Settings& s
         ondaGanho = 1.0f;
         escadaMix = s.quatroPolos ? 1.0f : 0.0f;
         detuneNow = juce::jlimit (0.0f, 1.0f, s.detune);
+        subNow = juce::jlimit (0.0f, 1.0f, s.sub);
     }
+    const float sustem = juce::jlimit (0.0f, 1.0f, s.sustentacao), subAlvo = juce::jlimit (0.0f, 1.0f, s.sub);
+    const float quedaKnob = juce::jlimit (0.0f, 10.0f, s.queda);
+    const bool comQueda = quedaKnob > 0.05f;
+    const float quedaCoef = (float) std::exp (-1.0 / (2.0 * std::pow (0.02, quedaKnob / 10.0) * rate));
+    const float seguraCoef = onePole (0.004, rate);
+    const int abre = (int) (0.015 * rate);
     const float detuneAlvo = juce::jlimit (0.0f, 1.0f, s.detune), passoDetune = 1.0f / (0.1f * (float) rate);
     const float kCoef = 1.0f - std::exp (-1.0f / (0.01f * (float) rate)), passoOnda = 1.0f / (0.005f * (float) rate);
     // A mesma energia em todas as ondas (um dente de serra tem menos do que uma quadrada).
@@ -307,6 +428,8 @@ void GuitarSynth::process (const float* in, float* out, int n, const Settings& s
         {
             refractory = refractoryLength;
             desdePalheta = 0;
+            desdeAtaque = 0;
+            notaPico = env;
             candidata = 0.0f;
             if (useSwell)
                 swell = 0.0f;
@@ -316,6 +439,12 @@ void GuitarSynth::process (const float* in, float* out, int n, const Settings& s
                 tracked = false;
         }
         swell = useSwell ? swell + swellCoef * (1.0f - swell) : 1.0f;
+        // A Sustentação: o volume fica entre o da corda (0) e o do pico da nota (1). O gate continua a fechar com a corda.
+        notaPico = juce::jmax (notaPico, env);
+        desdeAtaque = juce::jmin (desdeAtaque + 1, 1 << 20);
+        segura += seguraCoef * (seguraAlvo - segura);
+        // A Queda: abre com a palhetada (15 ms) e depois fecha ao seu ritmo.
+        filtroEnv = desdeAtaque < abre ? juce::jmax (filtroEnv, env) : filtroEnv * quedaCoef;
         gate += 0.002f * (juce::jlimit (0.0f, 1.0f, (env - 0.002f) / 0.004f) - gate);
 
         // Comparador com histerese: onda quadrada e a oitava abaixo, com PolyBLEP nos saltos.
@@ -357,7 +486,7 @@ void GuitarSynth::process (const float* in, float* out, int n, const Settings& s
             decimSum = 0.0f;
             decimCount = 0;
             desdePalheta = juce::jmin (desdePalheta + 1, 1 << 20);
-            if (++sinceAnalysis >= (desdePalheta < (int) ring.size() ? hop : 4 * hop))
+            if (++sinceAnalysis >= (desdePalheta < (int) ring.size() || tracked ? hop : 4 * hop))
             {
                 sinceAnalysis = 0;
                 analysePitch();
@@ -395,11 +524,27 @@ void GuitarSynth::process (const float* in, float* out, int n, const Settings& s
             osc = (osc + w * trackedGain * segundoOscilador (ondaSoa)) / std::sqrt (1.0f + w * w);
         }
 
+        // (v1.25) O sub: na Quadrada, a oitava abaixo tirada da própria guitarra (também com acordes); nas outras, um oscilador que segue a nota.
+        subNow = subAlvo > subNow ? juce::jmin (subAlvo, subNow + passoDetune) : juce::jmax (subAlvo, subNow - passoDetune);
+        if (subNow > 0.0f && ondaSoa != Wave::octaveDown)
+        {
+            float baixo = subOut;
+            if (ondaSoa != Wave::square)
+            {
+                const double dtS = juce::jmin (0.45, 0.5 * (double) hz / rate);
+                baixo = 0.6f * trackedGain * squareWave (faseSubNota, dtS);
+                faseSubNota += dtS;
+                if (faseSubNota >= 1.0) faseSubNota -= 1.0;
+            }
+            osc = (osc + 0.9f * subNow * baixo) / std::sqrt (1.0f + 0.8f * subNow * subNow);
+        }
+
         // Filtro passa-baixo ressonante; a palheta abre-o. Coeficientes a cada 16 amostras.
         if (--coefCountdown <= 0)
         {
             coefCountdown = 16;
-            const float envNorm = juce::jmin (1.0f, env / 0.25f);
+            const float envNorm = juce::jmin (1.0f, (comQueda ? filtroEnv : env) / 0.25f);
+            seguraAlvo = sustem > 0.0f ? juce::jmin (60.0f, std::pow (notaPico / juce::jmax (1.0e-4f, env), sustem)) : 1.0f;
             const float fc = juce::jmin ((float) rate * 0.45f, baseCutoff * std::exp2 (envAmount * envNorm));
             g = std::tan (juce::MathConstants<float>::pi * fc / (float) rate);
         }
@@ -421,7 +566,7 @@ void GuitarSynth::process (const float* in, float* out, int n, const Settings& s
             escadaMix = mixAlvo > escadaMix ? juce::jmin (1.0f, escadaMix + passoOnda) : juce::jmax (0.0f, escadaMix - passoOnda);
             filtrado += escadaMix * (escada (osc) - filtrado);
         }
-        out[i] = filtrado * waveGain * env * gate * swell;
+        out[i] = filtrado * waveGain * env * segura * gate * swell;
     }
 }
 }

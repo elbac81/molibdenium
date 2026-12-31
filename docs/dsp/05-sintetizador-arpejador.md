@@ -100,3 +100,33 @@ O «Tom» passa a ser o corte do filtro.
 - **S6.** Pad de acordes: usar o NNLS do arpejador para um pad polifónico. Entra com ~150 a 200 ms, por isso só para sons lentos.
 
 O S1 e o S6 é que precisam de ser ouvidos com guitarra para afinar. Os outros medem-se aqui com a guitarra sintética dos testes.
+
+## 30/12/2026: os silêncios do Synth nas palhetadas abafadas
+
+Num riff abafado (74 e 147 Hz) o Synth cala-se ~70 ms em cada palhetada, à espera de uma altura certa. Experimentou-se pedir menos certeza quando a nota é a
+de antes (pouco ou nada muda) e perguntar só se o som condiz com a nota de antes (calado de 32 para 23 a 27 % do tempo, mas as notas erradas sobem de 5,8
+para 8,5 a 10,8 %). Ficou como estava: nos primeiros 50 ms a palhetada abafada ainda não tem altura.
+
+## v1.26: o Synth polifónico (30/12/2026)
+
+**Ouvir** (`Source/OuvidoCordas.*`). Duas janelas de Hann só do passado (125 e 43 ms) a 12 kHz, passadas a uma grelha de meios semitons, e uma rede de 17 442 pesos,
+os mesmos em todas as notas. O treino, os dados (GuitarSet, CC BY 4.0) e os números estão em `treino/ouvido/LEIA-ME.md`. A altura fina (bends) vem da fase
+de um filtro por meio-tom. Sem som na guitarra, a rede não corre.
+
+**Tocar** (`Source/SintePoli.*`). Os sons são uma tabela (`receitas()`): acrescentar um som é acrescentar uma entrada, e o nome inglês no `Lingua.cpp`.
+- Osciladores: serras, pulso e triângulo com PolyBLEP (Välimäki e Huovilainen, 2007), até sete por nota; sync; FM de dois e quatro operadores (Chowning, 1973); órgão
+  por registos; corda dedilhada (Karplus e Strong, 1983; Jaffe e Smith, 1983), com o atraso do passa-baixo descontado para ficar afinada; voz por três formantes
+  (Peterson e Barney, 1952); sopro.
+- Filtros: escada de 24 dB em forma TPT (Zavalishin) com a entrada a dobrar; filtro de estado.
+- Efeitos: saturação, conjunto, chorus, phaser, altifalante rotativo, eco cruzado e uma rede de oito atrasos modulados (Jot, 1991) depois de quatro passa-tudo.
+- Tudo em fatias de 16 amostras, sempre as mesmas seja qual for o bloco: soa igual a 64 e a 512.
+
+**Medido**: volume de cada som a menos de 3 dB da guitarra sintética, com o ganho a meio caminho entre ela e as gravações do utilizador; afinação em lá3 e mi5
+dentro de poucos cents (os sons com várias serras oscilam à volta). Gasta entre 5 e 10 % de um núcleo na máquina da sessão, conforme o som. As vozes imitam famílias
+de instrumentos, não um aparelho nem uma marca; não há amostras gravadas.
+
+**Mais leve** (30/12). Pela ordem do que rendeu: calcular quatro linhas da rede ao mesmo tempo (-32 % no ouvido, os mesmos números ao bit); a rede trama sim, trama não
+(degrau 2); menos osciladores por nota (3 e 2, degraus 1 e 2: 10 a 15 %). Saltar os zeros entre camadas não rendeu: só 48 % o são. As vozes nunca descem de seis, uma por corda.
+
+**No arpejador** (v1.27). O mesmo motor, sem ouvir a guitarra: as notas entram pelo `nota (midi, força, duração)`, no princípio da fatia seguinte (até 0,3 ms). Os sons foram
+feitos para acordes: num arpejo ficavam 5 a 13 dB abaixo do Pluck, e por isso cada um tem o seu ganho (`Arpeggiator::ganhoPoli`), medido em colcheias e semicolcheias a 100.

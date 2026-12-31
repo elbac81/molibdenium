@@ -169,9 +169,9 @@ namespace
         { "LIVE MODE", "LIVE MODE" }, { "MODO EDITAR", "EDIT MODE" },
         { "ENTRADA", "INPUT" }, { "ENTRADA ALTA", "INPUT TOO HOT" },
         { "Carga do áudio: quanto do tempo de cada bloco de áudio se gasta a processar (o pior bloco do último meio segundo). "
-          "Não é o CPU do Gestor de Tarefas, que é a média de todos os núcleos. A 100 % ouvem-se estalidos.",
+          "Não é o CPU do Gestor de Tarefas, que é a média de todos os núcleos. A 100 % ouvem-se estalidos. Toca aqui para escolher a qualidade.",
           "Audio load: how much of each audio block's time is spent processing (the worst block of the last half second). "
-          "It is not the Task Manager CPU, which averages all cores. At 100 % you hear clicks." },
+          "It is not the Task Manager CPU, which averages all cores. At 100 % you hear clicks. Tap here to choose the quality." },
         { "FALHA", "DROPOUT" }, { "FALHAS", "DROPOUTS" },
         { "Presets", "Presets" },
         { "Gravar DI", "Record DI" }, { "Parar gravação", "Stop recording" },
@@ -356,6 +356,29 @@ namespace
         // --- v0.34: Flanger, Auto-wah, Pitch e Slicer ---
         { "Sentido", "Direction" }, { "Sensibilidade", "Sensitivity" }, { "Frequência", "Frequency" },
         { "Funk", "Funk" }, { "Ótico", "Optical" },
+        { "-1", "-1" }, { "0", "0" }, { "+1", "+1" },   // (a oitava do Synth: uma lista)
+        { "Vapor", "Vapor" }, { "Aurora", "Aurora" }, { "Veludo", "Velvet" }, { "Vidro", "Glass" }, { "Coro", "Choir" },
+        { "Nebulosa", "Nebula" }, { "Marés", "Tides" }, { "Orquestra", "Orchestra" }, { "Câmara", "Chamber" }, { "Máquina de cordas", "String machine" },
+        { "Arcos escuros", "Dark bows" }, { "Pizzicato", "Pizzicato" }, { "Harpa", "Harp" }, { "Piano elétrico", "Electric piano" }, { "Piano digital", "Digital piano" },
+        { "Clavinete", "Clavinet" }, { "Órgão de jazz", "Jazz organ" }, { "Órgão de rock", "Rock organ" }, { "Órgão de igreja", "Church organ" }, { "Cravo", "Harpsichord" },
+        { "Polissíntese", "Polysynth" }, { "Cristal", "Crystal" }, { "Sinos", "Bells" }, { "Vibrafone", "Vibraphone" }, { "Kalimba", "Kalimba" },
+        { "Constelação", "Constellation" }, { "Lead clássico", "Classic lead" }, { "Lead de sync", "Sync lead" }, { "Theremin", "Theremin" }, { "Flauta", "Flute" },
+        { "Lead ácido", "Acid lead" }, { "Metais dos 80", "80s brass" }, { "Secção de metais", "Brass section" }, { "Trompas", "Horns" }, { "Harmónio", "Harmonium" },
+        { "Baixo analógico", "Analog bass" }, { "Baixo profundo", "Deep bass" }, { "Baixo ácido", "Acid bass" }, { "Baixo FM", "FM bass" }, { "Baixo rasgado", "Torn bass" },
+        { "Baixo de dedos", "Finger bass" }, { "Pads", "Pads" }, { "Teclas", "Keys" }, { "Leads", "Leads" }, { "Metais", "Brass" },
+        { "Baixos", "Basses" },
+        { "Cordas", "Strings" }, { "Largada", "Release" }, { "Polifónico", "Polyphonic" }, { "Oitava", "Octave" },
+        { "Volume estável", "Steady volume" }, { "Trance", "Trance" }, { "Máquina", "Machine" }, { "Balanço", "Swing" }, { "Maré", "Tide" }, { "Sombra", "Shadow" },
+        { "Anos 70", "70s" }, { "Lento e largo", "Slow and wide" }, { "Avião", "Jet" }, { "Bolhas", "Bubbles" }, { "Escada sem fim", "Endless stairs" },
+        { "Psicadélico", "Psychedelic" }, { "Nevoeiro", "Fog" }, { "Coração", "Heartbeat" }, { "Rotativo", "Rotary" }, { "Tremido", "Shaky" },
+        { "Seda", "Silk" }, { "Limpo dos 80", "80s clean" }, { "Parede larga", "Wide wall" }, { "Quase nada", "Barely there" }, { "Doze cordas", "Twelve string" },
+        { "Conjunto", "String ensemble" }, { "Debaixo de água", "Underwater" }, { "Amp antigo", "Old amp" }, { "Surf", "Surf" }, { "Deserto", "Desert" },
+        { "Metralhadora", "Machine gun" }, { "Pingue-pongue", "Ping-pong" }, { "Respira", "Breathing" }, { "Quarto", "Room" }, { "Praia", "Beach" },
+        { "Placa", "Plate" }, { "Céu", "Sky" }, { "Pedra", "Stone" }, { "Anos 80", "80s gate" }, { "Sons prontos", "Ready sounds" },
+        { "Grave de sempre", "Classic low" }, { "Baixista", "Bass player" }, { "Violinos", "Violins" }, { "Toque", "Touch" }, { "Crescer", "Bloom" },
+        { "Estrelas", "Stars" }, { "Estádio", "Stadium" }, { "Barroco", "Baroque" }, { "Dança", "Dance" }, { "Serenata", "Serenade" }, { "Ácido", "Acid" }, { "Clássicos", "Classics" },
+        { "Cascata", "Cascade" }, { "Caixa de música", "Music box" }, { "Pulsar", "Pulse" }, { "Baixo vivo", "Live bass" }, { "Nuvem", "Cloud" }, { "Consola", "Console" },
+        { "Dedilhado", "Pluck" }, { "Muralha", "Wall" }, { "Sustentação", "Sustain" }, { "Queda", "Decay" }, { "Sub", "Sub" },
         { "Corpo", "Body" }, { "Presença", "Presence" }, { "Macio", "Soft" }, { "EXATO", "EXACT" }, { "Sons", "Sounds" },
         { "Plano", "Flat" }, { "Sem lama", "No mud" }, { "Sem aspereza", "Smooth" }, { "Cavado", "Scooped" }, { "Telefone", "Telephone" },
         { "Médios: dinâmica", "Mid dyn" }, { "Médios 2: dinâmica", "Mid 2 dyn" }, { "Cortes de 24 dB", "24 dB cuts" },
@@ -640,15 +663,16 @@ namespace
         { "CORES", "COLOURS" }, { "OLED", "OLED" },
         { "DEPOIS DO AMP", "AFTER THE AMP" }, { "Por canal", "Per channel" }, { "FUNDO", "BACKGROUND" }, { "Liso", "Plain" }, { "Madeira", "Wood" },
         { "BOTÕES ROTATIVOS", "KNOBS" }, { "Botão de aparelho", "Hardware knob" }, { "Anel com número", "Ring with number" },
-        { "DESEMPENHO", "PERFORMANCE" }, { "Poupança de CPU (portáteis)", "CPU saver (laptops)" },
+        { "DESEMPENHO", "PERFORMANCE" }, { "QUALIDADE", "QUALITY" }, { "AGORA, EM MÉDIA: {p} %", "NOW, ON AVERAGE: {p} %" }, { "Qualidade: {q}", "Quality: {q}" }, { "Baixa", "Low" }, { "Média", "Medium" }, { "A minha", "Custom" }, { "Automática: ajusta-se a este PC (recomendada)", "Automatic: adapts to this PC (recommended)" },
+        { "Baixa: o mínimo de CPU", "Low: the least CPU" }, { "Média: leve e com pouco aliasing", "Medium: light, with little aliasing" },
+        { "Alta: o som mais fiel", "High: the most faithful sound" }, { "Máxima: a mais limpa nas notas agudas", "Maximum: the cleanest on high notes" },
+        { "QUALIDADE: % DE UM NÚCLEO NOS MODELOS", "QUALITY: % OF ONE CORE FOR THE MODELS" }, { "A minha (escolhida no menu do amp)", "Custom (set in the amp's menu)" }, { "Poupança de CPU (portáteis)", "CPU saver (laptops)" },
 
         { "poupança", "saver" }, { "POUPANÇA", "SAVER" }, { "CPU alto", "High CPU" }, { "Ligar", "Turn on" },
-        { "O processador está acima de 80 % há algum tempo e o som pode estalar. Ligar a poupança de CPU? "
-          "(O Overdrive passa à Qualidade Leve, o Fuzz à Normal, a Mola usa um tanque só e o ecrã repinta menos vezes. "
-          "Muda-se no menu Estilo.)",
-          "The processor has been above 80 % for a while and the sound may crackle. Turn on the CPU saver? "
-          "(The Overdrive goes to Light Quality, the Fuzz to Normal, the Spring uses a single tank and the screen redraws less often. "
-          "You can change it in the Style menu.)" },
+        { "O processador está acima de 80 % há algum tempo e o som pode estalar. Baixar a qualidade? "
+          "Muda-se quando quiseres, a tocar no medidor do DSP.",
+          "The processor has been above 80 % for a while and the sound may crackle. Lower the quality? "
+          "You can change it any time by tapping the DSP meter." },
         { "Tema anterior", "Previous theme" }, { "Tema seguinte", "Next theme" },
         { "Tema: {nome} (M)", "Theme: {nome} (M)" },
         { "COR DE {mosaico}", "{mosaico} COLOR" }, { "A de sempre", "The usual one" },
@@ -849,7 +873,8 @@ namespace
         { "Reverb Shimmer", "Reverb Shimmer" }, { "Reverb Intervalo do shimmer", "Reverb Shimmer Interval" },
         // (v1.23)
         { "Chorus Corte de graves", "Chorus Low Cut" }, { "Tremolo Simetria", "Tremolo Symmetry" }, { "Tremolo Dinâmica", "Tremolo Dynamics" },
-        { "Reverb Modulação", "Reverb Modulation" }, { "Reverb Graves", "Reverb Bass" }, { "Auto-wah Mistura", "Auto-wah Mix" }, { "Auto-wah Cor", "Auto-wah Color" },
+        { "Reverb Modulação", "Reverb Modulation" }, { "Reverb Graves", "Reverb Bass" }, { "Sintetizador Polifónico", "Synth Polyphonic" }, { "Sintetizador Som", "Synth Sound" }, { "Sintetizador Brilho", "Synth Brightness" },
+        { "Sintetizador Largada", "Synth Release" }, { "Sintetizador Espaço", "Synth Space" }, { "Sintetizador Oitava", "Synth Octave" }, { "Auto-wah Volume estável", "Auto-wah Steady volume" }, { "Slicer Volume estável", "Slicer Steady volume" }, { "Compressor Volume estável", "Compressor Steady volume" }, { "Outboard 1 Volume estável", "Outboard 1 Steady volume" }, { "Outboard 2 Volume estável", "Outboard 2 Steady volume" }, { "Slicer Filtro", "Slicer Filter" }, { "Slicer Balanço", "Slicer Swing" }, { "Auto-wah Mistura", "Auto-wah Mix" }, { "Auto-wah Cor", "Auto-wah Color" },
         // (v1.22) O delay e o booster de luxo.
         { "Delay Modulação", "Delay Modulation" }, { "Delay Ritmo da modulação", "Delay Modulation Rate" }, { "Delay 2.ª cabeça", "Delay 2nd Head" },
         { "Delay Nível da 2.ª cabeça", "Delay 2nd Head Level" }, { "Delay Hold", "Delay Hold" },
@@ -903,7 +928,8 @@ namespace
         { "Arpejo Passo 14", "Arpeggiator Step 14" },
         { "Arpejo Passo 15", "Arpeggiator Step 15" },
         { "Arpejo Passo 16", "Arpeggiator Step 16" },
-        { "Arpejo Duração", "Arpeggiator Length" }, { "Arpejo Som", "Arpeggiator Sound" }, { "Arpejo Tom", "Arpeggiator Tone" },
+        { "Arpejo Duração", "Arpeggiator Length" }, { "Arpejo Som", "Arpeggiator Sound" }, { "Arpejo Som do Synth", "Arpeggiator Synth Sound" },
+        { "Phaser Volume estável", "Phaser Steady volume" }, { "Sintetizador Toque", "Synth Touch" }, { "Sintetizador Crescer", "Synth Bloom" }, { "Univibe Volume estável", "Univibe Steady volume" }, { "Arpejo Tom", "Arpeggiator Tone" },
         // v0.34
         { "Flanger", "Flanger" }, { "Flanger Velocidade", "Flanger Rate" }, { "Flanger Atraso", "Flanger Delay" },
         { "Flanger Profundidade", "Flanger Depth" }, { "Flanger Realimentação", "Flanger Feedback" },
@@ -917,6 +943,7 @@ namespace
         { "Slicer Profundidade", "Slicer Depth" }, { "Slicer Duração", "Slicer Length" }, { "Coluna Microfones", "Cabinet Mics" }, { "Coluna Corte de graves", "Cabinet Low Cut" }, { "Coluna Corte de agudos", "Cabinet High Cut" },
         { "Coluna Altifalante", "Cabinet Speaker" }, { "Coluna Sala", "Cabinet Room" }, { "Coluna Dobra", "Cabinet Doubler" },
         { "Slicer Meu padrão", "Slicer My pattern" }, { "Phaser Modo", "Phaser Mode" }, { "Sintetizador 24 dB", "Synth 24 dB" },
+        { "Sintetizador Sustentação", "Synth Sustain" }, { "Sintetizador Sub", "Synth Sub" }, { "Sintetizador Queda", "Synth Decay" },
         { "Sintetizador Desafinação", "Synth Detune" }, { "Octaver Ataque", "Octaver Attack" }, { "Octaver Desafinação", "Octaver Detune" }, { "Loop Ao contrário", "Loop Reverse" },
         { "Loop Desgaste das camadas", "Loop Layer Decay" }, { "Loop Desvanecer ao parar", "Loop Fade on Stop" },
         { "Slicer Passo 1", "Slicer Step 1" }, { "Slicer Passo 2", "Slicer Step 2" }, { "Slicer Passo 3", "Slicer Step 3" }, { "Slicer Passo 4", "Slicer Step 4" },

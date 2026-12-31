@@ -1081,6 +1081,42 @@ namespace fx
         int enche = -1;   // a ligar: amostras até as linhas terem som (-1: não está a encher)
     };
 
+    // (v1.26) Compara o volume do que entra num pedal com o do que sai, pesados como o ouvido (perto do BS.1770: passa-alto a 100 Hz e +4 dB acima
+    // dos 1,5 kHz) em 0,4 s, e dá o ganho que os iguala. Com 'segura' compara as partes mais fortes de cada um (descem 9 dB nesse tempo), e
+    // não a média: num pedal que corta o som, igualar a média punha os ataques altos de mais.
+    class VolumeIgual
+    {
+    public:
+        void prepare (double sampleRate, float seguraS, float ganhoS, float maximoDb, float energiaS = 0.4f);   // energiaS: o tempo em que se mede
+        void reset() { entra = sai = entraD = saiD = {}; ganhoAgora = 1.0f; }
+        float ganho()   // o de agora, a cada amostra
+        {
+            // Só com som que se ouça: no silêncio o ganho fica onde estava.
+            // (v1.27: com o estéreo contam os dois lados; em mono os da direita estão a zero)
+            const float e = entra.forte + entraD.forte, s = sai.forte + saiD.forte;
+            if (e > 1.0e-8f && s > 1.0e-10f)
+                ganhoAgora += kGanho * (juce::jlimit (1.0f / maximo, maximo, std::sqrt (e / s)) - ganhoAgora);
+            return ganhoAgora;
+        }
+        void ouve (float entrada, float saida) { pesa (entra, entrada); pesa (sai, saida); }
+        void ouveDireita (float entrada, float saida) { pesa (entraD, entrada); pesa (saiD, saida); }
+
+    private:
+        struct Ouvido { float hp = 0.0f, hpAntes = 0.0f, alto = 0.0f, altoAntes = 0.0f, energia = 0.0f, forte = 0.0f; };
+        void pesa (Ouvido& o, float x) const
+        {
+            o.hp = cHp * (o.hp + x - o.hpAntes);
+            o.hpAntes = x;
+            o.alto = cAlto * (o.alto + o.hp - o.altoAntes);
+            o.altoAntes = o.hp;
+            const float y = o.hp + 0.58f * o.alto;
+            o.energia += kEnergia * (y * y - o.energia);
+            o.forte = juce::jmax (o.energia, o.forte * kSegura);
+        }
+        Ouvido entra, sai, entraD, saiD;
+        float cHp = 0.0f, cAlto = 0.0f, kEnergia = 0.0f, kGanho = 0.0f, kSegura = 0.0f, maximo = 1.0f, ganhoAgora = 1.0f;
+    };
+
     // Auto-wah (filtro de envelope): um filtro de estado variável (SVF na forma TPT, de Zavalishin:
     // estável a varrer depressa) cuja frequência segue a força da palhetada. O envelope da guitarra
     // (retificada, com Ataque e Libertação) passa por uma curva 1 - e^(-k x) com k pela
@@ -1120,6 +1156,9 @@ namespace fx
             // fila (a do ouveGuitarra deste bloco) e filtra o som que lhe chega. Em frente do amp fica como sempre.
             bool pelaGuitarra = false;
             float mistura = 1.0f;          // (v1.23) 0 só o direto, 1 só o filtro (o de sempre)
+            // (v1.26) Volume estável: o pedal compara o que entra com o que sai (como o ouvido as pesa, em ~0,4 s) e acerta-se sozinho. O
+            // filtro muda 5 a 7 dB conforme se toca (um riff abafado ou um acorde). O Nível passa a contar a partir daí.
+            bool estavel = false;
             float cor = 0.0f;              // (v1.23) a ressonância satura (0 limpa, a de sempre): mais garganta e menos assobio
         };
         // (v1.23) fotocelula: a palheta, mas pela luz de uma fotorresistência: abre com ela e fecha depressa ao princípio e devagar no
@@ -1168,6 +1207,8 @@ namespace fx
         std::array<Lado, 2> lados;   // o meio e o lado
         bool haLado = false;
         float gV[2] {}, gVPasso[2] {}, luz = 0.0f, luzPico = 0.0f, luzMix = 0.0f;
+        VolumeIgual igual;         // (v1.26) o Volume estável
+        float estavelMix = 0.0f;
         juce::SmoothedValue<float> lfoMix;   // 0 = a palheta, 1 = o LFO (passagem de 50 ms)
         double fase = 0.0;
     };
@@ -1234,17 +1275,28 @@ namespace fx
         static constexpr float fundoForma = 0.15f;   // onde acaba o Decaimento (e começa o Crescendo)
         static const char* padrao (int p);          // os passos ("x" soa, "." cala)
         void prepare (double sampleRate);
-        void reset() { passoPos = 0.0; nivel = 1.0f; formaNivel = 1.0f; pan = 0.0f; }
+        void reset() { passoPos = posVista = 0.0; nivel = 1.0f; formaNivel = 1.0f; pan = 0.0f; igual.reset(); estavelMix = 0.0f; filtros = {}; }
         // passoHz: passos por segundo (a Divisão ao andamento); depth 0..1; suavidadeMs 0,5..30;
         // forma 0 a 2; estereo 0..1.
         void process (float* mid, float* side, int numSamples, bool on, double passoHz, int padraoN,
-                      float depth, float suavidadeMs, int forma = corte, float estereo = 0.0f, float duracao = 1.0f);
+                      float depth, float suavidadeMs, int forma = corte, float estereo = 0.0f, float duracao = 1.0f)
+        {
+            Extras e;
+            e.duracao = duracao;
+            process (mid, side, numSamples, on, passoHz, padraoN, depth, suavidadeMs, forma, estereo, e);
+        }
+        // (v1.26) filtro 0..1: em vez de calar, o passo fecha um passa-baixo (a 1 não corta volume nenhum, só escurece). balanco 0..1: o 2.º passo de
+        // cada par atrasa-se (a 1, a tercina). estavel: o Volume estável. Tudo a zero é o som de antes, amostra a amostra.
+        struct Extras { float duracao = 1.0f, filtro = 0.0f, balanco = 0.0f; bool estavel = false; };
+        void process (float* mid, float* side, int numSamples, bool on, double passoHz, int padraoN,
+                      float depth, float suavidadeMs, int forma, float estereo, const Extras& e);
+        static double comBalanco (double pos, double balanco);   // a posição no padrão (passos), com o balanço
         // (v1.12) duracao: a parte de cada passo que soa (0,1 a 1; 1 = o passo todo, o de sempre). Com menos, cada passo fecha antes
         // do fim, mesmo com outro que soa a seguir: notas mais curtas e secas.
         static float ganhoMedio (int padraoN, float depth, int forma = corte, float duracao = 1.0f);   // o acerto de volume (linear)
         static float ganhoMedio (const Niveis&, float depth, int forma);
         static float envolvente (int forma, float dentro);   // a forma num passo que soa (dentro: 0 a 1)
-        int getPasso() const { return (int) passoPos; }
+        int getPasso() const { return (int) posVista; }
         // (v1.08) Antes do process() de cada bloco. A guitarra à entrada da fila; 'forca': o nível a que se costuma tocar.
         void ouveGuitarra (const float* data, int numSamples, float forca);
         // O passo em que o padrão tem de estar no início do bloco (o compasso de fora); negativo: solto.
@@ -1253,7 +1305,12 @@ namespace fx
 
     private:
         Niveis niveisMeu {};
-        double rate = 48000.0, passoPos = 0.0;
+        VolumeIgual igual;
+        float estavelMix = 0.0f, gFiltro = 0.0f, gFiltroPasso = 0.0f;
+        struct Filtro { float ic1 = 0.0f, ic2 = 0.0f; };
+        std::array<Filtro, 2> filtros;   // o meio e o lado
+        juce::SmoothedValue<float> filtroNow;
+        double rate = 48000.0, passoPos = 0.0, posVista = 0.0;
         double preso = -1.0;
         float env = 0.0f, envDesce = 0.0f;
         // (v1.12) Cada palhetada recomeça o padrão (antes, só depois de uma pausa): o nível lento que se compara com o rápido, e o tempo

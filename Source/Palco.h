@@ -1233,13 +1233,27 @@ namespace stage
         juce::String ruido;                     // (v1.06) «Ruído +4 dB», ao lado do ON do Overdrive
         bool mostraNoPedalNam (const juce::String& paramId) const;
         // Os botões que só mexem num modo do reverb: a Tensão (Mola) e o Shimmer.
-        bool seletoresEmpilhados() const { return seletor2 != nullptr && knobs.size() >= 8; }   // (v1.12) o Delay: Sincronia por cima do Tipo
+        bool seletoresEmpilhados() const { return seletor2 != nullptr && knobs.size() >= 8 && id != "SINTETIZADOR"; }   // (v1.12) o Delay: Sincronia por cima do Tipo
         bool semColuna = false;   // (v1.13) muitos botões: o nome por cima e os botões a toda a largura
         bool reverbComDois() const { return proc.params.getRawParameterValue ("reverb_mode2")->load() > 0.5f; }   // (v1.12)
         bool chorusLargo() const { return proc.params.getRawParameterValue ("chorus_modo")->load() > 0.5f; }   // a Cor do Chorus só mexe no Largo
         bool reverbNoModo (int modo) const { return (int) proc.params.getRawParameterValue ("reverb_mode")->load() == modo; }
         std::unique_ptr<CurvaViva> curvaViva;         // (v1.23) só no EQ paramétrico
         std::unique_ptr<BarraWah> barraWah;           // (v1.23) só no Auto-wah
+        bool synthMostra (const juce::String& pid) const;   // (v1.26)
+        int synthFamilia = 0;
+        std::unique_ptr<PilulaTexto> prontos;   // (v1.27) os sons prontos do pedal, num menu na linha do nome
+        juce::String nomeDoPronto() const;
+        std::unique_ptr<PilulaTexto> somDoArp;   // (v1.27) o som do arpejador: abre o menu das famílias
+        bool arpEraClassico = true;
+        juce::String nomeDoSomArp() const;
+    public:
+        juce::PopupMenu menuDosProntos() const;
+        void escolhePronto (int id);
+        juce::PopupMenu menuDoSomArp() const;
+        void escolheSomArp (int id);
+    private:
+        std::vector<int> synthSons;   // os da família à vista
         std::unique_ptr<PassosSlicer> passosSlicer;   // (v1.23) só no Slicer
         std::unique_ptr<juce::FileChooser> escolheLoop;
         void menuDoLooper (juce::Component* alvo);
@@ -1248,7 +1262,7 @@ namespace stage
         // (v0.85) Com o ecrã estreito os botões do arpejador não cabem todos: duas páginas e esta pílula.
         std::unique_ptr<PilulaTexto> paginaArp;
         inline static int paginaArpVista = 0;
-        inline static int paginaReverbVista = 0, paginaWahVista = 0, paginaEqVista = 0;
+        inline static int paginaReverbVista = 0, paginaWahVista = 0, paginaSynthVista = 0, paginaSlicerVista = 0, paginaEqVista = 0;
         inline static int paginaDelayVista = 0;   // (v1.22) o Delay passou a treze botões: numa janela estreita também vai a duas páginas
         std::vector<std::unique_ptr<AmpKnob>> knobs;
         std::vector<std::unique_ptr<FaderEq>> faders;
@@ -2210,6 +2224,7 @@ namespace stage
         // IR em ecrã inteiro, que já as mostra).
         Menu cabMenu (int canal = -1, bool semLista = false);
         Menu menuDaGuitarra();   // (v1.08) com que guitarra se medem
+        Menu menuDaQualidade();   // (v1.26) as qualidades: a tocar no medidor do DSP; nas Opções estão as mesmas linhas
         Menu styleMenu();   // o botão Opções (v0.80, na barra de baixo): poupança, língua, placa de som, atualização, estado...
         void abreJuntar (int fila);      // o «+» de uma fila: o ecrã de juntar um pedal (v1.11; antes, uma lista)
         EcraPedais* getJuntar() const { return juntarPedal.get(); }
@@ -2265,6 +2280,7 @@ namespace stage
         void setNomesEmPortugues (bool);
         static constexpr int idDaLingua = 9000;   // no styleMenu: idDaLingua + a língua
         static constexpr int idDosNomes = 9010;   // no styleMenu: «Pedais e parâmetros em português»
+        static constexpr int idDaQualidade = 9640;   // + BactoneProcessor::Qualidade (v1.26)
         static constexpr int idDaPoupanca = 9500; // no styleMenu: a poupança de CPU
         static constexpr int idDasDicas = 9620;   // no styleMenu: as dicas ao parar o rato (v1.16)
         // (v1.16) As dicas ao parar o rato num botão: ligadas de origem; desligam-se nas Opções (fica no Palco.json).
@@ -2279,6 +2295,7 @@ namespace stage
         static constexpr int idDaPlaca = 9601, idDaGuitarra = 9602, idDaVersao = 9604, idDaProcura = 9605, idDosVolumes = 9608, idDoMidi = 9609, idDoBeta = 9610;
         void setPoupanca (bool on);
         bool getPoupanca() const { return layout.poupanca; }
+        void setQualidade (int qual);   // (v1.26) a dos modelos e, na Baixa, também a poupança
         bool notaCarga (float carga);
         std::function<void()> onSugerePoupanca;
         juce::Rectangle<int> getTileBounds (const juce::String& id) const;   // vazio se não está à vista

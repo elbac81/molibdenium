@@ -1308,6 +1308,13 @@ namespace
 #include "TesteEqLuxo.h"
 #include "TesteAutomatico.h"
 #include "TesteGeqExato.h"
+#include "TesteSynth.h"
+#include "TesteArp.h"
+#include "TesteWahEstavel.h"
+#include "TesteSintePoli.h"
+#include "TesteCompEstavel.h"
+#include "TesteSlicerSons.h"
+#include "TesteProntos.h"
 #include "TesteCustoNam.h"
 #include "TesteNamRapido.h"
 #include "TesteCaptura.h"
@@ -1704,6 +1711,56 @@ int main (int argc, char** argv)
     if (argc >= 2 && juce::String (argv[1]) == "--automatico")
     {
         testaAutomatico (sr, bloco);
+        return falhas == 0 ? 0 : 1;
+    }
+    // BactoneTeste --outboard-som (v1.26).
+    if (argc >= 2 && juce::String (argv[1]) == "--outboard-som")
+    {
+        testaOutboard (sr, bloco);
+        testaOutboardNoEcra (sr, bloco);
+        return falhas == 0 ? 0 : 1;
+    }
+    // BactoneTeste --comp-estavel (v1.26).
+    if (argc >= 2 && juce::String (argv[1]) == "--comp-estavel")
+    {
+        testaCompEstavel (sr, bloco);
+        return falhas == 0 ? 0 : 1;
+    }
+    // BactoneTeste --synth-poli (v1.26).
+    if (argc >= 2 && juce::String (argv[1]) == "--synth-poli")
+    {
+        testaSintePoli (sr, bloco);
+        return falhas == 0 ? 0 : 1;
+    }
+    // BactoneTeste --slicer (v1.26).
+    if (argc >= 2 && juce::String (argv[1]) == "--slicer")
+    {
+        testaSlicerSons (sr, bloco);
+        return falhas == 0 ? 0 : 1;
+    }
+    // BactoneTeste --prontos (v1.27).
+    if (argc >= 2 && juce::String (argv[1]) == "--prontos")
+    {
+        testaProntos (sr, bloco);
+        return falhas == 0 ? 0 : 1;
+    }
+    // BactoneTeste --wah (v1.26).
+    if (argc >= 2 && juce::String (argv[1]) == "--wah")
+    {
+        testaWahEstavel (sr, bloco);
+        testaSonsWah (sr, bloco);
+        return falhas == 0 ? 0 : 1;
+    }
+    // BactoneTeste --arp (v1.25).
+    if (argc >= 2 && juce::String (argv[1]) == "--arp")
+    {
+        testaArp (sr, bloco);
+        return falhas == 0 ? 0 : 1;
+    }
+    // BactoneTeste --synth (v1.25).
+    if (argc >= 2 && juce::String (argv[1]) == "--synth")
+    {
+        testaSynth (sr, bloco);
         return falhas == 0 ? 0 : 1;
     }
     // BactoneTeste --geq (v1.24).
@@ -2330,6 +2387,46 @@ int main (int argc, char** argv)
             processaFrase (p, sr, 256);
         const double s = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - t0);
         std::printf ("%.1f us por bloco de 256\n", s / (10.0 * std::ceil (6.0 * sr / 256)) * 1.0e6);
+        return 0;
+    }
+
+    // BactoneTeste --picos id=valor…: o tempo de cada bloco de 64, para apanhar contas feitas todas de uma vez (a média esconde-as). A mesma
+    // frase cinco vezes, e de cada bloco conta a mais rápida: o que o sistema atrasa por acaso não se repete.
+    if (argc >= 2 && juce::String (argv[1]) == "--picos")
+    {
+        constexpr int quantas = 64;
+        const auto frase = sintetica::frase (sr);
+        std::vector<double> melhor ((size_t) (frase.getNumSamples() / quantas), 1.0e9);
+        for (int vez = 0; vez < 5; ++vez)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, quantas);
+            for (int a = 2; a < argc; ++a)
+            {
+                const auto arg = juce::String (argv[a]);
+                if (auto* q = p.params.getParameter (arg.upToFirstOccurrenceOf ("=", false, false)))
+                    q->setValueNotifyingHost (q->convertTo0to1 (arg.fromFirstOccurrenceOf ("=", false, false).getFloatValue()));
+            }
+            p.prepareToPlay (sr, quantas);
+            juce::AudioBuffer<float> b (2, quantas);
+            juce::MidiBuffer midi;
+            for (size_t k = 0; k < melhor.size(); ++k)
+            {
+                b.clear();
+                b.copyFrom (0, 0, frase, 0, (int) k * quantas, quantas);
+                midi.clear();
+                const auto t0 = juce::Time::getHighResolutionTicks();
+                p.processBlock (b, midi);
+                melhor[k] = juce::jmin (melhor[k], 1.0e6 * juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - t0));
+            }
+        }
+        double soma = 0.0;
+        for (double v : melhor)
+            soma += v;
+        const double media = soma / (double) melhor.size();
+        std::sort (melhor.begin(), melhor.end());
+        const double pico = melhor[(size_t) ((double) melhor.size() * 0.998)];
+        std::printf ("media %6.1f us   pico (99,8 %%) %6.1f   pior %6.1f   = %4.1f %% do bloco\n", media, pico, melhor.back(), 100.0 * pico / (1.0e6 * quantas / sr));
         return 0;
     }
 
@@ -3140,13 +3237,16 @@ int main (int argc, char** argv)
         auto imagem = editor->createComponentSnapshot (editor->getLocalBounds());
         // --menu: desenha por cima a lista do botão Opções, como o JUCE a desenharia (v0.81).
         for (int a = 5; a < argc; ++a)
-            if (const juce::String qual (argv[a]); qual == "--menu" || qual == "--menu-amp" || qual == "--menu-linha")
+            if (const juce::String qual (argv[a]); qual == "--menu" || qual == "--menu-qualidade" || qual == "--menu-amp" || qual == "--menu-linha")
                 if (auto* e = dynamic_cast<BactoneEditor*> (editor.get()))
                 {
                     auto* s = e->getStageView();
                     auto& aspeto = s->getMenuLook();
                     // (--menu-amp: o de MAIS OPÇÕES; --menu-linha: o do botão direito num modelo da lista, com --lista-nam)
-                    auto menu = qual == "--menu-amp" ? s->ampMenu (0, true).menu
+                    if (qual == "--menu-qualidade")   // (com som a passar, para se ver o que gasta cada parte)
+                        if (auto* pr = dynamic_cast<BactoneProcessor*> (editor->getAudioProcessor()))
+                            processaFrase (*pr, pr->getSampleRate(), 256);
+                    auto menu = qual == "--menu-qualidade" ? s->menuDaQualidade().menu : qual == "--menu-amp" ? s->ampMenu (0, true).menu
                               : qual == "--menu-linha" && s->getNamPanel() != nullptr ? s->getNamPanel()->menuDaLinha (0) : s->styleMenu().menu;
                     struct Linha { const juce::PopupMenu::Item* item; int h; };
                     std::vector<Linha> linhas;
@@ -11887,6 +11987,13 @@ int main (int argc, char** argv)
             testaEqLuxo (sr, bloco);
             testaAutomatico (sr, bloco);
             testaGeqExato (sr, bloco);
+            testaSynth (sr, bloco);
+            testaArp (sr, bloco);
+            testaWahEstavel (sr, bloco);
+            testaSintePoli (sr, bloco);
+            testaCompEstavel (sr, bloco);
+            testaSlicerSons (sr, bloco);
+            testaProntos (sr, bloco);
         }
 
         {
@@ -17366,6 +17473,7 @@ int main (int argc, char** argv)
         for (const auto& [id, v] : { std::pair<const char*, float> { "amp", 1.0f }, { "od_on", 1.0f }, { "delay_on", 1.0f }, { "od_drive", 7.5f }, { "slicer_on", 1.0f } })
             liga (ref, id, v);
         ref.setNaFila ("TREMOLO", false);
+        ref.aplicaSomSlicer (0);   // (v1.26: o poePedal põe-lhe um som pronto)
         ref.setNaFila ("SLICER", true);
         ref.prepareToPlay (sr, bloco);
         const auto somRef = processaFrase (ref, sr, bloco);
@@ -17398,8 +17506,8 @@ int main (int argc, char** argv)
                      sugerido.toRawUTF8(), (int) gravou, (int) limpo, (int) alterado, (int) numero, (double) dif, filasMeu.toRawUTF8(),
                      (int) outroIntacto, (int) substituido, (int) caixa, (int) concerto);
         verifica (sugerido == juce::String::fromUTF8 ("Brit 59 · Overdrive + Delay"), "patch: o nome sugerido é o modelo do canal e os pedais ligados");
-        verifica (gravou && dif == 0.0f && filasMeu == "EQ,CHORUS,SLICER,DELAY,REVERB",
-                  "patch: gravar e voltar a carregar dá o mesmo som, amostra a amostra, e os mesmos pedais nas filas");
+        verifica (gravou && dif < 1.0e-6f && filasMeu == "EQ,CHORUS,SLICER,DELAY,REVERB",
+                  "patch: gravar e voltar a carregar dá o mesmo som (a menos de -120 dB: os valores vão em texto) e os mesmos pedais nas filas");
         verifica (numero && outroIntacto && substituido, "patch: gravar como novo não estraga outro com o mesmo nome; substituir só muda esse");
         verifica (limpo && alterado, "patch: o indicador de alterado liga depois de mexer e desliga ao gravar");
         verifica (caixa && concerto, "patch: Ctrl+S abre a caixa com o nome sugerido (e Substituir num patch do utilizador); no Live mode não");

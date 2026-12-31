@@ -142,7 +142,7 @@ bool OnsetDetector::process (float x)
 
 ChordDetector::ChordDetector()
 {
-    fftData.assign ((size_t) fftSize * 2, 0.0f);
+    fftData.assign ((size_t) fftSize + 2, 0.0f);
     spectrum.assign ((size_t) fftSize / 2 + 1, 0.0f);
     modelos.resize ((size_t) numNotas);
     gram.assign ((size_t) (numNotas * numNotas), 0.0f);
@@ -150,7 +150,23 @@ ChordDetector::ChordDetector()
 
 void ChordDetector::prepare (double sampleRate)
 {
-    rate = sampleRate;
+    passoReduz = juce::jmax (1, juce::roundToInt (sampleRate / 12000.0));
+    rate = sampleRate / passoReduz;
+    entrada.assign ((size_t) std::ceil (janelaSegundos * sampleRate) + 8, 0.0f);
+    // O passa-baixo antes de reduzir: seno cardinal com janela de Blackman, 16 amostras de saída para cada lado, corte a 0,44 da taxa nova.
+    const int meio = 8 * passoReduz;
+    filtroReduz.assign ((size_t) (2 * meio + 1), 0.0f);
+    double soma = 0.0;
+    for (int i = -meio; i <= meio; ++i)
+    {
+        const double fc = 0.44 / passoReduz, x = juce::MathConstants<double>::twoPi * fc * i, w = juce::MathConstants<double>::pi * (i + meio) / meio;
+        const double h = (i == 0 ? 1.0 : std::sin (x) / x) * (0.42 - 0.5 * std::cos (w) + 0.08 * std::cos (2.0 * w));
+        filtroReduz[(size_t) (i + meio)] = (float) h;
+        soma += h;
+    }
+    for (auto& h : filtroReduz)
+        h = (float) (h / soma);
+    etapa = 0;
     preparaModelos ((int) std::round ((float) janelaSegundos * rate));
 }
 
@@ -211,54 +227,115 @@ void ChordDetector::preparaModelos (int comprimento)
 
 Chord ChordDetector::analyse (const float* samples, int numSamples)
 {
-    const int n = juce::jmin (numSamples, fftSize);
-    std::fill (fftData.begin(), fftData.end(), 0.0f);
-    for (int i = 0; i < n; ++i)
-    {
-        const float hann = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * (float) i / (float) (n - 1));
-        fftData[(size_t) i] = samples[i] * hann;
-    }
-    fft.performFrequencyOnlyForwardTransform (fftData.data());
-    std::copy (fftData.begin(), fftData.begin() + (long) spectrum.size(), spectrum.begin());
+    comeca (samples, numSamples);
+    while (! avanca()) {}
+    return acordeFeito;
+}
 
+void ChordDetector::comeca (const float* samples, int numSamples)
+{
+    entradas = juce::jmin (numSamples, (int) entrada.size(), fftSize * passoReduz);
+    std::copy (samples, samples + entradas, entrada.begin());
+    reduzidas = entradas / passoReduz;
+    std::fill (fftData.begin(), fftData.end(), 0.0f);
     chroma.fill (0.0f);
     ativ.fill (0.0f);
-    Chord result;
-    const float globalMax = *std::max_element (spectrum.begin(), spectrum.end());
-    if (globalMax <= 1.0e-6f)
-        return result;
+    acordeFeito = {};
+    posicao = volta = 0;
+    etapa = reduzidas > 1 ? 1 : 0;
+}
 
-    // Quanto soa cada nota: mínimos quadrados sem negativos (NNLS), por descida coordenada sobre a
-    // matriz de Gram. 'proj' guarda o gradiente (Aᵀy - G·a); mexer numa nota acerta-o nas outras.
-    for (int i = 0; i < numNotas; ++i)
+bool ChordDetector::avanca()
+{
+    switch (etapa)
     {
-        double soma = 0.0;
-        for (const auto& b : modelos[(size_t) i])
-            soma += (double) b.v * spectrum[(size_t) b.k];
-        proj[(size_t) i] = (float) soma;
-    }
-    for (int volta = 0; volta < 120; ++volta)
-    {
-        float maior = 0.0f;
-        for (int i = 0; i < numNotas; ++i)
+        case 1:   // reduzir para ~12 kHz, já com a janela de Hann
         {
-            const float gii = gram[(size_t) (i * numNotas + i)];
-            if (gii <= 0.0f)
-                continue;
-            const float novo = juce::jmax (0.0f, ativ[(size_t) i] + proj[(size_t) i] / gii);
-            const float d = novo - ativ[(size_t) i];
-            if (d == 0.0f)
-                continue;
-            ativ[(size_t) i] = novo;
-            maior = juce::jmax (maior, std::abs (d));
-            const float* g = gram.data() + i * numNotas;
-            for (int j = 0; j < numNotas; ++j)
-                proj[(size_t) j] -= g[j] * d;
+            const int meio = (int) filtroReduz.size() / 2, fim = juce::jmin (reduzidas, posicao + 300);
+            for (; posicao < fim; ++posicao)
+            {
+                const int c = posicao * passoReduz, de = juce::jmax (0, c - meio), ate = juce::jmin (entradas - 1, c + meio);
+                const float* h = filtroReduz.data() + (de - c + meio);
+                const float* x = entrada.data() + de;
+                float parcial[8] {};
+                const int n = ate - de + 1;
+                int j = 0;
+                for (; j + 8 <= n; j += 8)
+                    for (int k = 0; k < 8; ++k)
+                        parcial[k] += h[j + k] * x[j + k];
+                float y = 0.0f;
+                for (float p : parcial)
+                    y += p;
+                for (; j < n; ++j)
+                    y += h[j] * x[j];
+                fftData[(size_t) posicao] = y * (0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * (float) posicao / (float) (reduzidas - 1)));
+            }
+            if (posicao >= reduzidas)
+                etapa = 2;
+            return false;
         }
-        if (maior <= 1.0e-5f * globalMax)
-            break;
+        case 2:
+        {
+            fft.direta (fftData.data());
+            for (size_t k = 0; k < spectrum.size(); ++k)
+                spectrum[k] = std::sqrt (fftData[2 * k] * fftData[2 * k] + fftData[2 * k + 1] * fftData[2 * k + 1]);
+            maiorEspetro = *std::max_element (spectrum.begin(), spectrum.end());
+            posicao = 0;
+            etapa = maiorEspetro <= 1.0e-6f ? 0 : 3;
+            return etapa == 0;
+        }
+        case 3:
+            // Quanto soa cada nota: mínimos quadrados sem negativos (NNLS), por descida coordenada sobre a
+            // matriz de Gram. 'proj' guarda o gradiente (Aᵀy - G·a); mexer numa nota acerta-o nas outras.
+            for (int i = 0; i < numNotas; ++i)
+            {
+                double soma = 0.0;
+                for (const auto& b : modelos[(size_t) i])
+                    soma += (double) b.v * spectrum[(size_t) b.k];
+                proj[(size_t) i] = (float) soma;
+            }
+            etapa = 4;
+            return false;
+        case 4:
+            for (int fim = juce::jmin (120, volta + 12); volta < fim; ++volta)
+            {
+                float maior = 0.0f;
+                for (int i = 0; i < numNotas; ++i)
+                {
+                    const float gii = gram[(size_t) (i * numNotas + i)];
+                    if (gii <= 0.0f)
+                        continue;
+                    const float novo = juce::jmax (0.0f, ativ[(size_t) i] + proj[(size_t) i] / gii);
+                    const float d = novo - ativ[(size_t) i];
+                    if (d == 0.0f)
+                        continue;
+                    ativ[(size_t) i] = novo;
+                    maior = juce::jmax (maior, std::abs (d));
+                    const float* g = gram.data() + i * numNotas;
+                    for (int j = 0; j < numNotas; ++j)
+                        proj[(size_t) j] -= g[j] * d;
+                }
+                if (maior <= 1.0e-5f * maiorEspetro)
+                {
+                    volta = 120;
+                    break;
+                }
+            }
+            if (volta >= 120)
+                etapa = 5;
+            return false;
+        case 5:
+            acordeFeito = nomeia();
+            etapa = 0;
+            return true;
+        default:
+            return true;
     }
+}
 
+Chord ChordDetector::nomeia()
+{
+    Chord result;
     const float maxA = *std::max_element (ativ.begin(), ativ.end());
     if (maxA <= 0.0f)
         return result;
@@ -281,6 +358,17 @@ Chord ChordDetector::analyse (const float* samples, int numSamples)
                     break;
                 }
             }
+    // (v1.25) Duas notas a um meio-tom uma da outra são quase sempre uma só, entre as duas: um bend, um vibrato ou uma corda um pouco
+    // desafinada (davam acordes «madd9» que ninguém tocou). Fica a mais forte.
+    // Só com poucas notas a soar: num acorde a sério duas vizinhas podem ser mesmo duas cordas.
+    const bool poucas = std::count (soa.begin(), soa.end(), true) <= 4;
+    for (int i = 0; poucas && i + 1 < numNotas; ++i)
+        if (soa[(size_t) i] && soa[(size_t) i + 1])
+        {
+            const int fica = ativ[(size_t) i] >= ativ[(size_t) i + 1] ? i : i + 1, sai = 2 * i + 1 - fica;
+            soa[(size_t) sai] = false;
+            ativ[(size_t) sai] = 0.0f;
+        }
     std::array<int, numNotas> soam {};
     int numSoam = 0;
     for (int i = 0; i < numNotas; ++i)
@@ -402,8 +490,11 @@ void Arpeggiator::prepare (double sampleRate, int)
     recente.assign (capture.size(), 0.0f);
     recentePos = 0;
     proximaRevisao = -1;
+    ultimoAtaque = -1;
     candidato = {};
     som.prepare (sampleRate);
+    poli.prepare (sampleRate, true);
+    somPoli = -1;
     for (auto& pd : pendentes)
         pd.ativa = false;
     state = State::off;
@@ -429,6 +520,46 @@ void Arpeggiator::novoAcorde (const Chord& found, bool depoisDeAtaque)
     // Depois de um ataque entra logo. Numa revisão (sem ataque) um acorde diferente tem de
     // aparecer em duas seguidas; o mesmo acorde fica como estava (as notas do ataque, não as de
     // um som que se apaga).
+    // (v1.25) Logo a seguir a um ataque a primeira leitura ainda apanha a palheta e as cordas a entrar uma a uma. Nos 0,8 s seguintes, uma
+    // leitura bem mais segura entra à primeira; e o mesmo acorde com o baixo mais grave, ou mais notas, substitui as do ataque.
+    const bool fresco = ! depoisDeAtaque && ultimoAtaque >= 0 && now - ultimoAtaque < (juce::int64) (0.8 * rate);
+    // As mesmas notas com outro nome (Asus4 é Dsus2), ou mais uma por cima de um acorde já bem lido: fica o que estava.
+    if (fresco && chord.isValid() && ! mesmo (found, chord) && chord.score >= 0.8f)
+    {
+        auto tem = [&found] (int classe)
+        {
+            const auto& iv = chordTypes()[(size_t) found.type].intervals;
+            return std::any_of (iv.begin(), iv.end(), [&] (int i) { return (found.root + i) % 12 == classe; });
+        };
+        const auto& agora = chordTypes()[(size_t) chord.type].intervals;
+        if (agora.size() >= 3 && std::all_of (agora.begin(), agora.end(), [&] (int i) { return tem ((chord.root + i) % 12); }))
+        {
+            candidato = {};
+            return;
+        }
+    }
+    if (fresco && chord.isValid() && ! mesmo (found, chord) && found.numPlayed >= 3 && found.score > chord.score + 0.1f)
+    {
+        chord = found;
+        candidato = {};
+        return;
+    }
+    if (fresco && mesmo (found, chord) && found.score >= 0.9f && (found.bassNote < chord.bassNote || (found.bassNote == chord.bassNote && found.numPlayed > chord.numPlayed)))
+        chord = found;
+    // Um acorde a apagar-se perde notas (o Sol fica Sol5): a mesma tónica com menos notas, todas do acorde, é o mesmo.
+    if (! depoisDeAtaque && ! fresco && chord.isValid() && found.root == chord.root && found.type != chord.type)
+    {
+        const auto& menos = chordTypes()[(size_t) found.type].intervals;
+        const auto& mais = chordTypes()[(size_t) chord.type].intervals;
+        bool cabe = menos.size() < mais.size();
+        for (int i : menos)
+            cabe = cabe && std::any_of (mais.begin(), mais.end(), [i] (int j) { return j % 12 == i % 12; });
+        if (cabe)
+        {
+            candidato = {};
+            return;
+        }
+    }
     if (depoisDeAtaque || mesmo (found, candidato))
     {
         chord = found;
@@ -505,6 +636,7 @@ void Arpeggiator::onTap (juce::int64 when)
 
 void Arpeggiator::onAttack (juce::int64 when)
 {
+    ultimoAtaque = when;
     if (state == State::playing)
     {
         // A tocar: um ataque novo pode ser um acorde novo. Analisa outra vez; o andamento mantém-se
@@ -714,7 +846,10 @@ void Arpeggiator::toca (int offset, juce::MidiBuffer& midiOut, int note, float g
     midiOut.addEvent (juce::MidiMessage::noteOn (midiChannel, note, (juce::uint8) vel), offset);
     midiNoteOn = note;
     midiNoteOffAt = now + offset + length;
-    som.nota (note, ganho, length);
+    if (somPoli >= 0)
+        poli.nota (note, 0.62f * ganho, length);
+    else
+        som.nota (note, ganho, length);
 }
 
 void Arpeggiator::startStep (int offset, juce::MidiBuffer& midiOut, float)
@@ -767,6 +902,44 @@ void Arpeggiator::startStep (int offset, juce::MidiBuffer& midiOut, float)
     }
 }
 
+void Arpeggiator::rendePoli (float* out, float* outDir, int de, int ate, const Settings& settings)
+{
+    synth::SintePoli::Ajustes a;
+    a.som = somPoliSoa;
+    a.brilho = juce::jlimit (0.0f, 10.0f, settings.tone - 1.0f);   // (o Tom a 6, o de origem, é o som como foi feito)
+    a.leve = settings.leve;
+    const float g = settings.synthGain * ganhoPoli (somPoliSoa);
+    float e[64], d[64];
+    while (de < ate && poli.aSoar())
+    {
+        const int n = juce::jmin (64, ate - de);
+        poli.process (nullptr, e, d, n, a);
+        for (int i = 0; i < n; ++i)
+        {
+            if (outDir != nullptr)
+            {
+                out[de + i] += g * e[i];
+                outDir[de + i] += g * d[i];
+            }
+            else
+                out[de + i] += 0.5f * g * (e[i] + d[i]);
+        }
+        de += n;
+    }
+}
+
+float Arpeggiator::ganhoPoli (int som)
+{
+    // Em dB, pela ordem dos sons do SintePoli: o que falta a cada um para um arpejo ficar ao volume do Pluck (colcheias e semicolcheias a 100, em média).
+    static constexpr float dB[] {
+        10.9f, 8.8f, 10.0f, 9.9f, 11.6f, 7.4f, 10.5f, 9.8f, 11.8f, 12.1f, 12.4f, 10.5f,
+        7.7f, 7.7f, 9.6f, 9.8f, 7.6f, 11.8f, 12.4f, 11.5f, 6.6f, 10.2f, 9.1f, 8.3f,
+        7.7f, 9.3f, 7.6f, 8.4f, 7.4f, 6.8f, 11.5f, 7.2f, 6.4f, 6.4f, 5.8f, 10.6f,
+        11.3f, 11.9f, 11.7f, 11.8f, 4.1f, 3.9f, 3.7f, 2.2f, 4.6f, -0.7f
+    };
+    return juce::Decibels::decibelsToGain (som >= 0 && som < (int) std::size (dB) ? dB[som] : 0.0f);
+}
+
 void Arpeggiator::stopNotes (juce::MidiBuffer& midiOut, int offset)
 {
     if (midiNoteOn >= 0)
@@ -792,6 +965,9 @@ void Arpeggiator::process (const float* in, float* out, float* outDir, int numSa
     gate = juce::jlimit (0.1f, 1.0f, settings.gate);
     wave = juce::jlimit (0, SomArpejo::numSons - 1, settings.wave);
     som.ajusta (wave, settings.tone);
+    somPoli = juce::jlimit (-1, synth::SintePoli::numSons() - 1, settings.poli);
+    if (somPoli >= 0)
+        somPoliSoa = somPoli;
     attacksNeeded = juce::jlimit (2, maxAttacks, settings.attacksNeeded);
     if (numAttacks >= attacksNeeded && state != State::playing)
         numAttacks = 0;   // passou a precisar de menos ataques a meio da contagem: recomeça
@@ -814,6 +990,7 @@ void Arpeggiator::process (const float* in, float* out, float* outDir, int numSa
     {
         stopNotes (midiOut, 0);
         som.larga();
+        poli.larga();
         for (auto& pd : pendentes)
             pd.ativa = false;
         state = State::off;
@@ -840,7 +1017,7 @@ void Arpeggiator::process (const float* in, float* out, float* outDir, int numSa
         source = TempoSource::tap;
     }
 
-    int tapIndex = 0;
+    int tapIndex = 0, poliFeito = 0;
     for (int i = 0; i < numSamples; ++i)
     {
         const juce::int64 t = now + i;
@@ -860,22 +1037,27 @@ void Arpeggiator::process (const float* in, float* out, float* outDir, int numSa
             capture[(size_t) captured++] = in[i];
             if (captured == (int) capture.size())
             {
-                novoAcorde (detector.analyse (capture.data(), captured), true);
+                detector.comeca (capture.data(), captured);
+                analiseDoAtaque = true;
                 captureStart = -1;
-                proximaRevisao = t + (juce::int64) (revisaoSegundos * rate);
+                proximaRevisao = t + (juce::int64) (0.5 * revisaoSegundos * rate);   // (v1.25) a seguir a um ataque, mais cedo
             }
         }
 
         // (v0.74) A tocar, sem captura a decorrer: de tempos a tempos analisa o som mais recente.
         recente[(size_t) recentePos] = in[i];
         recentePos = (recentePos + 1) % (int) recente.size();
-        if (state == State::playing && captureStart < 0 && proximaRevisao >= 0 && t >= proximaRevisao)
+        // (v1.25) As contas do acorde, uma fatia de 64 em 64 amostras (~40 ms ao todo), seja qual for o tamanho do bloco.
+        if (detector.aTrabalhar() && (t & 63) == 0 && detector.avanca())
+            novoAcorde (detector.resultado(), analiseDoAtaque);
+        if (state == State::playing && captureStart < 0 && proximaRevisao >= 0 && t >= proximaRevisao && ! detector.aTrabalhar())
         {
             const int n = (int) recente.size();
             for (int k = 0; k < n; ++k)
                 capture[(size_t) k] = recente[(size_t) ((recentePos + k) % n)];
-            novoAcorde (detector.analyse (capture.data(), n), false);
-            proximaRevisao = t + (juce::int64) (revisaoSegundos * rate);
+            detector.comeca (capture.data(), n);
+            analiseDoAtaque = false;
+            proximaRevisao = t + (juce::int64) ((t - ultimoAtaque < (juce::int64) (0.6 * rate) ? 0.5 : 1.0) * revisaoSegundos * rate);
         }
 
         // (v0.85) As notas adiadas (ratchet e humanizar).
@@ -883,6 +1065,8 @@ void Arpeggiator::process (const float* in, float* out, float* outDir, int numSa
             if (pd.ativa && t >= pd.quando)
             {
                 pd.ativa = false;
+                rendePoli (out, outDir, poliFeito, i, settings);   // (até aqui ainda não havia esta nota)
+                poliFeito = i;
                 if (state == State::playing)
                     toca (i, midiOut, pd.nota, pd.ganho, pd.duracao);
             }
@@ -902,6 +1086,8 @@ void Arpeggiator::process (const float* in, float* out, float* outDir, int numSa
         const double swingDelay = oddStep ? swing * stepLength / 3.0 : 0.0;
         if (state == State::playing && (double) t >= nextStep + swingDelay)
         {
+            rendePoli (out, outDir, poliFeito, i, settings);
+            poliFeito = i;
             if (chord.isValid())
                 startStep (i, midiOut, settings.synthGain);
             nextStep += stepLength;   // o andamento pode ter mudado neste bloco
@@ -923,6 +1109,7 @@ void Arpeggiator::process (const float* in, float* out, float* outDir, int numSa
                 out[i] += 0.5f * (l + r) * g;
         }
     }
+    rendePoli (out, outDir, poliFeito, numSamples, settings);
 
     // Batidas para lá do fim do bloco contam na última amostra.
     for (; tapIndex < numPendingTaps; ++tapIndex)

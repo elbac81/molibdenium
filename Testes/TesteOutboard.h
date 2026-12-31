@@ -60,6 +60,39 @@ static void testaOutboard (double sr, int bloco)
     verifica (std::abs (nivelAlto - ligada - 6.0) < 0.3 && std::abs (meiaMistura + 2.5) < 0.3,
               "outboard: o Nível sobe 2,4 dB por ponto e a Mistura junta o som direto");
 
+    // 2b. (v1.26) O Volume estável: um aparelho a um quarto do volume soa ao volume do que lhe chega, com qualquer Drive; o Nível continua a contar.
+    // Com um modelo que satura (o A2 dos exemplos), o Drive deixa de mexer no volume.
+    {
+        // (a frase duas vezes: mede-se a segunda, com o ganho já acertado)
+        auto mede = [&] (std::initializer_list<std::pair<const char*, float>> ajustes, const juce::File& um, const juce::File&)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            for (const auto& [id, v] : ajustes)
+                liga (p, id, v);
+            p.prepareToPlay (sr, bloco);
+            juce::String erro;
+            if (um != juce::File())
+                p.loadOutboard (0, um, erro);
+            processaFrase (p, sr, bloco);
+            return volume (p);
+        };
+        const juce::File satura (juce::String (BACTONE_NAM_EXEMPLOS) + "/A2.nam");
+        const double igual = mede ({ { "outb1_on", 1.0f }, { "outb1_estavel", 1.0f } }, quarto, {}) - base;
+        const double maisNivel = mede ({ { "outb1_on", 1.0f }, { "outb1_estavel", 1.0f }, { "outb1_level", 2.5f } }, quarto, {}) - base;
+        double sem[3], com[3];
+        const float drives[] { 1.0f, 5.0f, 9.0f };
+        for (int k = 0; k < 3; ++k)
+        {
+            sem[k] = mede ({ { "outb1_on", 1.0f }, { "outb1_drive", drives[k] } }, satura, {}) - base;
+            com[k] = mede ({ { "outb1_on", 1.0f }, { "outb1_drive", drives[k] }, { "outb1_estavel", 1.0f } }, satura, {}) - base;
+        }
+        std::printf ("      Outboard com o Volume estável: um quarto %+.2f dB, Nível 2,5 %+.2f; a saturar com o Drive a 1, 5 e 9: %+.1f %+.1f %+.1f (sem ele %+.1f %+.1f %+.1f)\n",
+                     igual, maisNivel, com[0], com[1], com[2], sem[0], sem[1], sem[2]);
+        verifica (std::abs (igual) < 1.5 && std::abs (maisNivel - igual + 6.0) < 0.6 && std::abs (com[0]) < 1.5 && std::abs (com[1]) < 1.5 && std::abs (com[2]) < 1.5,
+                  "outboard (v1.26): com o Volume estável a unidade fica ao volume do que lhe chega, com qualquer Drive, e o Nível conta a partir daí");
+    }
+
     // 3. O estado e os presets guardam as capturas; sem o ficheiro neste PC a unidade fica vazia e passa o som.
     juce::MemoryBlock estado;
     {
@@ -284,7 +317,9 @@ static void testaOutboardNoEcra (double sr, int bloco)
             itens.add (it.getItem().text + (it.getItem().isTicked ? "*" : ""));
         const bool lista = itens.contains ("Canal de mesa quente") && itens.contains ("Fita a 15 ips*");
         menu.escolhe (100);   // a primeira da lista
-        const bool escolheu = p.getOutboardFile (0) == um;
+        menu.escolhe (56);    // (v1.25) o Nível: +6 dB
+        const bool escolheu = p.getOutboardFile (0) == um && std::abs (p.params.getRawParameterValue ("outb1_level")->load() - 7.5f) < 0.01f;
+        menu.escolhe (50);
         // O Live mode: as setas não mexem; o ON / OFF sim.
         stage->setConcertMode (true);
         stage->refresh ({}, {}, {}, {});
@@ -301,9 +336,13 @@ static void testaOutboardNoEcra (double sr, int bloco)
         std::printf ("      Unidade do outboard: mostra %d, liga %d, desliga %d, › %d, volta %d, ‹ %d, menu [%s] %d, escolhe %d, Live mode %d %d, sem captura %d\n",
                      (int) mostra, (int) ligou, (int) desligou, (int) seguinte, (int) volta, (int) anterior, itens.joinIntoString (" | ").toRawUTF8(), (int) lista,
                      (int) escolheu, (int) trancado, (int) ligaNoLive, (int) tirou);
+        stage->outboardMenu (0).escolhe (1);
+        liga (p, "outb1_estavel", 0.0f);
+        menu.escolhe (100);
+        const bool entraEstavel = p.params.getRawParameterValue ("outb1_estavel")->load() > 0.5f;
         verifica (mostra && ligou && desligou, "outboard no ecrã: a unidade mostra o nome da captura e o ON / OFF liga-a e desliga-a");
         verifica (seguinte && volta && anterior, "outboard no ecrã: ‹ › andam pelas capturas da pasta (em roda) e ligam a unidade");
-        verifica (lista && escolheu && tirou, "outboard no ecrã: o menu lista as capturas, marca a que toca, escolhe outra e tira a captura");
+        verifica (lista && escolheu && tirou && entraEstavel, "outboard no ecrã: o menu lista as capturas, marca a que toca, escolhe outra e tira a captura");
         verifica (trancado && ligaNoLive, "outboard no ecrã: no Live mode as setas não mexem e o ON / OFF continua a responder");
 
         // 4. As filas de quatro: cheia não entra mais nenhum; tirando um, o «+» aparece e o Boost entra. Abrir um pedal que está

@@ -34,3 +34,18 @@ Ver `ajustaAoPc`, `verificaCarga`, `degrauAbaixo` e `degrauAcima` no `PluginProc
 - **Modelos que encolhem** (arXiv 2511.07470): é o que os A2 já trazem (Full e Lite).
 
 Por medir: um PC lento a sério (os valores de um processador sem AVX2 são estimativas).
+
+## Os picos (30/12/2026)
+
+A média por bloco não chega: conta-se também o bloco pior (`BactoneTeste --picos`, blocos de 64, cada um o mais rápido de cinco corridas). Todos
+os pedais ficavam em 1 a 3 % do bloco, menos o Octaver (17,8 %) e o Arpeggiator (59 % na primeira versão da 1.25). A causa eram transformadas de
+Fourier (a do JUCE, sem IPP nem vDSP, usa um motor lento) e procuras feitas de uma vez. Regra para código novo: nada acima de ~50 us seguidos.
+
+## O motor sem AVX2 (30/12/2026)
+
+- Em SSE2, repetir um peso pelas quatro vias custa uma carga e uma baralhada por peso. Com os pesos já repetidos na memória (quatro vezes maior,
+  ~200 KB num A2 Full) a convolução gasta 14 a 17 % menos tempo neste Xeon, e o modelo inteiro 8 a 9 % (A2 Full 5,0 -> 4,6 %; A1 Standard 6,6 -> 6,1 %). As contas são as mesmas, na mesma ordem.
+- **Convolução à Winograd** (F(2,3) no tempo, duas saídas à distância da dilatação): só serve nas camadas com a dilatação menor do que o bloco e
+  maior do que o vetor (17 e 41 no A2, com blocos de 64). Estimado em ~8 % do modelo; não paga a complicação.
+- **O amp num núcleo e o outboard noutro**: estão em série, por isso só em cadeia, com mais um bloco de latência. Ficou de fora, com a experiência de
+  cima (os picos de quando o PC está ocupado).

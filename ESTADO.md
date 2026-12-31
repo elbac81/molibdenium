@@ -4,6 +4,17 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## Onde está (31/12/2026)
+
+- **1.27 por lançar** (só quando ele disser): o Arpejador toca os 46 sons do Synth, com doze arpejos prontos; 38 sons prontos no Octaver, Phaser, Univibe, Chorus, Tremolo e Reverb; Toque e Crescer no Synth. Por ouvir por ele.
+  Pedido dele a 31/12, por esta ordem: Phaser e Univibe, Octaver, Synth, Chorus/Reverb/Tremolo (feitos); falta o vídeo e as imagens do site.
+- **1.26 lançada** a 31/12/2026 (Windows, Mac e site): **Synth polifónico** (rede própria, `treino/ouvido`; adapta-se ao processador),
+  Volume estável do Auto-wah, Synth nos graves abafados,
+  Slicer (seis sons, Filtro, Balanço, Volume estável), Volume estável do Outboard e do Compressor, a Automática desce também com as falhas, aviso de CPU alto, o peso de cada parte no menu do DSP, escolha da Qualidade (Automática a Máxima, nas Opções e no medidor do DSP) e motor NAM sem AVX2 8 a 9 % mais leve.
+- **HS1 (sem AVX2)**: com a 1.24 marcava 76 % de DSP, já em poupança (NAM no amp e no outboard, Octaver, EQ, Delay). À espera do número com a 1.26 (o menu do DSP mostra cada parte),
+  do bloco da placa e de saber se há estalos. Dividir por núcleos ficou de fora (docs/dsp/12). O caminho leve para ele: Qualidade Média ou Baixa.
+- Por ouvir por ele: os 46 sons do Synth polifónico (mandados a 30/12; os oito primeiros «não estão mal», pediu mais e melhores); se o Synth antigo se cala nas palhetadas abafadas (sem nota 12 % do tempo, antes 5,5 %).
+
 ## Interface nova: em conversa num simulador (31/12/2026; nada no programa ainda)
 
 - Pedido dele: decidir primeiro o ecrã num simulador sem som e só depois passar ao programa. Artifact privado (tem o código todo):
@@ -57,7 +68,12 @@ feito e lançado. Nada decidido por fazer, a não ser:
   sozinho cai mesmo no que incomoda, e se 50 % de dinâmica chega.
 - **Compressor** (29/12, «melhora outro pedal, estuda o panorama»): cinco modos. **Por ouvir com guitarra**: a cor do FET e do Clássico (3.º
   harmónico a −38 dB) e os agudos macios do Clássico.
-- **EQ gráfico exato** (30/12, «melhora outro pedal»; **v1.24, por lançar**): cada fader dá o que marca (`fx::GraphicEq::Acerto`; antes dez faders a
+- **Synth** (30/12; v1.25): seguimento novo, Sustentação, Sub, Queda e seis sons. **Por ouvir com guitarra**: os sons e se as notas
+  abafadas graves saltam de oitava (no riff dele ainda acontece em ~8 % do tempo claro). O Octaver a baixar 1 a 3 dB é de propósito (a energia que
+  entra no modelo fica igual; a oitava grave ouve-se menos): não se mexeu.
+- **Arpeggiator** (30/12, v1.25): leitura dos acordes corrigida e seis sons. **Por ouvir com guitarra**: os sons, e se entra certo a tocar a sério (aqui
+  mediu-se com o andamento já conhecido).
+- **EQ gráfico exato** (30/12, «melhora outro pedal»; v1.24): cada fader dá o que marca (`fx::GraphicEq::Acerto`; antes dez faders a
   +6 davam +9,7), a curva por trás dos faders e seis sons prontos (`sonsGeq`). `geq_exato` desligado nos sons já feitos. Por ouvir com guitarra.
 - **Mac da 1.23** (30/12): o GitHub esteve sem máquinas; saiu do ramo do pull request 271 (com o Auto-wah já acertado, ao contrário do Windows).
 - **Gravações dele de 30/12** (seis DI e um «Som», só no chat; nunca vão para o git): entrada muito limpa (−95 dB com a guitarra no máximo). O nível

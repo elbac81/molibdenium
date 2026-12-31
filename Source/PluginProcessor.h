@@ -22,6 +22,7 @@
 #include "Faixa.h"
 #include "Gravador.h"
 #include "Sintetizador.h"
+#include "SintePoli.h"
 #include "Lingua.h"
 
 class NamModel;
@@ -211,6 +212,34 @@ public:
     static const std::vector<SomWah>& sonsEq();
     void aplicaSomEq (int indice);
     int somEqAgora() const;
+    // (v1.25) Os do Arpeggiator.
+    // (v1.27) Sons prontos do Phaser, Univibe, Chorus, Tremolo e Reverb, num menu na linha do nome. Vazio nos outros pedais. O volume, a
+    // Mistura e o Volume estável são de quem toca: mudá-los não tira o som escolhido.
+    static const std::vector<SomWah>& sonsDoPedal (const juce::String& pedal);
+    void aplicaSomDoPedal (const juce::String& pedal, int indice);
+    int somDoPedalAgora (const juce::String& pedal) const;
+    bool pedalDeOrigem (const juce::String& pedal) const;
+    static const char* estavelDoPedal (const juce::String& pedal);   // o parâmetro do Volume estável, ou nulo
+    static const std::vector<SomWah>& sonsArp();
+    void aplicaSomArp (int indice);
+    int somArpAgora() const;
+    int somDoArpejo() const;   // (v1.27) o som do Synth que o arpejador toca, ou -1 (os oito de sempre, pelo arp_wave)
+    void escolheSomDoArpejo (int poli, int classico = 0);
+    bool arpDeOrigem() const;
+    // (v1.26) Os do Slicer.
+    static const std::vector<SomWah>& sonsSlicer();
+    void aplicaSomSlicer (int indice);
+    int somSlicerAgora() const;
+    bool slicerDeOrigem() const;
+    // (v1.26) Os do Synth polifónico (SintePoli.h).
+    static const juce::StringArray sonsPoliNomes, synthOitavaNames;
+    void aplicaSomPoli (int indice);
+    int somPoliAgora() const;
+    // (v1.25) Os do Synth.
+    static const std::vector<SomWah>& sonsSynth();
+    void aplicaSomSynth (int indice);
+    int somSynthAgora() const;
+    bool synthDeOrigem() const;
     // (v1.24) Os do EQ gráfico, os faders de agora, e o Exato ligado em quem ainda tem tudo a zero (o som não muda).
     static const std::vector<SomWah>& sonsGeq();
     void aplicaSomGeq (int indice);
@@ -312,12 +341,25 @@ public:
     static constexpr float cargaAlta = 0.75f;
     static constexpr float gateLimiarMax = -62.0f;   // o máximo do botão do gate (dB)
     static constexpr float cargaFolga = 0.5f;
-    bool verificaCarga (float carga, bool calado = true);
+    // (v1.26) falhou: neste segundo houve blocos que passaram do tempo. Com a média em baixo o som estala na mesma por causa dos piores
+    // blocos: com 'falhasParaDescer' segundos desses em dez, desce também.
+    static constexpr int falhasParaDescer = 3;
+    bool verificaCarga (float carga, bool calado = true, bool falhou = false);
     int getEsperaSubir() const { return esperaSubir; }
     // (v1.23) O que os modelos carregados devem gastar neste PC (parte de um núcleo), pelo custo medido em cada um, com
     // o teto e o Full / Lite dados. Ao carregar um modelo que não caiba em 'cargaFolga', o automático desce logo, antes
     // de o som falhar.
-    double cargaPrevista (int teto, bool lite) const;
+    double cargaPrevista (int teto, bool lite) const { return cargaPrevista (teto, lite, namQualidade.load()); }
+    double cargaPrevista (int teto, bool lite, int fasesEscolhidas) const;
+    // (v1.26, pedido do utilizador: «algo em que pudesse escolher a qualidade, como num jogo se definem os gráficos») Uma escolha só, que põe
+    // a sobreamostragem e o Full / Lite. Sai das duas: mudá-las uma a uma no menu do amp dá 'aMinha'.
+    enum Qualidade { automatica = 0, baixa, media, alta, maxima, numQualidades, aMinha = numQualidades };
+    void setQualidade (int qual);
+    int getQualidade() const;
+    // (v1.26) O Synth polifónico também obedece à Qualidade: 0 tudo, 1 menos osciladores por nota, 2 ainda menos e a rede a metade do ritmo. Na
+    // Automática (e na «minha») começa em 0 e vai-se adaptando no 'verificaCarga'; a Poupança põe-no em 2.
+    int getSynthLeve() const;
+    double cargaDaQualidade (int qual) const;   // o que os modelos carregados devem gastar nela (parte de um núcleo)
     int getNamTetoAuto() const { return namTetoAuto.load(); }
     double getNamDistorcao (int amp) const;   // a medida ao carregar o modelo do canal (0 sem modelo)
     int getNamOversampling (int amp) const;   // a do modelo do canal (1 sem modelo ou num "Linear")
@@ -402,9 +444,10 @@ public:
     static const juce::StringArray synthWaveNames, synthPosNames, octModeNames;   // octModeNames: os modos do Octaver
     static const juce::StringArray octKeyNames;   // as teclas de oitava do Octaver: Segurar ou Trinco
     float getSynthHz() const { return guitarSynth.getTrackedHz(); }
+    int getSynthNotas() const { return synthPoli.notasASoar(); }   // (v1.26) as que o Synth polifónico está a tocar
     // Calibrados nos testes com a guitarra sintética (com o amp interno, que já não existe):
     // só o sintetizador soava como o Clean.
-    static constexpr float synthSideGain = 0.53f, synthPreGain = 0.55f;
+    static constexpr float synthSideGain = 0.53f, synthPreGain = 0.55f, synthPoliGain = 1.0f;
     // Os Agudos do Boost: dB por cada passo do botão a partir do 5 (v0.51: ±12 dB; era ±10).
     static constexpr float agudosDbPorPasso = 2.4f;
 
@@ -508,6 +551,10 @@ public:
     // um estalido), a taxa de amostragem e o tamanho do último bloco.
     struct Carga { float media = 0.0f, pico = 0.0f; int estouros = 0; double taxa = 0.0; int bloco = 0; };
     Carga getCarga();   // lê e repõe o pico
+    // (v1.26) O que gasta cada parte, em média (parte do tempo de cada bloco); os pedais são o resto da cargaMedia.
+    enum Parte { parteAmp = 0, partePedalNam, parteOutboard, parteColuna, parteSynth, numPartes };
+    std::array<float, numPartes> getPartesDaCarga() const;
+    float getCargaMedia() const { return cargaMedia.load(); }
 
     // Poupança de CPU (v0.34, para portáteis): uma preferência do programa (Estilo › Poupança de
     // CPU, guardada no Palco.json), não do preset. Ligada: a Qualidade do Overdrive e do Fuzz fica
@@ -803,6 +850,7 @@ private:
 
     std::atomic<float> *pSynthOn, *pSynthWave, *pSynthPos, *pSynthMix, *pSynthFilter, *pSynthReso, *pSynthEnv, *pSynthAttack;
     synth::GuitarSynth guitarSynth;
+    synth::SintePoli synthPoli;
     fx::Bypass synthBypass;
     juce::AudioBuffer<float> synthOut;
     juce::SmoothedValue<float> synthMix;
@@ -814,8 +862,9 @@ private:
     std::array<float, numAmps> cabineMix {};
     juce::AudioBuffer<float> cabineSeca;
     fx::SemSalto odSalto;
+    bool synthEraNovo = false;
     bool synthWasActive = false;
-    void blendSynth (float* data, int numSamples, float wetGain);
+    void blendSynth (float* data, int numSamples, float wetGain, float* lado = nullptr);
 
     // Arpejador: ouve a guitarra crua (antes da cadeia) e o som entra antes do delay e do reverb.
     arp::Arpeggiator arpeggiator;
@@ -868,6 +917,20 @@ private:
         bool reforma (Troca* t);
     };
     CapturaPedal capturaOd;
+    // (v1.26) O Volume estável à volta de um efeito que mexe no volume conforme se toca (o outboard, o Compressor): antes() guarda o que entra,
+    // depois() acerta o que sai, devagar (a média de 3 s), para não desfazer a compressão. Entra e sai em 50 ms.
+    struct Estabiliza
+    {
+        fx::VolumeIgual igual;
+        std::vector<float> entrou, entrouLado;
+        bool comLado = false;
+        float mistura = 0.0f, passo = 0.0f;
+        bool conta = false, quer = false;
+        void prepare (double sampleRate, int bloco);
+        void antes (const float* d, int n, bool ligado, const float* lado = nullptr);
+        void depois (float* d, int n, float nivelDb, float* lado = nullptr);   // nivelDb: o que o botão do Nível põe a mais, que não é para tirar
+    };
+    Estabiliza estavelComp, estavelPhaser, estavelUnivibe;
     struct Outboard
     {
         CapturaPedal captura;
@@ -875,7 +938,8 @@ private:
         juce::File ficheiro;                                   // com o capturaLock
         std::atomic<bool> a2 { false }, lite { false };
         std::atomic<double> custo { 0.0 };                     // o do Full a 1x (v1.23)
-        std::atomic<float>* on = nullptr, *drive = nullptr, *mix = nullptr, *level = nullptr;
+        std::atomic<float>* on = nullptr, *drive = nullptr, *mix = nullptr, *level = nullptr, *estavel = nullptr;
+        Estabiliza igual;                                      // (v1.26) o Volume estável
     };
     std::array<Outboard, numOutboards> outboards;
     void processaOutboards (float* d, int numSamples);
@@ -911,6 +975,9 @@ private:
     // Pedais
     // A carga do áudio (ver getCarga): escrita na thread de áudio, lida pela janela.
     struct MedeCarga;
+    struct MedeParte;
+    std::array<juce::int64, numPartes> partesGasto {};   // (só na thread de áudio)
+    std::array<std::atomic<float>, numPartes> partesMedia {};
     std::atomic<float> cargaMedia { 0.0f }, cargaPico { 0.0f };
     std::atomic<bool> poupanca { false };
     int qualidadeEfetiva (const std::atomic<float>* q) const { return poupanca.load (std::memory_order_relaxed) ? 0 : (int) q->load(); }
@@ -1045,6 +1112,9 @@ private:
     std::atomic<int> namA2Modo { 0 };
     std::atomic<int> namTetoAuto { 4 };
     int cargaAltaSegundos = 0;
+    std::atomic<int> synthLeveAuto { 0 };
+    int folgaSynth = 0;
+    bool synthAdapta() const;   // a tocar, e com o degrau entregue ao automático
     int folgaSegundos = 0, esperaSubir = 20;   // (v1.23) subir: há quanto tempo há folga, e quanto se espera por ela
     bool subiuNesta = false;
     std::array<std::atomic<double>, numAmps> namCustos {};   // o do Full a 1x
@@ -1058,8 +1128,10 @@ private:
     std::atomic<int> cargaBlocos { 0 };        // blocos tocados (parado, a carga é antiga)
     std::atomic<float> picoDoAutomatico { 0.0f };
     int blocosVistos = 0;
+    int estourosVistos = 0;                    // (v1.26) as falhas de áudio já contadas pelo automático
+    unsigned falhasRecentes = 0;               // um bit por segundo, o de agora à direita
     // Subir quando os modelos passam a gastar menos CPU: esquece o que o automático aprendeu com o motor de antes.
-    static constexpr int versaoDoMotorNam = 2;   // 2: v1.04, NamWaveNetRapido.cpp
+    static constexpr int versaoDoMotorNam = 3;   // 2: v1.04, NamWaveNetRapido.cpp; 3: v1.26, os pesos repetidos
     int aprendidoSessoes = 0;       // em quantas sessões o automático teve de descer neste PC (até 2; v1.03)
     bool aprendidoNesta = false;    // já desceu nesta
     std::array<std::atomic<double>, numAmps> namDistorcoes {};

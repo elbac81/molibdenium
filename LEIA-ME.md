@@ -9,7 +9,73 @@ mandou tirar primeiro o som («Não quero lá isso») e depois a página toda (�
 `distribuir/site/try/`, o botão e a ligação da página inicial, a entrada do sitemap e o gerador `distribuir/try/gerar.py`. Está tudo no
 histórico do git. Ficam no programa de testes as opções que ele usava (`--mapa`, `--faixas`, `--beta`). **Não voltar a propor.**
 
-## Novidades da v1.24 (por lançar)
+## Novidades da v1.27 (por lançar)
+
+- **O Arpejador toca os sons do Synth** (pedido do utilizador, 31/12). `arp_som`: um dos 46 do `SintePoli`, que passou a tocar-se também à mão (`nota`, `larga`, sem o ouvido),
+  ou «Clássico» (de origem: os sons guardados não mudam). O ataque nunca passa de 30 % da nota, para um pad entrar a tempo; os acentos são mais fortes e mais abertos; a mesma
+  nota outra vez usa a mesma voz. Volumes igualados ao Pluck (`ganhoPoli`, medido). Gasta 1 a 4 % de um núcleo na máquina da sessão, e segue a Qualidade como o Synth.
+- **Doze arpejos prontos** em vez de seis (`sonsArp`), e o som num menu por famílias na linha do nome (`menuDoSomArp`), com os oito de antes em «Clássicos».
+  Testes: `Testes/TesteArp.h` (`--arp`).
+- **Synth: Toque e Crescer** (`synth_toque`, `synth_cresce`; 31/12). O Toque estica a diferença entre uma palhetada fraca e uma forte (a 5, o som como era; a 0, sempre igual);
+  o Crescer abre o som em ~2 s, com um pouco de vibrato. De origem não mexem em nada.
+- **Octaver**: experimentou-se a oitava acima guiada pela rede do Synth e ficou pior do que a que há; ver `docs/dsp/02-octaver.md`. Ganhou seis sons prontos.
+- **Sons prontos no Octaver, Phaser, Univibe, Chorus, Tremolo e Reverb** (pedido do utilizador, 31/12): 38, num menu na linha do nome (`sonsDoPedal`, `menuDosProntos`), que assim
+  não mexe no resto da gaveta. Um Phaser, Univibe, Chorus ou Tremolo novo entra já com o primeiro. Medidos com as gravações do utilizador: todos a menos de 2,5 dB da guitarra.
+- **Phaser e Univibe com Volume estável** (`phaser_estavel`, `univibe_estavel`, no mesmo menu; os sons prontos ligam-no). O `VolumeIgual` passou a ouvir os dois lados: só com o
+  meio, um pedal aberto parecia mais baixo e subia 1 a 3 dB. Com a Ressonância toda, o Phaser passa de +4,0 a +0,4 dB. Testes: `Testes/TesteProntos.h` (`--prontos`).
+
+## Novidades da v1.26 (lançada a 31/12/2026)
+
+- **Synth polifónico** (pedido do utilizador, 30/12: «quero um synth muito melhor do que este»). `OuvidoCordas`: uma rede de 17 442 pesos, treinada por nós
+  com o GuitarSet (CC BY 4.0; ver `treino/ouvido`), diz que notas soam, em acordes também: 94 % certas e 10 % a mais num guitarrista que nunca ouviu, ~41 ms.
+  `SintePoli`: até 8 vozes em estéreo e **46 sons em sete famílias** (pads, cordas, teclas, sinos, leads, metais e baixos; 2.º pedido, no mesmo dia: «muito mais sons e
+  muito melhores»). Cada som tem até duas camadas, com oscilador (serras, pulso, sync, FM, órgão, corda dedilhada, voz, sopro), filtro, dois envelopes e ondulação
+  próprios, e os efeitos dele (saturação, conjunto, chorus, phaser, altifalante rotativo, eco, espaço). A gaveta mostra as famílias à esquerda e os sons da escolhida à direita.
+  A altura fina vem da fase de um filtro por meio-tom (bends e vibrato). Gasta ~5 a 10 % de um núcleo, conforme o som, na máquina da sessão. O de antes fica («Polifónico» desligado):
+  os sons guardados não mudam, e um Synth novo entra já com o polifónico. Testes: `Testes/TesteSintePoli.h` (`--synth-poli`).
+- **O Synth adapta-se ao processador** (30/12): segue a Qualidade (Baixa ou Poupança: o mais leve; Média: a meio; Alta e Máxima: inteiro). Na Automática desce
+  primeiro ele, só nas notas que começam a seguir e sem recarregar nada; depois os modelos; e volta a subir com folga (`getSynthLeve`, `verificaCarga`). Num pad, de 5,9
+  para 4,4 % de um núcleo, com o mesmo volume. Antes disso, a rede ficou 32 % mais leve para todos, com os mesmos números (`camada`: quatro linhas ao mesmo tempo). O menu do
+  DSP mostra também o que o Synth gasta.
+- **Slicer** (30/12): seis sons prontos (`sonsSlicer`), cada um com o seu padrão de acentos; **Filtro** (o passo fechado desce um passa-baixo dos 18 kHz aos
+  220 Hz em vez de calar), **Balanço** (até à tercina) e **Volume estável** (`fx::VolumeIgual`, o mesmo do Auto-wah, mas pelas partes mais fortes: igualar a
+  média punha os ataques altos de mais). Antes, os padrões espaçados subiam 2,6 dB e o Crescendo descia 6. Tudo desligado de origem: os sons guardados
+  não mudam. Duas páginas no ecrã. Testes: `Testes/TesteSlicerSons.h` (`--slicer`).
+- **Compressor com Volume estável** (`comp_estavel`, `Estabiliza`): com as gravações do utilizador ia de -3 a +4 dB conforme se tocava. Desligado de origem.
+- **Outboard com Volume estável** (`outb1_estavel`, no menu da unidade; `VolumeIgual`, devagar para não desfazer a compressão, até 18 dB). Entra ligado numa
+  unidade vazia; nos sons guardados fica desligado.
+- **O peso de cada parte** (`getPartesDaCarga`): no menu do medidor do DSP, em média; o medidor continua a mostrar o pior bloco.
+- **Automática pelas falhas** (`verificaCarga`): três segundos com blocos fora de tempo, em dez, descem um degrau; antes só contava a média.
+- **CPU alto**: o aviso propõe baixar a qualidade um degrau (antes, só a poupança, que não mexe nos modelos).
+- **Qualidade** (pedido do utilizador, 30/12: «como num jogo se definem os gráficos»): uma escolha só, nas Opções e a tocar no medidor do DSP.
+  Automática (de origem), Baixa (1x, A2 Lite, poupança), Média (2x, Lite), Alta (2x, Full), Máxima (4x, Full), cada uma com o peso previsto dos modelos
+  carregados neste PC (`setQualidade`, `cargaDaQualidade`). Mudar só uma das peças no menu do amp dá «A minha». É do PC, não do preset.
+- **Motor NAM sem AVX2** (`NamWaveNetRapido.cpp`): os pesos ficam repetidos quatro vezes na memória, e sai uma instrução por peso: 8 a 9 % menos CPU nos A2 Full e A1 Standard, com o som igual amostra a amostra.
+- **Auto-wah com Volume estável** (`awah_estavel`; 30/12): o volume dos sons mudava 5 a 7 dB conforme se tocava. O pedal compara a energia do que entra e
+  do que sai, pesada como o ouvido (BS.1770, em 0,4 s), e iguala-as até 9 dB; o Volume conta a partir daí. Ligado nos seis sons prontos e desligado
+  de origem: os sons guardados não mudam. Testes: `Testes/TesteWahEstavel.h` (`BactoneTeste --wah`).
+- **Synth**: entre 118 e 175 Hz (onde a oitava de baixo também existe na guitarra) pede mais certeza logo a seguir à palhetada. No riff abafado do
+  utilizador a altura errada desceu de 8,8 para 5,2 % do tempo; o resto são oitavas que ficam mesmo a soar.
+
+## Novidades da v1.25 (lançada a 30/12/2026)
+
+- **Synth refeito** (30/12, «avança com o Synth»; medido com o solo e o riff do utilizador): a altura procura-se pela semelhança normalizada de McLeod
+  e Wyvill (2005) em vez do YIN, que logo a seguir à palhetada dava notas graves que não existiam; e com a nota apanhada uma leitura curta de 2 em 2 ms
+  acompanha-a (`acompanhaNota`). No solo dele a altura errada passou de 11,3 para 5,3 % do tempo, e o desvio no vibrato de 30 para 9 cents (p90).
+  Novos: **Sustentação** (`synth_sustain`), **Sub** (`synth_sub`), **Queda** do filtro (`synth_queda`) e seis **sons prontos** (`sonsSynth`); na gaveta,
+  quatro botões e o resto em «Mais». Os sons guardados só mudam no seguimento das notas. Testes: `Testes/TesteSynth.h` (`BactoneTeste --synth`).
+- **Arpeggiator** (30/12, «avança com o Arpejador»; medido com os acordes do utilizador): nos 0,8 s a seguir a um ataque analisa de 60 em 60 ms e uma
+  leitura bem mais segura entra à primeira; o baixo mais grave que chega depois substitui o do ataque (um Sol ficava G/B); um acorde a apagar-se já
+  não muda de nome (G5, Dsus2); e com poucas notas a soar duas vizinhas contam como uma (um bend dava «madd9»). A bancada dos acordes ficou igual
+  (131 e 103 em 153). Seis **sons prontos** (`sonsArp`: padrão, som, passos e nível) e a gaveta com quatro botões, mais duas páginas em «Mais».
+  Testes: `Testes/TesteArp.h` (`BactoneTeste --arp`).
+- **Sem picos de CPU** (30/12): a média escondia contas feitas todas no mesmo bloco. O `BactoneTeste --picos id=valor…` mostra-as (blocos de 64). O
+  Arpeggiator chegava a 59 % de um bloco: analisa agora a ~12 kHz e às fatias (`ChordDetector::comeca/avanca`). O Octaver, a 18 %: a voz da oitava
+  acima só trabalha quando se ouve, a procura dos saltos guarda as energias, a `VozDoAcorde` vai em cinco partes, e os dois usam uma FFT própria
+  (`Source/FftRapida.h`; a de reserva do JUCE é várias vezes mais lenta). O som é o mesmo (a −78 dB ou melhor).
+- **Outboard**: o Nível de cada unidade, no menu dela. **Compressor**: o Nível de origem passou de 5 para 5,5 (com guitarras a sério baixava até 3 dB).
+
+## Novidades da v1.24 (lançada a 30/12/2026)
 
 - **EQ gráfico exato** (30/12): as bandas vizinhas somavam-se, e dez faders a +6 dB davam +9,7. Com o **Exato** (`geq_exato`) os ganhos dos filtros
   calculam-se para a curva passar pelos faders: a influência de cada banda nas outras é uma matriz, invertida uma vez, mais umas voltas de acerto

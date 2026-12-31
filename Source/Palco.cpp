@@ -6212,7 +6212,7 @@ namespace
     if (key == "COMPRESSOR")   e = { "comp_on", { { "comp_modo", "Modo" }, { "comp_sustain", "Sustain" }, { "comp_level", "Nível" },
                                                                        { "comp_attack", "Ataque" }, { "comp_release", "Libertação" },
                                                                        { "comp_mix", "Mistura (em paralelo)" }, { "comp_filtro", "Filtro (graves)" },
-                                                                       { "comp_ratio", "Razão" }, { "comp_tom", "Tom" } } };
+                                                                       { "comp_ratio", "Razão" }, { "comp_tom", "Tom" }, { "comp_estavel", "Volume estável" } } };
     else if (key == "OCTAVER")      e = { "oct_on", { { "oct_mode", "Modo" }, { "oct_level", "Oitava abaixo" }, { "oct_up_mix", "Oitava acima" },
                                                                       { "oct_dry", "Direto" }, { "oct_ataque", "Ataque" }, { "oct_detune", "Desafinação" }, { "oct_nudge", "200 Hz Nudge" } } };
     else if (key == "FUZZ")         e = { "fuzz_on", { { "fuzz_drive", "Drive" }, { "fuzz_tone", "Tom" }, { "fuzz_level", "Nível" },
@@ -6245,16 +6245,17 @@ namespace
                                                                        { "awah_type", "Tipo" }, { "awah_dir", "Sentido" },
                                                                        { "awah_controlo", "Controlo" }, { "awah_range", "Alcance" },
                                                                        { "awah_cor", "Cor" }, { "awah_mix", "Mistura" },
-                                                                       { "awah_attack", "Ataque" }, { "awah_release", "Libertação" } } };
+                                                                       { "awah_attack", "Ataque" }, { "awah_release", "Libertação" }, { "awah_estavel", "Volume estável" } } };
     else if (key == "PITCH")        e = { "pitch_on", { { "pitch_semi", "Semitons" }, { "pitch_cents", "Afinação fina (cents)" },
                                                                         { "pitch_mix", "Mistura" }, { "pitch_v2", "2.ª voz" }, { "pitch_semi2", "Semitons (2.ª voz)" } } };
     else if (key == "FLANGER")      e = { "flanger_on", { { "flanger_sync", "Sincronia (lento: jato)" }, { "flanger_rate", "Velocidade (livre)" },
                                                                           { "flanger_depth", "Profundidade" }, { "flanger_fb", "Realimentação" },
                                                                           { "flanger_delay", "Atraso" }, { "flanger_mix", "Mistura" } } };
-    else if (key == "SLICER")       e = { "slicer_on", { { "slicer_div", "Divisão" }, { "slicer_pattern", "Padrão" },
-                                                                         { "slicer_depth", "Profundidade" }, { "slicer_smooth", "Suavidade" },
-                                                                         { "slicer_forma", "Forma" }, { "slicer_estereo", "Estéreo" }, { "slicer_duty", "Duração" },
-                                                                         { "slicer_ao_tocar", "Recomeça ao tocar" }, { "slicer_meu", "Meu padrão" } } };
+    else if (key == "SLICER")       e = { "slicer_on", { { "slicer_div", "Divisão" }, { "slicer_depth", "Profundidade" },   // (v1.26: a 1.ª página são os quatro primeiros)
+                                                                         { "slicer_filtro", "Filtro" }, { "slicer_balanco", "Balanço" },
+                                                                         { "slicer_pattern", "Padrão" }, { "slicer_forma", "Forma" }, { "slicer_smooth", "Suavidade" },
+                                                                         { "slicer_duty", "Duração" }, { "slicer_estereo", "Estéreo" },
+                                                                         { "slicer_ao_tocar", "Recomeça ao tocar" }, { "slicer_estavel", "Volume estável" }, { "slicer_meu", "Meu padrão" } } };
     else if (key == "PARAM EQ")
     {
         e = { "peq_on", { // (v1.23) Três páginas: os ganhos ao lado da curva; onde fica cada coisa; e o que mexe em tudo.
@@ -6285,18 +6286,21 @@ namespace
                                                                          { "reverb_mod", "Modulação" }, { "reverb_graves", "Graves" } } };
     else if (key == "CHORUS")       e = { "chorus_on", { { "chorus_modo", "Modo" }, { "chorus_sync", "Sincronia" }, { "chorus_rate", "Velocidade (livre)" }, { "chorus_depth", "Profundidade" },
                                                                          { "chorus_cor", "Cor" }, { "chorus_lowcut", "Corte de graves" }, { "chorus_mix", "Mistura" } } };
-    else if (key == "SINTETIZADOR") e = { "synth_on", { { "synth_wave", "Onda" }, { "synth_pos", "Posição" },
-                                                                        { "synth_mix", "Mistura" }, { "synth_filter", "Filtro" },
-                                                                        { "synth_reso", "Ressonância" }, { "synth_env", "Envelope" },
-                                                                        { "synth_attack", "Ataque" }, { "synth_detune", "Desafinação" }, { "synth_polos", "24 dB" } } };
-    else if (key == "ARPEJO")       e = { "arp_on", { { "arp_pattern", "Padrão" }, { "arp_division", "Divisão" },
-                                                                      { "arp_sync", "Tempo da DAW" }, { "arp_seguir", "Seguir" },
-                                                                      { "arp_swing", "Swing" }, { "arp_gate", "Duração" },
-                                                                      { "arp_wave", "Som" }, { "arp_tone", "Tom" }, { "arp_level", "Nível" },
-                                                                      { "arp_mix", "Mistura" }, { "arp_voz", "Notas" },
-                                                                      { "arp_oitavas", "Oitavas" }, { "arp_passos", "Passos" },
+    else if (key == "SINTETIZADOR") e = { "synth_on", { { "synth_mix", "Mistura" },   // (v1.26: a 1.ª página são os quatro primeiros que o motor de agora tem)
+                                                                        { "synth_brilho", "Brilho" }, { "synth_espaco", "Espaço" },
+                                                                        { "synth_filter", "Filtro" }, { "synth_env", "Envelope" }, { "synth_sustain", "Sustentação" },
+                                                                        { "synth_wave", "Onda" }, { "synth_pos", "Posição" }, { "synth_reso", "Ressonância" },
+                                                                        { "synth_attack", "Ataque" }, { "synth_larga", "Largada" }, { "synth_oitava", "Oitava" }, { "synth_toque", "Toque" }, { "synth_cresce", "Crescer" },
+                                                                        { "synth_queda", "Queda" }, { "synth_sub", "Sub" },
+                                                                        { "synth_detune", "Desafinação" }, { "synth_polos", "24 dB" }, { "synth_novo", "Polifónico" } } };
+    else if (key == "ARPEJO")       e = { "arp_on", { { "arp_division", "Divisão" }, { "arp_oitavas", "Oitavas" },   // (v1.25: a 1.ª página são os quatro primeiros)
+                                                                      { "arp_tone", "Tom" }, { "arp_mix", "Mistura" },
+                                                                      { "arp_pattern", "Padrão" }, { "arp_wave", "Som" }, { "arp_passos", "Passos" },
+                                                                      { "arp_gate", "Duração" }, { "arp_swing", "Swing" }, { "arp_voz", "Notas" },
+                                                                      { "arp_humano", "Humanizar" }, { "arp_level", "Nível" },
                                                                       { "arp_chance", "Chance" }, { "arp_eu_hits", "Euclidiano" },
-                                                                      { "arp_eu_rodar", "Rodar" }, { "arp_humano", "Humanizar" }, { "arp_attacks", "Ataques" },
+                                                                      { "arp_eu_rodar", "Rodar" }, { "arp_attacks", "Ataques" },
+                                                                      { "arp_sync", "Tempo da DAW" }, { "arp_seguir", "Seguir" },
                                                                       { "arp_pos", "Posição" } } };
     else if (key == "CLEAN" || key == "CRUNCH" || key == "LEAD")
         e = { nullptr, { { "gain", "Drive" }, { "bass", "Graves" }, { "mid", "Médios" }, { "treble", "Agudos" },
@@ -6625,6 +6629,8 @@ void PainelPropriedades::mostra (const juce::String& novo)
     barraWah.reset();
     curvaViva.reset();
     paginaArp.reset();
+    somDoArp.reset();
+    prontos.reset();
     visorNam.reset();
     ruido = {};
     if (id == "ARPEJO")
@@ -6647,16 +6653,16 @@ void PainelPropriedades::mostra (const juce::String& novo)
         curvaViva = std::make_unique<CurvaViva> (proc);
         addAndMakeVisible (*curvaViva);
     }
-    if (id == "ARPEJO" || id == "DELAY" || id == "REVERB" || id == "AUTO-WAH" || id == "PARAM EQ")
+    if (id == "ARPEJO" || id == "DELAY" || id == "REVERB" || id == "AUTO-WAH" || id == "PARAM EQ" || id == "SINTETIZADOR" || id == "SLICER")
     {
         // (v1.22: também o Delay) Se os botões não chegam aos 44 px, vão a duas páginas e este botão troca de uma para a outra.
         paginaArp = std::make_unique<PilulaTexto> (juce::String::fromUTF8 ("MAIS ›"));
         paginaArp->botao = true;
-        paginaArp->setComponentID (id == "DELAY" ? "delay_pagina:" : id == "REVERB" ? "reverb_pagina:" : id == "AUTO-WAH" ? "awah_pagina:" : id == "PARAM EQ" ? "peq_pagina:" : "arp_pagina:");
+        paginaArp->setComponentID (id == "DELAY" ? "delay_pagina:" : id == "REVERB" ? "reverb_pagina:" : id == "AUTO-WAH" ? "awah_pagina:" : id == "SINTETIZADOR" ? "synth_pagina:" : id == "SLICER" ? "slicer_pagina:" : id == "PARAM EQ" ? "peq_pagina:" : "arp_pagina:");
         paginaArp->onClick = [this]
         {
-            auto& vista = id == "DELAY" ? paginaDelayVista : id == "REVERB" ? paginaReverbVista : id == "AUTO-WAH" ? paginaWahVista : id == "PARAM EQ" ? paginaEqVista : paginaArpVista;
-            vista = (vista + 1) % (id == "PARAM EQ" ? 3 : 2);
+            auto& vista = id == "DELAY" ? paginaDelayVista : id == "REVERB" ? paginaReverbVista : id == "AUTO-WAH" ? paginaWahVista : id == "SINTETIZADOR" ? paginaSynthVista : id == "SLICER" ? paginaSlicerVista : id == "PARAM EQ" ? paginaEqVista : paginaArpVista;
+            vista = (vista + 1) % (id == "PARAM EQ" || id == "ARPEJO" ? 3 : 2);
             resized();
             repaint();
         };
@@ -6676,7 +6682,9 @@ void PainelPropriedades::mostra (const juce::String& novo)
         auto* par = param (pid.toRawUTF8());
         if (par == nullptr || feitos.contains (pid) || pid == onParam || (id == "PEDAL NAM" && ! mostraNoPedalNam (pid))
             || (pid == "reverb_tensao" && ! reverbNoModo (3)) || (pid == "reverb_oitava" && ! reverbNoModo (5)) || ((pid == "chorus_cor" || pid == "chorus_lowcut") && ! chorusLargo())
-            || (pid == "reverb_bal" && ! reverbComDois()))   // (v1.12) o Equilíbrio só com um 2.º modo
+            || (pid == "reverb_bal" && ! reverbComDois())
+            || (pid == "arp_wave" && proc.somDoArpejo() >= 0)   // (v1.27) com um som do Synth, a onda não conta
+            || (id == "SINTETIZADOR" && ! synthMostra (pid)))   // (v1.12) o Equilíbrio só com um 2.º modo
             return;
         feitos.add (pid);
         if (dynamic_cast<juce::AudioParameterBool*> (par) != nullptr)
@@ -6688,6 +6696,11 @@ void PainelPropriedades::mostra (const juce::String& novo)
             b->setComponentID (pid);
             b->onClick = [this, pid]
             {
+                if (pid == "synth_novo" && proc.somPoliAgora() < 0)   // (v1.26) entra já com um som pronto
+                {
+                    proc.aplicaSomPoli ((int) proc.params.getRawParameterValue ("synth_som")->load());
+                    return;
+                }
                 if (auto* q = proc.params.getParameter (pid))
                 {
                     q->beginChangeGesture();
@@ -6701,13 +6714,13 @@ void PainelPropriedades::mostra (const juce::String& novo)
         }
         // A primeira lista curta em pílulas (a voz); as outras são seletores rotativos (cabem).
         // (v0.91: o modo e os díodos do Overdrive têm mais posições, mas continuam nos seletores)
-        if ((eVoz (par) || pid == "arp_pattern" || pid == "od_voice") && id != "LOOPER" && id != "AUTO-WAH" && vozParam.isEmpty())
+        if ((eVoz (par) || pid == "od_voice") && id != "ARPEJO" && id != "LOOPER" && id != "AUTO-WAH" && id != "SINTETIZADOR" && id != "SLICER" && vozParam.isEmpty())
         {
             vozParam = pid;
             return;
         }
         // (13/12/2026, pedido do utilizador) A 2.ª lista curta num seletor como o do modo, e não num botão.
-        if ((eVoz (par) || pid == "od_diode") && id != "LOOPER" && id != "AUTO-WAH" && id != "EQ" && id != "ARPEJO" && seletor2Param.isEmpty()
+        if ((eVoz (par) || pid == "od_diode") && id != "LOOPER" && id != "AUTO-WAH" && id != "SINTETIZADOR" && id != "EQ" && id != "ARPEJO" && id != "SLICER" && seletor2Param.isEmpty()
             && dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (vozParam)) != nullptr)
         {
             seletor2Param = pid;
@@ -6717,6 +6730,8 @@ void PainelPropriedades::mostra (const juce::String& novo)
         k->fader = id == "EQ";   // (v0.85) as bandas do EQ são faders de consola
         k->onRightClick = midiMenu;
         k->setTooltip (ajuda::parametro (pid));
+        if (pid == "slicer_pattern")   // escolher um padrão feito sai do «Meu padrão»
+            k->onChange = [this] { escreveParam ("slicer_meu", 0.0f); };
         addAndMakeVisible (*k);
         knobs.push_back (std::move (k));
     };
@@ -6759,7 +6774,7 @@ void PainelPropriedades::mostra (const juce::String& novo)
             // (v1.08) O Som, o Tom e os Ataques do arpejador também: sem «Todos os ajustes ›» não se chegava a eles.
             if (id == "ARPEJO" && juce::String (item.paramId) == "arp_pos")
                 continue;   // (tem botão próprio)
-            if (comDesenho && ! naCara.contains (item.paramId))
+            if (comDesenho && ! naCara.contains (item.paramId) && juce::String (item.paramId) != "comp_estavel")   // (não está na cara do pedal desenhado)
             {
                 // (fora da cara só passa a voz, a primeira lista curta: a Sincronia do delay...)
                 auto* par = param (item.paramId);
@@ -7122,6 +7137,95 @@ void PainelPropriedades::refazVozes()
         seletor->onEscolhe = [this] (int i) { proc.aplicaSomEq (i); };
         addAndMakeVisible (*seletor);
     }
+    if (id == "ARPEJO" && ! compacto)   // (v1.25) os sons prontos; o padrão está em «MAIS ›»
+    {
+        seletor = std::make_unique<SeletorRotativo>();
+        for (const auto& som : BactoneProcessor::sonsArp())
+            seletor->nomes.add (som.nome);
+        seletor->escolhido = proc.somArpAgora();
+        seletor->onEscolhe = [this] (int i) { proc.aplicaSomArp (i); };
+        addAndMakeVisible (*seletor);
+        arpEraClassico = proc.somDoArpejo() < 0;
+        somDoArp = std::make_unique<PilulaTexto> (nomeDoSomArp());
+        somDoArp->botao = true;
+        somDoArp->traduzido = true;
+        somDoArp->setComponentID ("arp_som:");
+        somDoArp->onClick = [this]
+        {
+            juce::Component::SafePointer<PainelPropriedades> eu (this);
+            auto m = menuDoSomArp();
+            m.setLookAndFeel (aspetoDosMenus (*this));
+            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (somDoArp.get()), [eu] (int r)
+            {
+                if (eu != nullptr && r > 0)
+                    eu->escolheSomArp (r);
+            });
+        };
+        addAndMakeVisible (*somDoArp);
+    }
+    if (id == "SINTETIZADOR" && ! compacto)   // (v1.25) também com sons prontos; a onda e o resto em «MAIS ›»
+    {
+        seletor = std::make_unique<SeletorRotativo>();
+        const bool novo = proc.params.getRawParameterValue ("synth_novo")->load() > 0.5f;
+        if (novo)
+        {
+            // (v1.26) O polifónico: à esquerda as famílias, à direita os sons da escolhida. Mudar de família põe o primeiro dela.
+            using Poli = synth::SintePoli;
+            synthFamilia = Poli::categoriaDoSom (proc.somPoliAgora());
+            for (int c = 0; c < Poli::numCategorias; ++c)
+                seletor->nomes.add (juce::String::fromUTF8 (Poli::nomeDaCategoria (c)));
+            seletor->escolhido = synthFamilia;
+            auto daFamilia = [] (int familia) { std::vector<int> r; for (int i = 0; i < Poli::numSons(); ++i) if (Poli::categoriaDoSom (i) == familia) r.push_back (i); return r; };
+            seletor->onEscolhe = [this, daFamilia] (int c)
+            {
+                if (const auto sons = daFamilia (c); ! sons.empty() && c != synthFamilia)
+                    proc.aplicaSomPoli (sons.front());
+            };
+            synthSons = daFamilia (synthFamilia);
+            seletor2 = std::make_unique<SeletorRotativo>();
+            for (int i : synthSons)
+                seletor2->nomes.add (BactoneProcessor::sonsPoliNomes[i]);
+            seletor2->escolhido = (int) (std::find (synthSons.begin(), synthSons.end(), proc.somPoliAgora()) - synthSons.begin());
+            seletor2->onEscolhe = [this] (int i) { if (i >= 0 && i < (int) synthSons.size()) proc.aplicaSomPoli (synthSons[(size_t) i]); };
+            addAndMakeVisible (*seletor2);
+        }
+        else
+        {
+            for (const auto& som : BactoneProcessor::sonsSynth())
+                seletor->nomes.add (som.nome);
+            seletor->escolhido = proc.somSynthAgora();
+            seletor->onEscolhe = [this] (int i) { proc.aplicaSomSynth (i); };
+        }
+        addAndMakeVisible (*seletor);
+    }
+    if (id == "SLICER" && ! compacto)   // (v1.26) o mesmo; os padrões feitos estão em «MAIS ›»
+    {
+        seletor = std::make_unique<SeletorRotativo>();
+        for (const auto& som : BactoneProcessor::sonsSlicer())
+            seletor->nomes.add (som.nome);
+        seletor->escolhido = proc.somSlicerAgora();
+        seletor->onEscolhe = [this] (int i) { proc.aplicaSomSlicer (i); };
+        addAndMakeVisible (*seletor);
+    }
+    if (! compacto && ! BactoneProcessor::sonsDoPedal (id).empty())
+    {
+        prontos = std::make_unique<PilulaTexto> (nomeDoPronto());
+        prontos->botao = true;
+        prontos->traduzido = true;
+        prontos->setComponentID ("prontos:");
+        prontos->onClick = [this]
+        {
+            juce::Component::SafePointer<PainelPropriedades> eu (this);
+            auto m = menuDosProntos();
+            m.setLookAndFeel (aspetoDosMenus (*this));
+            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (prontos.get()), [eu] (int r)
+            {
+                if (eu != nullptr && r > 0)
+                    eu->escolhePronto (r);
+            });
+        };
+        addAndMakeVisible (*prontos);
+    }
     if (id == "AUTO-WAH" && ! compacto)
     {
         seletor = std::make_unique<SeletorRotativo>();
@@ -7191,6 +7295,14 @@ std::vector<AmpKnob*> PainelPropriedades::getKnobs() const
     return l;
 }
 
+bool PainelPropriedades::synthMostra (const juce::String& pid) const
+{
+    // Os botões que cada motor do Synth usa.
+    static const juce::StringArray soDoNovo { "synth_brilho", "synth_espaco", "synth_larga", "synth_oitava", "synth_toque", "synth_cresce" },
+                                   soDoAntigo { "synth_filter", "synth_env", "synth_wave", "synth_reso", "synth_queda", "synth_sub", "synth_detune", "synth_polos" };
+    return ! (proc.params.getRawParameterValue ("synth_novo")->load() > 0.5f ? soDoAntigo : soDoNovo).contains (pid);
+}
+
 void PainelPropriedades::refresh (const juce::String& learningId, const juce::StringArray& learnedIds)
 {
     if (id.isEmpty())
@@ -7200,6 +7312,24 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
     {
         mostra (id);
         return;
+    }
+    if (id == "SINTETIZADOR" && getKnobIds().contains ("synth_brilho") != (proc.params.getRawParameterValue ("synth_novo")->load() > 0.5f))
+    {
+        mostra (id);   // o outro motor tem outros botões
+        return;
+    }
+    if (const int som = id == "SINTETIZADOR" ? proc.somPoliAgora() : -1; som >= 0 && seletor2 != nullptr)
+    {
+        if (synth::SintePoli::categoriaDoSom (som) != synthFamilia)
+        {
+            mostra (id);   // outra família, outros sons
+            return;
+        }
+        if (const int qual = (int) (std::find (synthSons.begin(), synthSons.end(), som) - synthSons.begin()); seletor2->escolhido != qual)
+        {
+            seletor2->escolhido = qual;
+            seletor2->repaint();
+        }
     }
     if (id == "REVERB")
         if (const auto ids = getKnobIds(); ids.contains ("reverb_tensao") != reverbNoModo (3) || ids.contains ("reverb_oitava") != reverbNoModo (5)
@@ -7465,6 +7595,31 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
             seletor->repaint();
         }
     }
+    if (prontos != nullptr)
+        if (const auto nome = nomeDoPronto(); nome != prontos->texto)
+        {
+            prontos->texto = nome;
+            prontos->repaint();
+        }
+    if (id == "ARPEJO" && somDoArp != nullptr)
+    {
+        if (arpEraClassico != (proc.somDoArpejo() < 0))
+        {
+            mostra (id);   // com um som do Synth não há a onda, e ao contrário
+            return;
+        }
+        if (const auto nome = nomeDoSomArp(); nome != somDoArp->texto)
+        {
+            somDoArp->texto = nome;
+            somDoArp->repaint();
+        }
+    }
+    if ((id == "SINTETIZADOR" || id == "ARPEJO" || id == "SLICER") && seletor != nullptr)
+        if (const int som = id == "SLICER" ? proc.somSlicerAgora() : id == "ARPEJO" ? proc.somArpAgora() : proc.somPoliAgora() >= 0 ? synthFamilia : proc.somSynthAgora(); seletor->escolhido != som)
+        {
+            seletor->escolhido = som;
+            seletor->repaint();
+        }
     if (barraWah != nullptr)
     {
         barraWah->refresh();
@@ -7476,6 +7631,77 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
     }
     if (id == "LOOPER")
         refrescaLooper (learningId, learnedIds);
+}
+
+namespace { void juntaInterruptor (juce::PopupMenu& menu, int id, const juce::String& texto, bool ligado); }
+
+juce::String PainelPropriedades::nomeDoPronto() const
+{
+    const int som = proc.somDoPedalAgora (id);
+    return (som >= 0 ? N (BactoneProcessor::sonsDoPedal (id)[(size_t) som].nome) : N ("Sons prontos")) + juce::String::fromUTF8 (" ›");
+}
+
+juce::PopupMenu PainelPropriedades::menuDosProntos() const
+{
+    juce::PopupMenu m;
+    const auto& sons = BactoneProcessor::sonsDoPedal (id);
+    const int agora = proc.somDoPedalAgora (id);
+    for (int i = 0; i < (int) sons.size(); ++i)
+        m.addItem (100 + i, N (sons[(size_t) i].nome), true, i == agora);
+    if (const char* estavel = BactoneProcessor::estavelDoPedal (id))
+    {
+        m.addSeparator();
+        juntaInterruptor (m, 1, N ("Volume estável"), proc.params.getRawParameterValue (estavel)->load() > 0.5f);
+    }
+    return m;
+}
+
+void PainelPropriedades::escolhePronto (int qual)
+{
+    if (qual >= 100)
+        proc.aplicaSomDoPedal (id, qual - 100);
+    else if (const char* estavel = BactoneProcessor::estavelDoPedal (id); estavel != nullptr && qual == 1)
+        escreveParam (estavel, proc.params.getRawParameterValue (estavel)->load() > 0.5f ? 0.0f : 1.0f);
+}
+
+juce::String PainelPropriedades::nomeDoSomArp() const
+{
+    const int som = proc.somDoArpejo();
+    const auto nome = som >= 0 ? N (BactoneProcessor::sonsPoliNomes[som]) : proc.params.getParameter ("arp_wave")->getCurrentValueAsText();
+    return N ("Som") + ": " + nome + juce::String::fromUTF8 (" ›");
+}
+
+juce::PopupMenu PainelPropriedades::menuDoSomArp() const
+{
+    using Poli = synth::SintePoli;
+    juce::PopupMenu m;
+    const int agora = proc.somDoArpejo();
+    for (int c = 0; c < Poli::numCategorias; ++c)
+    {
+        juce::PopupMenu familia;
+        for (int i = 0; i < Poli::numSons(); ++i)
+            if (Poli::categoriaDoSom (i) == c)
+                familia.addItem (100 + i, N (BactoneProcessor::sonsPoliNomes[i]), true, i == agora);
+        m.addSubMenu (N (juce::String::fromUTF8 (Poli::nomeDaCategoria (c))), familia, true, nullptr, agora >= 0 && Poli::categoriaDoSom (agora) == c);
+    }
+    // Os oito de antes, para quem gostava deles.
+    if (auto* onda = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter ("arp_wave")))
+    {
+        juce::PopupMenu antigos;
+        for (int i = 0; i < onda->choices.size(); ++i)
+            antigos.addItem (10 + i, N (onda->choices[i]), true, agora < 0 && onda->getIndex() == i);
+        m.addSeparator();
+        m.addSubMenu (N (juce::String::fromUTF8 ("Clássicos")), antigos, true, nullptr, agora < 0);
+    }
+    return m;
+}
+
+void PainelPropriedades::escolheSomArp (int qual)
+{
+    if (qual >= 100)
+        proc.escolheSomDoArpejo (qual - 100);
+    else if (qual >= 10)
+        proc.escolheSomDoArpejo (-1, qual - 10);
 }
 
 void PainelPropriedades::escreveParam (const char* pid, float valor)
@@ -7670,8 +7896,14 @@ void PainelPropriedades::resized()
         // para os botões não ficarem pequenos na janela pequena.
         if (knobs.size() >= 10 && seletor == nullptr && seletor2 == nullptr && visorNam == nullptr && acoes.empty())
             divisoria = juce::jmin (divisoria, juce::jmax (precisa, juce::roundToInt (170.0f * k)));
+        // (v1.27) O Delay num ecrã largo: a coluna alarga enquanto sobrarem 66 px para cada botão (as letras da sincronia ficavam minúsculas).
+        if (seletor2 != nullptr && seletoresEmpilhados())
+            divisoria = juce::jmax (divisoria, juce::jmin (juce::roundToInt (450.0f * k), r.getWidth() - 66 * (int) knobs.size()));
+        // (v1.27) O arpejador: doze arpejos prontos em três colunas, e o som na linha do nome.
+        if (id == "ARPEJO")
+            divisoria = juce::jmax (divisoria, juce::jmin (juce::roundToInt (520.0f * k), juce::roundToInt ((float) r.getWidth() * 0.44f)));
         // (v1.12) Uma 2.ª lista comprida (os doze padrões do Slicer) com poucos botões: a coluna vai até mais de metade.
-        if (seletor2 != nullptr && seletor2->nomes.size() >= 8 && knobs.size() <= 5)
+        if (seletor2 != nullptr && ((seletor2->nomes.size() >= 8 && knobs.size() <= 5) || id == "SINTETIZADOR"))
             divisoria = juce::jmax (divisoria, juce::jmin (juce::roundToInt (660.0f * k), juce::roundToInt ((float) r.getWidth() * 0.56f)));
     }
     int direitaDoNome = divisoria - x0;
@@ -7695,6 +7927,12 @@ void PainelPropriedades::resized()
                 b->setBounds (x, y, w, hBotao);
                 x += w + juce::roundToInt (14.0f * k);
             }
+    }
+    if (prontos != nullptr)
+    {
+        prontos->px = 12.0f * k;
+        const int x = ligar.getRight() + juce::roundToInt (12.0f * k);
+        prontos->setBounds (x, ligar.getY(), juce::jmin (divisoria - x0 - x, juce::roundToInt (200.0f * k)), hBotao);
     }
     // As vozes (ou as ações da coluna e do Looper), a partir de 96 px, em linhas de 316.
     const int hVoz = juce::roundToInt (28.0f * k);
@@ -7749,7 +7987,9 @@ void PainelPropriedades::resized()
         // (v0.72) O seletor rotativo por baixo do nome; os interruptores (o HOLD) como botões à direita dele.
         seletor->k = k;
         int wBotoes = 0;
-        if (id != "LOOPER")
+        // (v1.26) Com as duas listas do Synth, o «Polifónico» vai para a linha do nome.
+        const bool acaoEmCima = id == "SINTETIZADOR" && seletor2 != nullptr;
+        if (id != "LOOPER" && ! acaoEmCima)
             for (auto& b : acoes)
             {
                 b->botao = true;
@@ -7763,8 +8003,14 @@ void PainelPropriedades::resized()
             // (v1.23) O modo numa fila, por baixo quanto comprime agora, e o Igualar volume no fundo.
             seletor->setBounds (x0, juce::roundToInt (54.0f * k), largura, juce::roundToInt (44.0f * k));
             reducaoArea = { x0, juce::roundToInt (102.0f * k), largura, juce::roundToInt (36.0f * k) };
+            // (v1.26: com o Volume estável, os dois lado a lado)
+            const int gapC = juce::roundToInt (8.0f * k), wC = juce::jmin (wBotoes, (largura - gapC * ((int) acoes.size() - 1)) / juce::jmax (1, (int) acoes.size()));
+            int xC = x0;
             for (auto& b : acoes)
-                b->setBounds (x0, juce::roundToInt (146.0f * k), wBotoes, juce::roundToInt (28.0f * k));
+            {
+                b->setBounds (xC, juce::roundToInt (146.0f * k), wC, juce::roundToInt (28.0f * k));
+                xC += wC + gapC;
+            }
         }
         const int hS = r.getHeight() - yS - juce::roundToInt (10.0f * k);
         const int wLivre = juce::jmax (40, largura - (wBotoes > 0 ? wBotoes + juce::roundToInt (8.0f * k) : 0));
@@ -7784,14 +8030,28 @@ void PainelPropriedades::resized()
             seletor2->k = k;
             // (v1.10) As divisões são mais e precisam de mais lugar: quase dois terços.
             const int gapS = juce::roundToInt (10.0f * k);
-            const float parte = ! seletor->ordem.empty() ? 0.62f : ! seletor2->ordem.empty() ? 0.38f : seletor2->nomes.size() >= 8 ? 0.3f : 0.5f;
+            const float parte = ! seletor->ordem.empty() ? 0.62f : ! seletor2->ordem.empty() ? 0.38f : seletor2->nomes.size() >= 8 || id == "SINTETIZADOR" ? 0.3f : 0.5f;
             const int wS = juce::roundToInt ((float) (wLivre - gapS) * parte);
             seletor->setBounds (x0, yS, wS, hS);
             seletor2->setBounds (x0 + wS + gapS, yS, wLivre - gapS - wS, hS);
         }
         else
             seletor->setBounds (x0, yS, wLivre, hS);
-        if (id != "LOOPER" && id != "COMPRESSOR")
+        if (somDoArp != nullptr)
+        {
+            somDoArp->px = 12.0f * k;
+            const int x = ligar.getRight() + juce::roundToInt (12.0f * k);
+            somDoArp->setBounds (x, ligar.getY(), divisoria - x0 - x, hBotao);
+        }
+        if (acaoEmCima)
+            for (auto& b : acoes)
+            {
+                b->botao = true;
+                b->px = 12.0f * k;
+                const int w = b->larguraPara() + juce::roundToInt (18.0f * k);
+                b->setBounds (divisoria - x0 - w, ligar.getY(), w, hBotao);
+            }
+        else if (id != "LOOPER" && id != "COMPRESSOR")
         {
             // (v0.93) Só os botões à vista contam, e encolhem para caberem na altura do painel.
             const int gapB = juce::roundToInt (8.0f * k);
@@ -7958,22 +8218,22 @@ void PainelPropriedades::resized()
             vistos.push_back (kn.get());
         if (paginaArp != nullptr)
         {
-            const bool cabem = id != "AUTO-WAH" && id != "PARAM EQ" && (float) a.getWidth() / (float) knobs.size() - 22.0f >= 44.0f;
+            const bool cabem = id != "ARPEJO" && id != "AUTO-WAH" && id != "SINTETIZADOR" && id != "SLICER" && id != "PARAM EQ" && (float) a.getWidth() / (float) knobs.size() - 22.0f >= 44.0f;
             // (v1.22) No Delay a 1.ª página são os nove de sempre; na 2.ª, a Modulação e a 2.ª cabeça.
-            const size_t primeiros = id == "DELAY" ? 9 : id == "AUTO-WAH" ? 4 : 8;
-            const int vista = id == "DELAY" ? paginaDelayVista : id == "REVERB" ? paginaReverbVista : id == "AUTO-WAH" ? paginaWahVista : id == "PARAM EQ" ? paginaEqVista : paginaArpVista;
+            const size_t primeiros = id == "DELAY" ? 9 : id == "AUTO-WAH" || id == "SINTETIZADOR" || id == "SLICER" ? 4 : 8;
+            const int vista = id == "DELAY" ? paginaDelayVista : id == "REVERB" ? paginaReverbVista : id == "AUTO-WAH" ? paginaWahVista : id == "SINTETIZADOR" ? paginaSynthVista : id == "SLICER" ? paginaSlicerVista : id == "PARAM EQ" ? paginaEqVista : paginaArpVista;
             paginaArp->setVisible (! cabem);
             if (! cabem && knobs.size() > primeiros)
             {
                 vistos.clear();
                 for (size_t i = 0; i < knobs.size(); ++i)
                 {
-                    const bool nesta = id == "PARAM EQ" ? (i < 4 ? 0 : i < 12 ? 1 : 2) == vista : vista == 0 ? i < primeiros : i >= primeiros;
+                    const bool nesta = id == "PARAM EQ" || id == "ARPEJO" ? (i < 4 ? 0 : i < 12 ? 1 : 2) == vista : vista == 0 ? i < primeiros : i >= primeiros;
                     knobs[i]->setVisible (nesta);
                     if (nesta)
                         vistos.push_back (knobs[i].get());
                 }
-                paginaArp->texto = juce::String::fromUTF8 (vista == 0 || (id == "PARAM EQ" && vista == 1) ? "MAIS ›" : "‹ VOLTAR");
+                paginaArp->texto = juce::String::fromUTF8 (vista == 0 || ((id == "PARAM EQ" || id == "ARPEJO") && vista == 1) ? "MAIS ›" : "‹ VOLTAR");
                 paginaArp->px = 12.0f * k;
                 const int wP = paginaArp->larguraPara() + juce::roundToInt (12.0f * k);
                 if (passosArp != nullptr)
@@ -7982,6 +8242,13 @@ void PainelPropriedades::resized()
                     paginaArp->setBounds (faixa.removeFromRight (wP).withSizeKeepingCentre (wP, juce::roundToInt (28.0f * k)));
                     faixa.removeFromRight (juce::roundToInt (8.0f * k));
                     passosArp->setBounds (faixa);
+                }
+                else if (passosSlicer != nullptr)
+                {
+                    auto faixa = passosSlicer->getBounds();
+                    paginaArp->setBounds (faixa.removeFromRight (wP).withSizeKeepingCentre (wP, juce::roundToInt (28.0f * k)));
+                    faixa.removeFromRight (juce::roundToInt (8.0f * k));
+                    passosSlicer->setBounds (faixa);
                 }
                 else   // (o Delay: no canto de cima, à direita, por cima dos botões)
                     paginaArp->setBounds (direita.getRight() - wP, juce::roundToInt (5.0f * k), wP, juce::roundToInt (26.0f * k));
@@ -9925,6 +10192,8 @@ void StageView::mouseUp (const juce::MouseEvent& e)
 {
     if (patchNome.contains (e.getPosition()))
         abreListaDoPalco();
+    else if (cpuArea.contains (e.getPosition()) && ! concert)   // (v1.26) no Live mode não se muda nada
+        showMenu (menuDaQualidade(), nullptr);
 }
 
 juce::String StageView::getTooltip()
@@ -9932,7 +10201,7 @@ juce::String StageView::getTooltip()
     if (! cpuArea.contains (getMouseXYRelative()))
         return {};
     return T ("Carga do áudio: quanto do tempo de cada bloco de áudio se gasta a processar (o pior bloco do último meio segundo). "
-              "Não é o CPU do Gestor de Tarefas, que é a média de todos os núcleos. A 100 % ouvem-se estalidos.");
+              "Não é o CPU do Gestor de Tarefas, que é a média de todos os núcleos. A 100 % ouvem-se estalidos. Toca aqui para escolher a qualidade.");
 }
 
 void StageView::paintOverChildren (juce::Graphics& g)
@@ -10572,6 +10841,14 @@ bool StageView::poePedal (const juce::String& id)
         quantos += proc.estaNaFila (outro) ? 1 : 0;
     if (quantos >= BactoneProcessor::lugaresDaFila (fila))
         return false;
+    if (id == "ARPEJO" && proc.arpDeOrigem())
+        proc.aplicaSomArp (0);
+    if (id == "SINTETIZADOR" && proc.synthDeOrigem())
+        proc.aplicaSomPoli (0);   // (v1.26) entra no polifónico, no Vapor
+    if (id == "SLICER" && proc.slicerDeOrigem())
+        proc.aplicaSomSlicer (0);
+    if (id != "REVERB" && proc.pedalDeOrigem (id))   // (v1.27)
+        proc.aplicaSomDoPedal (id, 0);
     if (id == "AUTO-WAH" && proc.wahDeOrigem())   // (v1.23) entra logo com um som que se use
         proc.aplicaSomWah (0);
     proc.setNaFila (id, true);
@@ -10878,6 +11155,72 @@ namespace
         item.shortcutKeyDescription = interruptor (ligado);
         menu.addItem (std::move (item));
     }
+
+    // (v1.26) As qualidades, cada uma com o que os modelos carregados devem gastar neste PC.
+    void juntaQualidades (juce::PopupMenu& menu, const BactoneProcessor& p, bool poupanca)
+    {
+        menu.addSectionHeader (p.cargaDaQualidade (BactoneProcessor::baixa) > 0.0 ? T ("QUALIDADE: % DE UM NÚCLEO NOS MODELOS") : T ("QUALIDADE"));
+        const juce::String nomes[] { T ("Automática: ajusta-se a este PC (recomendada)"), T ("Baixa: o mínimo de CPU"), T ("Média: leve e com pouco aliasing"),
+                                     T ("Alta: o som mais fiel"), T ("Máxima: a mais limpa nas notas agudas") };
+        const int agora = p.getQualidade();
+        for (int q = 0; q < BactoneProcessor::numQualidades; ++q)
+        {
+            auto texto = nomes[q];
+            if (const double carga = p.cargaDaQualidade (q); carga > 0.0)
+                texto << "  -  " << juce::jmax (1, juce::roundToInt (carga * 100.0)) << " %";
+            menu.addItem (StageView::idDaQualidade + q, texto, true, q == agora);
+        }
+        if (agora == BactoneProcessor::aMinha)
+            menu.addItem (StageView::idDaQualidade + agora, T ("A minha (escolhida no menu do amp)"), false, true);
+        // O que gasta cada parte agora, em média (o medidor do DSP mostra o pior bloco).
+        if (const float total = p.getCargaMedia(); total > 0.005f)
+        {
+            const auto partes = p.getPartesDaCarga();
+            const juce::String nomesP[] { "Amp", N ("Pedal NAM"), "Outboard", T ("Coluna"), "Synth" };
+            float resto = total;
+            juce::StringArray linha;
+            for (size_t q = 0; q < partes.size(); ++q)
+            {
+                resto -= partes[q];
+                if (partes[q] >= 0.005f)
+                    linha.add (nomesP[q] + " " + juce::String (juce::roundToInt (partes[q] * 100.0f)) + " %");
+            }
+            linha.add (T ("Pedais") + " " + juce::String (juce::jmax (0, juce::roundToInt (resto * 100.0f))) + " %");
+            menu.addSectionHeader (T ("AGORA, EM MÉDIA: {p} %").replace ("{p}", juce::String (juce::roundToInt (total * 100.0f))));
+            menu.addItem (StageView::idDaQualidade + 9, linha.joinIntoString ("  "), false, false);
+        }
+        menu.addSeparator();
+        juntaInterruptor (menu, StageView::idDaPoupanca, T ("Poupança de CPU (portáteis)"), poupanca);
+    }
+    juce::String nomeDaQualidade (int q)
+    {
+        const char* nomes[] { "Automática", "Baixa", "Média", "Alta", "Máxima", "A minha" };
+        return T (juce::String::fromUTF8 (nomes[juce::jlimit (0, 5, q)]));
+    }
+}
+
+void StageView::setQualidade (int qual)
+{
+    // A Baixa liga também a poupança (pedais e ecrã); ao sair dela, desliga-se.
+    const bool eraBaixa = proc.getQualidade() == BactoneProcessor::baixa;
+    proc.setQualidade (qual);
+    if ((qual == BactoneProcessor::baixa) != layout.poupanca && (qual == BactoneProcessor::baixa || eraBaixa || qual >= BactoneProcessor::alta))
+        setPoupanca (qual == BactoneProcessor::baixa);
+    repaint();
+}
+
+StageView::Menu StageView::menuDaQualidade()
+{
+    Menu m;
+    juntaQualidades (m.menu, proc, layout.poupanca);
+    m.escolhe = [this] (int escolha)
+    {
+        if (escolha == idDaPoupanca)
+            setPoupanca (! layout.poupanca);
+        else if (escolha >= idDaQualidade && escolha < idDaQualidade + BactoneProcessor::numQualidades)
+            setQualidade (escolha - idDaQualidade);
+    };
+    return m;
 }
 
 StageView::Menu StageView::styleMenu()
@@ -10891,7 +11234,11 @@ StageView::Menu StageView::styleMenu()
     // v0.83: o esquema de cores e o fundo; v0.85 (pedido do utilizador, 15/12/2026) saíram do menu:
     // fica sempre Carvão com o fundo de madeira.
     menu.addSectionHeader (T ("DESEMPENHO"));
-    juntaInterruptor (menu, idDaPoupanca, T ("Poupança de CPU (portáteis)"), layout.poupanca);
+    {
+        juce::PopupMenu qualidades;
+        juntaQualidades (qualidades, proc, layout.poupanca);
+        menu.addSubMenu (T ("Qualidade: {q}").replace ("{q}", nomeDaQualidade (proc.getQualidade())), qualidades);
+    }
     // v0.88 (escolha do utilizador, 16/12/2026): o botão rotativo é o de aparelho (o de origem) ou o
     // anel com o número lá dentro; vale para o amp e para os pedais.
     // v0.89 (escolha do utilizador, 17/12/2026): o esquema de cores, escuro (o de origem) ou claro.
@@ -10936,8 +11283,8 @@ StageView::Menu StageView::styleMenu()
             setLanguage (escolha == idDaLingua ? lingua::Lingua::pt : lingua::Lingua::en);
         else if (escolha == idDosNomes)
             setNomesEmPortugues (! lingua::nomesEmPortugues());
-        else if (escolha == idDaPoupanca)
-            setPoupanca (! layout.poupanca);
+        else if (escolha == idDaPoupanca || (escolha >= idDaQualidade && escolha < idDaQualidade + BactoneProcessor::numQualidades))
+            menuDaQualidade().escolhe (escolha);
         else if (escolha == idDasDicas)
             setDicas (! layout.dicas);
         else if (escolha == idDoBotao || escolha == idDoBotao + 1)
@@ -10999,8 +11346,16 @@ std::vector<juce::File> StageView::capturasDoOutboard (int unidade) const
 // Carrega a captura e liga a unidade (como o pedal NAM).
 static bool poeOutboard (BactoneProcessor& proc, int unidade, const juce::File& f, juce::String& erro)
 {
+    const bool vazia = proc.getOutboardFile (unidade) == juce::File();
     if (! proc.loadOutboard (unidade, f, erro))
         return false;
+    // (v1.26) Numa unidade vazia entra com o Volume estável: ouve-se a cor do aparelho, e não o volume dele.
+    if (auto* par = proc.params.getParameter (BactoneProcessor::outboardParam (unidade, "estavel")); par != nullptr && vazia && par->getValue() < 0.5f)
+    {
+        par->beginChangeGesture();
+        par->setValueNotifyingHost (1.0f);
+        par->endChangeGesture();
+    }
     if (auto* par = proc.params.getParameter (BactoneProcessor::outboardParam (unidade, "on")); par != nullptr && par->getValue() < 0.5f)
     {
         par->beginChangeGesture();
@@ -11036,11 +11391,21 @@ void StageView::passoOutboard (int unidade, int dir)
 
 StageView::Menu StageView::outboardMenu (int unidade)
 {
+    constexpr int nivelDoMenu = 50;   // 38 a 62: o nível em dB
     Menu resultado;
     const auto atual = proc.getOutboardFile (unidade);
     const auto lista = capturasDoOutboard (unidade);
     resultado.menu.addSectionHeader ("OUTBOARD " + juce::String (unidade + 1));
     resultado.menu.addItem (1, T ("Sem captura (som direto)"), atual != juce::File());
+    // (v1.25) O Nível da unidade: na frente dela não cabe um terceiro botão com 44 px.
+    {
+        juce::PopupMenu niveis;
+        const float agora = (proc.params.getRawParameterValue (BactoneProcessor::outboardParam (unidade, "level"))->load() - 5.0f) * 2.4f;
+        for (int db = 12; db >= -12; db -= 2)
+            niveis.addItem (nivelDoMenu + db, (db > 0 ? "+" : "") + juce::String (db) + " dB", true, std::abs (agora - (float) db) < 1.0f);
+        resultado.menu.addSubMenu (T ("Nível"), niveis);
+    }
+    juntaInterruptor (resultado.menu, 2, T ("Volume estável"), proc.params.getRawParameterValue (BactoneProcessor::outboardParam (unidade, "estavel"))->load() > 0.5f);
     constexpr int primeira = 100, maximo = 60;
     for (int i = 0; i < juce::jmin (maximo, (int) lista.size()); ++i)
         resultado.menu.addItem (primeira + i, lista[(size_t) i].getFileNameWithoutExtension(), true, lista[(size_t) i] == atual);
@@ -11052,6 +11417,13 @@ StageView::Menu StageView::outboardMenu (int unidade)
     {
         if (escolha == 1)
             proc.clearOutboard (unidade);
+        else if (escolha == 2)
+        {
+            const auto pid = BactoneProcessor::outboardParam (unidade, "estavel");
+            setParam (pid.toRawUTF8(), proc.params.getRawParameterValue (pid)->load() > 0.5f ? 0.0f : 1.0f);
+        }
+        else if (escolha >= nivelDoMenu - 12 && escolha <= nivelDoMenu + 12)
+            setParam (BactoneProcessor::outboardParam (unidade, "level").toRawUTF8(), 5.0f + (float) (escolha - nivelDoMenu) / 2.4f);
         else if (escolha == 14)
             abreTone3000();
         else if (escolha == 11)
@@ -14653,7 +15025,8 @@ void StageView::verificaPrimeiraVez (double segundos)
 bool StageView::notaCarga (float carga)
 {
     cargaAltaSeguida = carga >= 0.8f ? cargaAltaSeguida + 1 : 0;
-    if (cargaAltaSeguida < 40 || layout.poupanca || layout.poupancaSugerida)
+    const int qual = proc.getQualidade();
+    if (cargaAltaSeguida < 40 || (qual == BactoneProcessor::baixa && layout.poupanca) || layout.poupancaSugerida)
         return false;
     layout.poupancaSugerida = true;   // uma vez só
     layout.grava (layoutFile);
@@ -14662,16 +15035,19 @@ bool StageView::notaCarga (float carga)
         onSugerePoupanca();
         return true;
     }
+    // (v1.26) O degrau abaixo do de agora; a Automática já desceu o que podia, por isso vai para a Baixa.
+    const bool pesam = proc.cargaDaQualidade (BactoneProcessor::alta) > proc.cargaDaQualidade (BactoneProcessor::media) + 1.0e-6;
+    const int nova = pesam && (qual == BactoneProcessor::alta || qual == BactoneProcessor::maxima || qual == BactoneProcessor::aMinha) ? BactoneProcessor::media
+                                                                                                                                      : BactoneProcessor::baixa;
     juce::Component::SafePointer<StageView> safe (this);
     juce::AlertWindow::showOkCancelBox (juce::MessageBoxIconType::QuestionIcon, T ("CPU alto"),
-                                        T ("O processador está acima de 80 % há algum tempo e o som pode estalar. Ligar a poupança de CPU? "
-                                           "(O Overdrive passa à Qualidade Leve, o Fuzz à Normal, a Mola usa um tanque só e o ecrã repinta menos vezes. "
-                                           "Muda-se no menu Estilo.)"),
-                                        T ("Ligar"), T ("Agora não"), this,
-                                        juce::ModalCallbackFunction::create ([safe] (int r)
+                                        T ("O processador está acima de 80 % há algum tempo e o som pode estalar. Baixar a qualidade? "
+                                           "Muda-se quando quiseres, a tocar no medidor do DSP."),
+                                        T ("Qualidade: {q}").replace ("{q}", nomeDaQualidade (nova)), T ("Agora não"), this,
+                                        juce::ModalCallbackFunction::create ([safe, nova] (int r)
                                         {
                                             if (r == 1 && safe != nullptr)
-                                                safe->setPoupanca (true);
+                                                safe->setQualidade (nova);
                                         }));
     return true;
 }
