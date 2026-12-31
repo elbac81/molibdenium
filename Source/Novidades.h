@@ -22,8 +22,10 @@ namespace novidades
             { "1.27", {
                 { "O Arpejador toca os 46 sons do Synth, com doze arpejos prontos: Cascata, Estrelas, Estádio, Barroco, Dança, Ácido… Toca em «Som» para escolher.",
                   "The Arpeggiator plays the Synth's 46 sounds, with twelve ready-made arpeggios: Cascade, Stars, Stadium, Baroque, Dance, Acid… Tap Sound to choose." },
-                { "Sons prontos no Phaser, Univibe, Chorus, Tremolo e Reverb: 32 ao todo, num menu ao lado do nome.",
-                  "Ready sounds for the Phaser, Univibe, Chorus, Tremolo and Reverb: 32 in all, in a menu next to the name." },
+                { "Sons prontos no Octaver, Phaser, Univibe, Chorus, Tremolo e Reverb: 38 ao todo, num menu ao lado do nome.",
+                  "Ready sounds for the Octaver, Phaser, Univibe, Chorus, Tremolo and Reverb: 38 in all, in a menu next to the name." },
+                { "Synth com dois botões novos: Toque (a força da palhetada muda o som) e Crescer (o som abre-se e ganha vibrato enquanto a nota dura).",
+                  "Two new Synth knobs: Touch (your picking strength changes the sound) and Bloom (the sound opens up and gains vibrato while the note lasts)." },
                 { "Phaser e Univibe com Volume estável: ficam ao volume da guitarra em qualquer modo e com qualquer Ressonância.",
                   "Phaser and Univibe with Steady volume: they stay at the guitar's volume in any mode and at any Resonance." } } },
             { "1.26", {

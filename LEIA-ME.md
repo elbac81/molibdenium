@@ -16,7 +16,10 @@ histórico do git. Ficam no programa de testes as opções que ele usava (`--map
   nota outra vez usa a mesma voz. Volumes igualados ao Pluck (`ganhoPoli`, medido). Gasta 1 a 4 % de um núcleo na máquina da sessão, e segue a Qualidade como o Synth.
 - **Doze arpejos prontos** em vez de seis (`sonsArp`), e o som num menu por famílias na linha do nome (`menuDoSomArp`), com os oito de antes em «Clássicos».
   Testes: `Testes/TesteArp.h` (`--arp`).
-- **Sons prontos no Phaser, Univibe, Chorus, Tremolo e Reverb** (pedido do utilizador, 31/12): 32, num menu na linha do nome (`sonsDoPedal`, `menuDosProntos`), que assim
+- **Synth: Toque e Crescer** (`synth_toque`, `synth_cresce`; 31/12). O Toque estica a diferença entre uma palhetada fraca e uma forte (a 5, o som como era; a 0, sempre igual);
+  o Crescer abre o som em ~2 s, com um pouco de vibrato. De origem não mexem em nada.
+- **Octaver**: experimentou-se a oitava acima guiada pela rede do Synth e ficou pior do que a que há; ver `docs/dsp/02-octaver.md`. Ganhou seis sons prontos.
+- **Sons prontos no Octaver, Phaser, Univibe, Chorus, Tremolo e Reverb** (pedido do utilizador, 31/12): 38, num menu na linha do nome (`sonsDoPedal`, `menuDosProntos`), que assim
   não mexe no resto da gaveta. Um Phaser, Univibe, Chorus ou Tremolo novo entra já com o primeiro. Medidos com as gravações do utilizador: todos a menos de 2,5 dB da guitarra.
 - **Phaser e Univibe com Volume estável** (`phaser_estavel`, `univibe_estavel`, no mesmo menu; os sons prontos ligam-no). O `VolumeIgual` passou a ouvir os dois lados: só com o
   meio, um pedal aberto parecia mais baixo e subia 1 a 3 dB. Com a Ressonância toda, o Phaser passa de +4,0 a +0,4 dB. Testes: `Testes/TesteProntos.h` (`--prontos`).
