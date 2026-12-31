@@ -6630,6 +6630,7 @@ void PainelPropriedades::mostra (const juce::String& novo)
     curvaViva.reset();
     paginaArp.reset();
     somDoArp.reset();
+    prontos.reset();
     visorNam.reset();
     ruido = {};
     if (id == "ARPEJO")
@@ -7152,7 +7153,9 @@ void PainelPropriedades::refazVozes()
         somDoArp->onClick = [this]
         {
             juce::Component::SafePointer<PainelPropriedades> eu (this);
-            menuDoSomArp().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (somDoArp.get()), [eu] (int r)
+            auto m = menuDoSomArp();
+            m.setLookAndFeel (aspetoDosMenus (*this));
+            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (somDoArp.get()), [eu] (int r)
             {
                 if (eu != nullptr && r > 0)
                     eu->escolheSomArp (r);
@@ -7203,6 +7206,25 @@ void PainelPropriedades::refazVozes()
         seletor->escolhido = proc.somSlicerAgora();
         seletor->onEscolhe = [this] (int i) { proc.aplicaSomSlicer (i); };
         addAndMakeVisible (*seletor);
+    }
+    if (! compacto && ! BactoneProcessor::sonsDoPedal (id).empty())
+    {
+        prontos = std::make_unique<PilulaTexto> (nomeDoPronto());
+        prontos->botao = true;
+        prontos->traduzido = true;
+        prontos->setComponentID ("prontos:");
+        prontos->onClick = [this]
+        {
+            juce::Component::SafePointer<PainelPropriedades> eu (this);
+            auto m = menuDosProntos();
+            m.setLookAndFeel (aspetoDosMenus (*this));
+            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (prontos.get()), [eu] (int r)
+            {
+                if (eu != nullptr && r > 0)
+                    eu->escolhePronto (r);
+            });
+        };
+        addAndMakeVisible (*prontos);
     }
     if (id == "AUTO-WAH" && ! compacto)
     {
@@ -7573,6 +7595,12 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
             seletor->repaint();
         }
     }
+    if (prontos != nullptr)
+        if (const auto nome = nomeDoPronto(); nome != prontos->texto)
+        {
+            prontos->texto = nome;
+            prontos->repaint();
+        }
     if (id == "ARPEJO" && somDoArp != nullptr)
     {
         if (arpEraClassico != (proc.somDoArpejo() < 0))
@@ -7603,6 +7631,37 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
     }
     if (id == "LOOPER")
         refrescaLooper (learningId, learnedIds);
+}
+
+namespace { void juntaInterruptor (juce::PopupMenu& menu, int id, const juce::String& texto, bool ligado); }
+
+juce::String PainelPropriedades::nomeDoPronto() const
+{
+    const int som = proc.somDoPedalAgora (id);
+    return (som >= 0 ? N (BactoneProcessor::sonsDoPedal (id)[(size_t) som].nome) : N ("Sons prontos")) + juce::String::fromUTF8 (" ›");
+}
+
+juce::PopupMenu PainelPropriedades::menuDosProntos() const
+{
+    juce::PopupMenu m;
+    const auto& sons = BactoneProcessor::sonsDoPedal (id);
+    const int agora = proc.somDoPedalAgora (id);
+    for (int i = 0; i < (int) sons.size(); ++i)
+        m.addItem (100 + i, N (sons[(size_t) i].nome), true, i == agora);
+    if (const char* estavel = BactoneProcessor::estavelDoPedal (id))
+    {
+        m.addSeparator();
+        juntaInterruptor (m, 1, N ("Volume estável"), proc.params.getRawParameterValue (estavel)->load() > 0.5f);
+    }
+    return m;
+}
+
+void PainelPropriedades::escolhePronto (int qual)
+{
+    if (qual >= 100)
+        proc.aplicaSomDoPedal (id, qual - 100);
+    else if (const char* estavel = BactoneProcessor::estavelDoPedal (id); estavel != nullptr && qual == 1)
+        escreveParam (estavel, proc.params.getRawParameterValue (estavel)->load() > 0.5f ? 0.0f : 1.0f);
 }
 
 juce::String PainelPropriedades::nomeDoSomArp() const
@@ -7865,6 +7924,12 @@ void PainelPropriedades::resized()
                 b->setBounds (x, y, w, hBotao);
                 x += w + juce::roundToInt (14.0f * k);
             }
+    }
+    if (prontos != nullptr)
+    {
+        prontos->px = 12.0f * k;
+        const int x = ligar.getRight() + juce::roundToInt (12.0f * k);
+        prontos->setBounds (x, ligar.getY(), juce::jmin (divisoria - x0 - x, juce::roundToInt (200.0f * k)), hBotao);
     }
     // As vozes (ou as ações da coluna e do Looper), a partir de 96 px, em linhas de 316.
     const int hVoz = juce::roundToInt (28.0f * k);
@@ -10779,6 +10844,8 @@ bool StageView::poePedal (const juce::String& id)
         proc.aplicaSomPoli (0);   // (v1.26) entra no polifónico, no Vapor
     if (id == "SLICER" && proc.slicerDeOrigem())
         proc.aplicaSomSlicer (0);
+    if (id != "REVERB" && proc.pedalDeOrigem (id))   // (v1.27)
+        proc.aplicaSomDoPedal (id, 0);
     if (id == "AUTO-WAH" && proc.wahDeOrigem())   // (v1.23) entra logo com um som que se use
         proc.aplicaSomWah (0);
     proc.setNaFila (id, true);

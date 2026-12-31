@@ -213,6 +213,13 @@ public:
     void aplicaSomEq (int indice);
     int somEqAgora() const;
     // (v1.25) Os do Arpeggiator.
+    // (v1.27) Sons prontos do Phaser, Univibe, Chorus, Tremolo e Reverb, num menu na linha do nome. Vazio nos outros pedais. O volume, a
+    // Mistura e o Volume estável são de quem toca: mudá-los não tira o som escolhido.
+    static const std::vector<SomWah>& sonsDoPedal (const juce::String& pedal);
+    void aplicaSomDoPedal (const juce::String& pedal, int indice);
+    int somDoPedalAgora (const juce::String& pedal) const;
+    bool pedalDeOrigem (const juce::String& pedal) const;
+    static const char* estavelDoPedal (const juce::String& pedal);   // o parâmetro do Volume estável, ou nulo
     static const std::vector<SomWah>& sonsArp();
     void aplicaSomArp (int indice);
     int somArpAgora() const;
@@ -915,14 +922,15 @@ private:
     struct Estabiliza
     {
         fx::VolumeIgual igual;
-        std::vector<float> entrou;
+        std::vector<float> entrou, entrouLado;
+        bool comLado = false;
         float mistura = 0.0f, passo = 0.0f;
         bool conta = false, quer = false;
         void prepare (double sampleRate, int bloco);
-        void antes (const float* d, int n, bool ligado);
-        void depois (float* d, int n, float nivelDb);   // nivelDb: o que o botão do Nível põe a mais, que não é para tirar
+        void antes (const float* d, int n, bool ligado, const float* lado = nullptr);
+        void depois (float* d, int n, float nivelDb, float* lado = nullptr);   // nivelDb: o que o botão do Nível põe a mais, que não é para tirar
     };
-    Estabiliza estavelComp;
+    Estabiliza estavelComp, estavelPhaser, estavelUnivibe;
     struct Outboard
     {
         CapturaPedal captura;
