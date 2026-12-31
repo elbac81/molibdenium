@@ -7896,6 +7896,9 @@ void PainelPropriedades::resized()
         // para os botões não ficarem pequenos na janela pequena.
         if (knobs.size() >= 10 && seletor == nullptr && seletor2 == nullptr && visorNam == nullptr && acoes.empty())
             divisoria = juce::jmin (divisoria, juce::jmax (precisa, juce::roundToInt (170.0f * k)));
+        // (v1.27) O Delay num ecrã largo: a coluna alarga enquanto sobrarem 66 px para cada botão (as letras da sincronia ficavam minúsculas).
+        if (seletor2 != nullptr && seletoresEmpilhados())
+            divisoria = juce::jmax (divisoria, juce::jmin (juce::roundToInt (450.0f * k), r.getWidth() - 66 * (int) knobs.size()));
         // (v1.27) O arpejador: doze arpejos prontos em três colunas, e o som na linha do nome.
         if (id == "ARPEJO")
             divisoria = juce::jmax (divisoria, juce::jmin (juce::roundToInt (520.0f * k), juce::roundToInt ((float) r.getWidth() * 0.44f)));
