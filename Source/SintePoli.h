@@ -35,9 +35,15 @@ namespace synth
         static int categoriaDoSom (int som);
         static const char* nomeDaCategoria (int categoria);
 
-        void prepare (double sampleRate);
+        // (v1.27) Também se toca à mão, para o arpejador: com 'aMao' não ouve a guitarra (nem faz essas contas) e toca só o que se mandar pelo 'nota'.
+        void prepare (double sampleRate, bool aMao = false);
         void reset();
+        // guitarra: nulo quando se toca à mão.
         void process (const float* guitarra, float* esquerda, float* direita, int numSamples, const Ajustes& a);
+        // Uma nota MIDI, com esta força (0..1), a soar 'duracao' amostras antes de largar. Começa na fatia seguinte (até 0,3 ms).
+        void nota (int notaMidi, float forca, int duracao);
+        void larga();          // abafa tudo o que soa (~30 ms)
+        bool aSoar() const;    // há vozes, notas à espera ou cauda
         int notasASoar() const { return quantas.load (std::memory_order_relaxed); }
         const OuvidoCordas& getOuvido() const { return ouvido; }
 
@@ -84,17 +90,28 @@ namespace synth
             std::array<std::array<float, 2>, 6> formantes {};
             std::array<float, 3> gForm {};
             int escreve = 0;                                  // a corda
-            float atraso = 100.0f, lpC = 0.0f, perda = 0.995f;
+            float atraso = 100.0f, lpC = 0.0f, perda = 0.995f, ultimo = 0.0f, salto = 0.0f;
+            bool cola = false;                                // dedilhada outra vez: junta-se ao que soava, sem degrau
         };
         struct Voz
         {
             bool viva = false, solta = false;
             int nota = -1, idade = 0, tetoUni = 7;
+            int segura = 0;             // à mão: as amostras até largar
+            float maisCurto = 100.0f;   // à mão: o maior ataque que cabe na nota (s)
+            bool abafa = false;
             float hz = 220.0f, alvo = 220.0f, forca = 1.0f, vel = 0.7f, nivel = 0.0f, pan = 0.0f, pico = 0.0f, corda = 1.0f, deriva = 0.0f;
             std::array<VozCamada, 2> c;
         };
         void atribui (const Receita&, const Ajustes&);
-        void ataca (Voz&, const Receita&, bool deNovo);
+        void ataca (Voz&, const Receita&, bool deNovo, float vel);
+        Voz* vozLivre (const std::array<bool, numVozes>& ocupada, int cabem);
+        void tocaPedidas (const Receita&, const Ajustes&);
+        struct Pedida { int nota = 0, duracao = 0; float forca = 0.0f; };
+        std::array<Pedida, 8> pedidas {};
+        int numPedidas = 0;
+        bool aMao = false;
+        float cauda = 0.0f;                                  // o que ainda sai, a decair devagar
         bool tocaCamada (Voz&, int qual, const Camada&, const Ajustes&, int n, float* e, float* d);   // falso quando já não soa
         void acerta (Voz&, VozCamada&, const Camada&, const Ajustes&);
         void efeitos (const Receita&, const Ajustes&, float& e, float& d);

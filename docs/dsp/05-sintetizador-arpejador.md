@@ -127,3 +127,6 @@ de instrumentos, não um aparelho nem uma marca; não há amostras gravadas.
 
 **Mais leve** (30/12). Pela ordem do que rendeu: calcular quatro linhas da rede ao mesmo tempo (-32 % no ouvido, os mesmos números ao bit); a rede trama sim, trama não
 (degrau 2); menos osciladores por nota (3 e 2, degraus 1 e 2: 10 a 15 %). Saltar os zeros entre camadas não rendeu: só 48 % o são. As vozes nunca descem de seis, uma por corda.
+
+**No arpejador** (v1.27). O mesmo motor, sem ouvir a guitarra: as notas entram pelo `nota (midi, força, duração)`, no princípio da fatia seguinte (até 0,3 ms). Os sons foram
+feitos para acordes: num arpejo ficavam 5 a 13 dB abaixo do Pluck, e por isso cada um tem o seu ganho (`Arpeggiator::ganhoPoli`), medido em colcheias e semicolcheias a 100.

@@ -369,6 +369,7 @@ namespace
         { "Baixos", "Basses" },
         { "Cordas", "Strings" }, { "Largada", "Release" }, { "Polifónico", "Polyphonic" }, { "Oitava", "Octave" },
         { "Volume estável", "Steady volume" }, { "Trance", "Trance" }, { "Máquina", "Machine" }, { "Balanço", "Swing" }, { "Maré", "Tide" }, { "Sombra", "Shadow" },
+        { "Estrelas", "Stars" }, { "Estádio", "Stadium" }, { "Barroco", "Baroque" }, { "Dança", "Dance" }, { "Serenata", "Serenade" }, { "Ácido", "Acid" }, { "Clássicos", "Classics" },
         { "Cascata", "Cascade" }, { "Caixa de música", "Music box" }, { "Pulsar", "Pulse" }, { "Baixo vivo", "Live bass" }, { "Nuvem", "Cloud" }, { "Consola", "Console" },
         { "Dedilhado", "Pluck" }, { "Muralha", "Wall" }, { "Sustentação", "Sustain" }, { "Queda", "Decay" }, { "Sub", "Sub" },
         { "Corpo", "Body" }, { "Presença", "Presence" }, { "Macio", "Soft" }, { "EXATO", "EXACT" }, { "Sons", "Sounds" },
@@ -920,7 +921,7 @@ namespace
         { "Arpejo Passo 14", "Arpeggiator Step 14" },
         { "Arpejo Passo 15", "Arpeggiator Step 15" },
         { "Arpejo Passo 16", "Arpeggiator Step 16" },
-        { "Arpejo Duração", "Arpeggiator Length" }, { "Arpejo Som", "Arpeggiator Sound" }, { "Arpejo Tom", "Arpeggiator Tone" },
+        { "Arpejo Duração", "Arpeggiator Length" }, { "Arpejo Som", "Arpeggiator Sound" }, { "Arpejo Som do Synth", "Arpeggiator Synth Sound" }, { "Arpejo Tom", "Arpeggiator Tone" },
         // v0.34
         { "Flanger", "Flanger" }, { "Flanger Velocidade", "Flanger Rate" }, { "Flanger Atraso", "Flanger Delay" },
         { "Flanger Profundidade", "Flanger Depth" }, { "Flanger Realimentação", "Flanger Feedback" },

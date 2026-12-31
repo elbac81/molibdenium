@@ -216,6 +216,8 @@ public:
     static const std::vector<SomWah>& sonsArp();
     void aplicaSomArp (int indice);
     int somArpAgora() const;
+    int somDoArpejo() const;   // (v1.27) o som do Synth que o arpejador toca, ou -1 (os oito de sempre, pelo arp_wave)
+    void escolheSomDoArpejo (int poli, int classico = 0);
     bool arpDeOrigem() const;
     // (v1.26) Os do Slicer.
     static const std::vector<SomWah>& sonsSlicer();

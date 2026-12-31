@@ -9,6 +9,14 @@ mandou tirar primeiro o som («Não quero lá isso») e depois a página toda (�
 `distribuir/site/try/`, o botão e a ligação da página inicial, a entrada do sitemap e o gerador `distribuir/try/gerar.py`. Está tudo no
 histórico do git. Ficam no programa de testes as opções que ele usava (`--mapa`, `--faixas`, `--beta`). **Não voltar a propor.**
 
+## Novidades da v1.27 (por lançar)
+
+- **O Arpejador toca os sons do Synth** (pedido do utilizador, 31/12). `arp_som`: um dos 46 do `SintePoli`, que passou a tocar-se também à mão (`nota`, `larga`, sem o ouvido),
+  ou «Clássico» (de origem: os sons guardados não mudam). O ataque nunca passa de 30 % da nota, para um pad entrar a tempo; os acentos são mais fortes e mais abertos; a mesma
+  nota outra vez usa a mesma voz. Volumes igualados ao Pluck (`ganhoPoli`, medido). Gasta 1 a 4 % de um núcleo na máquina da sessão, e segue a Qualidade como o Synth.
+- **Doze arpejos prontos** em vez de seis (`sonsArp`), e o som num menu por famílias na linha do nome (`menuDoSomArp`), com os oito de antes em «Clássicos».
+  Testes: `Testes/TesteArp.h` (`--arp`).
+
 ## Novidades da v1.26 (lançada a 31/12/2026)
 
 - **Synth polifónico** (pedido do utilizador, 30/12: «quero um synth muito melhor do que este»). `OuvidoCordas`: uma rede de 17 442 pesos, treinada por nós

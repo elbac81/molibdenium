@@ -400,11 +400,13 @@ float SintePoli::acaso()
     return (float) (juce::int32) sorte * 4.656612873e-10f;   // -1 a 1
 }
 
-void SintePoli::prepare (double sampleRate)
+void SintePoli::prepare (double sampleRate, bool tocadoAMao)
 {
     rate = sampleRate;
+    aMao = tocadoAMao;
     receitas();
-    ouvido.prepare (sampleRate);
+    if (! aMao)
+        ouvido.prepare (sampleRate);
     linha.assign ((size_t) (0.03 * sampleRate) + 8, 0.0f);
     ecoE.assign ((size_t) (0.7 * sampleRate) + 8, 0.0f);
     ecoD.assign (ecoE.size(), 0.0f);
@@ -421,7 +423,10 @@ void SintePoli::prepare (double sampleRate)
 
 void SintePoli::reset()
 {
-    ouvido.reset();
+    if (! aMao)
+        ouvido.reset();
+    numPedidas = 0;
+    cauda = 0.0f;
     for (auto& v : vozes)
         v = {};
     falta.fill (0);
@@ -446,11 +451,11 @@ void SintePoli::reset()
     quantas = 0;
 }
 
-void SintePoli::ataca (Voz& v, const Receita& r, bool deNovo)
+void SintePoli::ataca (Voz& v, const Receita& r, bool deNovo, float vel)
 {
     // Uma nota a começar (ou a mesma corda outra vez): os envelopes recomeçam de onde vão, para não estalar.
     v.idade = 0;
-    v.vel = juce::jlimit (0.15f, 1.0f, std::pow (6.0f * guitarraEnv, 0.5f));
+    v.vel = vel;
     const Camada* camadas[] { &r.a, &r.b };
     for (int q = 0; q < 2; ++q)
     {
@@ -493,8 +498,93 @@ void SintePoli::ataca (Voz& v, const Receita& r, bool deNovo)
                 l[i] = 0.0f;
             c.escreve = n;
             c.lpC = 0.0f;
+            c.cola = deNovo;
+            v.hz = v.alvo;   // uma corda dedilhada de novo já está na nota: a deslizar, a leitura saltava
         }
     }
+}
+
+SintePoli::Voz* SintePoli::vozLivre (const std::array<bool, numVozes>& ocupada, int cabem)
+{
+    Voz* v = nullptr;
+    float menos = 10.0f;
+    for (auto& w : vozes)
+    {
+        const float peso = ! w.viva ? 0.0f : (w.solta ? 1.0f : 3.0f) + juce::jmax (w.c[0].env, w.c[1].env) * w.nivel;
+        if (&w - vozes.data() < cabem && ! ocupada[(size_t) (&w - vozes.data())] && peso < menos)
+        {
+            menos = peso;
+            v = &w;
+        }
+    }
+    return v;
+}
+
+void SintePoli::nota (int notaMidi, float forca, int duracao)
+{
+    if (numPedidas < (int) pedidas.size())
+        pedidas[(size_t) numPedidas++] = { juce::jlimit (0, 127, notaMidi), juce::jmax (1, duracao), juce::jlimit (0.05f, 1.0f, forca) };
+}
+
+void SintePoli::larga()
+{
+    numPedidas = 0;
+    for (auto& v : vozes)
+        v.solta = v.abafa = true;
+}
+
+bool SintePoli::aSoar() const
+{
+    if (numPedidas > 0 || cauda > 1.0e-5f)
+        return true;
+    for (const auto& v : vozes)
+        if (v.viva)
+            return true;
+    return false;
+}
+
+void SintePoli::tocaPedidas (const Receita& r, const Ajustes& a)
+{
+    const int leve = juce::jlimit (0, 2, a.leve), cabem = vozesQueCabem[leve];
+    for (int q = 0; q < numPedidas; ++q)
+    {
+        const auto& p = pedidas[(size_t) q];
+        const float hz = 440.0f * std::exp2 ((float) (p.nota - 69) / 12.0f) * r.transpoe * std::exp2 ((float) a.oitava);
+        Voz* v = nullptr;
+        for (auto& w : vozes)   // a mesma nota outra vez, ou um som de uma nota só: é a mesma voz
+            if (v == nullptr && w.viva && ! w.abafa && (r.quais != 0 || w.nota == p.nota))
+                v = &w;
+        const bool deNovo = v != nullptr;
+        if (! deNovo)
+        {
+            v = vozLivre ({}, cabem);
+            const auto antes = *v;
+            *v = {};
+            v->tetoUni = tetoUni[leve];
+            v->hz = hz;
+            v->deriva = 1.6f * acaso();
+            v->pan = r.quais == 0 ? 0.6f * std::sin (1.7f * (float) (p.nota - 45)) : 0.0f;
+            if (antes.viva)   // roubada: continua do volume em que ia
+                for (size_t c = 0; c < 2; ++c)
+                {
+                    v->c[c].env = antes.c[c].env;
+                    v->c[c].volumeSoa = antes.c[c].volumeSoa;
+                    v->c[c].esq = antes.c[c].esq;
+                    v->c[c].dir = antes.c[c].dir;
+                }
+        }
+        v->viva = true;
+        v->solta = false;
+        v->nota = p.nota;
+        v->alvo = hz;
+        v->segura = p.duracao;
+        v->forca = 0.55f + 0.73f * p.forca;   // (um acento, mais forte e mais aberto)
+        if (! deNovo)
+            v->nivel = v->forca;
+        v->maisCurto = juce::jmax (0.004f, 0.3f * (float) p.duracao / (float) rate);   // um pad entra a tempo, mesmo numa nota curta
+        ataca (*v, r, deNovo, p.forca);
+    }
+    numPedidas = 0;
 }
 
 void SintePoli::atribui (const Receita& r, const Ajustes& a)
@@ -502,6 +592,7 @@ void SintePoli::atribui (const Receita& r, const Ajustes& a)
     const auto& soa = ouvido.aSoar();
     const auto& novo = ouvido.aComecar();
     constexpr int n = OuvidoCordas::numNotas;
+    const float forcaDaPalheta = juce::jlimit (0.15f, 1.0f, std::pow (6.0f * guitarraEnv, 0.5f));
     const bool calado = guitarraEnv < 0.0012f;
     const int passo = juce::jlimit (0, 2, a.leve) == 2 ? 2 : 1;   // (as tramas que passaram desde a última vez)
     // Que notas estão ligadas (com histerese), e quais acabaram de ser tocadas.
@@ -574,26 +665,17 @@ void SintePoli::atribui (const Receita& r, const Ajustes& a)
                 v->nota = i;
                 v->alvo = alvo;
                 if (tocada[k])
-                    ataca (*v, r, true);
+                    ataca (*v, r, true, forcaDaPalheta);
             }
         }
         else if (tocada[k])
         {
             v->alvo = alvo;
-            ataca (*v, r, true);
+            ataca (*v, r, true, forcaDaPalheta);
         }
         if (v == nullptr)
         {
-            float menos = 10.0f;
-            for (auto& w : vozes)
-            {
-                const float peso = ! w.viva ? 0.0f : (w.solta ? 1.0f : 3.0f) + juce::jmax (w.c[0].env, w.c[1].env) * w.nivel;
-                if (&w - vozes.data() < cabem && ! servida[(size_t) (&w - vozes.data())] && peso < menos)
-                {
-                    menos = peso;
-                    v = &w;
-                }
-            }
+            v = vozLivre (servida, cabem);
             if (v == nullptr)
                 continue;
             // Uma voz roubada continua do volume em que ia (nada de estalos).
@@ -617,7 +699,7 @@ void SintePoli::atribui (const Receita& r, const Ajustes& a)
                     v->c[q].dir = antes.c[q].dir;
                 }
             }
-            ataca (*v, r, roubada);
+            ataca (*v, r, roubada, forcaDaPalheta);
         }
         servida[(size_t) (v - vozes.data())] = true;
         v->solta = false;
@@ -704,12 +786,12 @@ bool SintePoli::tocaCamada (Voz& v, int qual, const Camada& m, const Ajustes& a,
     };
     const float antes = c.env * c.volumeSoa;
     if (v.solta)
-        c.env *= std::exp (-4.0f * T / (m.r * std::exp2 ((a.larga - 5.0f) * 0.6f)));
+        c.env *= std::exp (-4.0f * T / (v.abafa ? 0.03f : m.r * std::exp2 ((a.larga - 5.0f) * 0.6f)));
     else
-        envelope (c.env, c.etapa, m.a + 1.5f * (a.ataque * 0.1f) * (a.ataque * 0.1f), m.d, m.s);
+        envelope (c.env, c.etapa, juce::jmin (v.maisCurto, m.a + 1.5f * (a.ataque * 0.1f) * (a.ataque * 0.1f)), m.d, m.s);
     if (c.env < 2.0e-4f && (v.solta || c.etapa == 1))
         return ! v.solta;
-    envelope (c.envF, c.etapaF, m.fa, m.fd, m.fs);
+    envelope (c.envF, c.etapaF, juce::jmin (v.maisCurto, m.fa), m.fd, m.fs);
     c.envM *= std::exp (-3.0f * T / juce::jmax (0.01f, m.p3));
     c.volumeSoa += (1.0f - std::exp (-T * 600.0f)) * (c.volume - c.volumeSoa);
     const float depois = c.env * c.volumeSoa, passo = (depois - antes) / (float) n;
@@ -847,7 +929,15 @@ bool SintePoli::tocaCamada (Voz& v, int qual, const Camada& m, const Ajustes& a,
                 linhaC[c.escreve] = c.perda * c.lpC;
                 if (++c.escreve >= cordaTamanho)
                     c.escreve = 0;
-                y[i] = 1.5f * x;
+                float sai = 1.5f * x;
+                if (c.cola)
+                {
+                    c.cola = false;
+                    c.salto = c.ultimo - sai;
+                }
+                sai += c.salto;
+                c.salto *= 0.97f;
+                y[i] = c.ultimo = sai;
             }
             poe (0);
             break;
@@ -1134,6 +1224,8 @@ void SintePoli::process (const float* guitarra, float* esquerda, float* direita,
     const float passoSom = (float) (1.0 / (0.008 * rate)), kDc = (float) (juce::MathConstants<double>::twoPi * 18.0 / rate), sobe = (float) (1.0 - std::exp (-1.0 / (0.001 * rate))), desce = (float) (1.0 - std::exp (-1.0 / (0.04 * rate)));
     const auto& lista = receitas();
     ouvido.setMetade (a.leve >= 2);
+    if (aMao && somAgora != a.som && std::none_of (vozes.begin(), vozes.end(), [] (const Voz& v) { return v.viva; }))
+        somAgora = a.som;   // nada a soar: muda já, para não comer a primeira nota
     for (int feito = 0; feito < total;)
     {
         // As fatias são sempre as mesmas, seja qual for o tamanho do bloco do anfitrião: o que muda, muda no princípio de cada uma.
@@ -1141,6 +1233,15 @@ void SintePoli::process (const float* guitarra, float* esquerda, float* direita,
         const auto& r = lista[(size_t) juce::jlimit (0, (int) lista.size() - 1, somAgora)];
         if (naFatia == 0)
         {
+            if (aMao)
+            {
+                geralAlvo = geral = 1.0f;
+                for (auto& v : vozes)
+                    if (v.viva && ! v.solta && (v.segura -= fatia) <= 0)
+                        v.solta = true;
+                if (numPedidas > 0 && somAgora == a.som)
+                    tocaPedidas (r, a);
+            }
             if (haNotas)
             {
                 haNotas = false;
@@ -1181,9 +1282,12 @@ void SintePoli::process (const float* guitarra, float* esquerda, float* direita,
         }
         for (int i = 0; i < n; ++i)
         {
-            const float x = guitarra[feito + i], ax = std::abs (x);
-            guitarraEnv += (ax > guitarraEnv ? sobe : desce) * (ax - guitarraEnv);
-            haNotas = ouvido.push (x) || haNotas;
+            if (! aMao)
+            {
+                const float x = guitarra[feito + i], ax = std::abs (x);
+                guitarraEnv += (ax > guitarraEnv ? sobe : desce) * (ax - guitarraEnv);
+                haNotas = ouvido.push (x) || haNotas;
+            }
             if (somAgora != a.som)
             {
                 somGanho -= passoSom;
@@ -1199,6 +1303,7 @@ void SintePoli::process (const float* guitarra, float* esquerda, float* direita,
             const float volume = 0.27f * r.ganho * geral;
             float ee = (e[i] - dcE) * volume, dd = (d[i] - dcD) * volume;
             efeitos (r, a, ee, dd);
+            cauda = juce::jmax (cauda * 0.9998f, std::abs (ee) + std::abs (dd));
             esquerda[feito + i] = somGanho * ee;
             direita[feito + i] = somGanho * dd;
         }

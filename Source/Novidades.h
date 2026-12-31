@@ -19,6 +19,9 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "1.27", {
+                { "O Arpejador toca os 46 sons do Synth, com doze arpejos prontos: Cascata, Estrelas, Estádio, Barroco, Dança, Ácido… Toca em «Som» para escolher.",
+                  "The Arpeggiator plays the Synth's 46 sounds, with twelve ready-made arpeggios: Cascade, Stars, Stadium, Baroque, Dance, Acid… Tap Sound to choose." } } },
             { "1.26", {
                 { "Synth novo, polifónico: ouve cada corda com uma rede neuronal treinada em guitarra e toca acordes inteiros, em estéreo, com 46 sons em sete famílias: pads, cordas, teclas, sinos, leads, metais e baixos. Segue bends e vibrato.",
                   "New polyphonic Synth: it hears every string with a neural network trained on guitar and plays full chords, in stereo, with 46 sounds in seven families: pads, strings, keys, bells, leads, brass and basses. It follows bends and vibrato." },

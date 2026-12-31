@@ -513,6 +513,7 @@ namespace
             { "arp_sync", { "Segue o andamento do programa de gravação (DAW) em vez do das palhetadas.", "Follows the recording program's (DAW) tempo instead of your strums." } },
             { "arp_swing", { "Atrasa as notas pares: dá balanço.", "Delays the even notes: adds swing." } },
             { "arp_gate", { "Quanto dura cada nota (curta e picada ou ligada à seguinte).", "How long each note lasts (short and staccato or joined to the next)." } },
+            { "arp_som", { "O som do arpejo: um dos 46 do Synth, por famílias, ou os oito clássicos.", "The arpeggio sound: one of the Synth's 46, by family, or the eight classics." } },
             { "arp_wave", { "O som do arpejo: Pluck (corda), Quadrada, Dente de serra, Sino, Pad, Baixo, Órgão ou Lead. As notas abrem-se pelo estéreo.", "The arpeggio sound: Pluck (string), Square, Saw, Bell, Pad, Bass, Organ or Lead. Notes spread across the stereo field." } },
             { "arp_tone", { "Mais escuro ou mais brilhante.", "Darker or brighter." } },
             { "arp_level", { "O volume do arpejo.", "The arpeggio volume." } },
