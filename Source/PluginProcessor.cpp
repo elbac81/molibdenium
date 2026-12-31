@@ -719,6 +719,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (choice ("arp_wave", "Arpejo Som",
                                                         StringArray { "Pluck", "Quadrada", "Dente de serra", "Sino", "Pad", "Baixo", juce::String::fromUTF8 ("Órgão"), "Lead" }, 0));
     layout.add (knob ("arp_tone", "Arpejo Tom", 6.0f));
+    // (v1.27) Um dos sons do Synth polifónico. «Clássico» (de origem, para os sons guardados não mudarem): os oito de sempre, pelo «Arpejo Som».
+    {
+        StringArray nomes { String::fromUTF8 ("Clássico") };
+        nomes.addArray (sonsPoliNomes);
+        layout.add (choice ("arp_som", "Arpejo Som do Synth", nomes, 0));
+    }
     // (v0.74) A mistura guitarra/arpejo (a meio, os dois inteiros, como antes) e que notas arpeja.
     layout.add (ranged ("arp_mix", "Arpejo Mistura", { 0.0f, 100.0f, 1.0f }, 50.0f, "%"));
     layout.add (choice ("arp_voz", "Arpejo Notas", arpVozNames, 0));
@@ -2830,7 +2836,8 @@ int BactoneProcessor::getSynthLeve() const
 bool BactoneProcessor::synthAdapta() const
 {
     const int q = getQualidade();
-    return ! poupanca.load() && (q == automatica || q == aMinha) && rawParam ("synth_on")->load() > 0.5f && rawParam ("synth_novo")->load() > 0.5f;
+    return ! poupanca.load() && (q == automatica || q == aMinha)
+           && ((rawParam ("synth_on")->load() > 0.5f && rawParam ("synth_novo")->load() > 0.5f) || (pArpOn->load() > 0.5f && somDoArpejo() >= 0));
 }
 
 double BactoneProcessor::cargaDaQualidade (int qual) const
@@ -4078,29 +4085,57 @@ int BactoneProcessor::somEqAgora() const
 const std::vector<BactoneProcessor::SomWah>& BactoneProcessor::sonsArp()
 {
     // Os passos: n nota, A acento, - ligada, . pausa.
-    auto som = [] (const char* nome, float padrao, float divisao, float oitavas, float onda, float tomDe, float duracao, float humano, const char* passos, float nivel)
+    auto som = [] (const char* nome, float padrao, float divisao, float oitavas, const char* timbre, float tomDe, float duracao, float humano, const char* passos, float swing, float nivel)
     {
         static constexpr const char* ids[] { "arp_p1", "arp_p2", "arp_p3", "arp_p4", "arp_p5", "arp_p6", "arp_p7", "arp_p8",
                                              "arp_p9", "arp_p10", "arp_p11", "arp_p12", "arp_p13", "arp_p14", "arp_p15", "arp_p16" };
-        SomWah s { juce::String::fromUTF8 (nome), { { "arp_pattern", padrao }, { "arp_division", divisao }, { "arp_oitavas", oitavas - 1.0f }, { "arp_wave", onda }, { "arp_tone", tomDe },
-                                                    { "arp_gate", duracao }, { "arp_humano", humano }, { "arp_swing", 0.0f }, { "arp_eu_hits", 0.0f } } };
+        const int qual = sonsPoliNomes.indexOf (juce::String::fromUTF8 (timbre));
+        jassert (qual >= 0);
+        SomWah s { juce::String::fromUTF8 (nome), { { "arp_pattern", padrao }, { "arp_division", divisao }, { "arp_oitavas", oitavas - 1.0f }, { "arp_som", (float) (qual + 1) }, { "arp_tone", tomDe },
+                                                    { "arp_gate", duracao }, { "arp_humano", humano }, { "arp_swing", swing }, { "arp_eu_hits", 0.0f } } };
         const int n = (int) std::strlen (passos);
         s.valores.push_back ({ "arp_level", nivel });   // (todos ao mesmo volume)
         s.valores.push_back ({ "arp_passos", (float) (n - 1) });
         for (int i = 0; i < n && i < 16; ++i)
-            s.valores.push_back ({ ids[i], passos[i] == 'A' ? 1.0f : passos[i] == '-' ? 2.0f : passos[i] == '.' ? 3.0f : 0.0f });
+            s.valores.push_back ({ ids[i], passos[i] == 'A' ? 1.0f : passos[i] == '-' ? 2.0f : passos[i] == '.' ? 3.0f : passos[i] == '2' ? 4.0f : 0.0f });
         return s;
     };
     using P = arp::Arpeggiator::Pattern;
-    using O = arp::SomArpejo;
-    //                                                                       padrão                div.  oit.  som                 tom   dur.   hum.   passos
-    static const std::vector<SomWah> lista { som ("Cascata",         (float) (int) P::up,       1.0f, 2.0f, (float) O::pluck,    7.0f, 90.0f, 15.0f, "AnnnAnnnAnnnAnnn", -13.5f),
-                                             som ("Caixa de música", (float) (int) P::upDown,   0.0f, 2.0f, (float) O::sino,     7.0f, 100.0f, 20.0f, "AnnnAnnn", -10.0f),
-                                             som ("Pulsar",          (float) (int) P::pedal,    1.0f, 1.0f, (float) O::serra,    5.0f, 45.0f, 0.0f,  "AnnAnnAnAnnAnnAn", -10.0f),
-                                             som ("Baixo vivo",      (float) (int) P::up,       0.0f, 1.0f, (float) O::baixo,    5.5f, 65.0f, 5.0f,  "An.nA-nn", -6.5f),
-                                             som ("Nuvem",           (float) (int) P::converge, 3.0f, 2.0f, (float) O::pad,      5.0f, 100.0f, 10.0f, "nnnn", -6.0f),
-                                             som ("Consola",         (float) (int) P::up,       2.0f, 3.0f, (float) O::quadrada, 8.0f, 40.0f, 0.0f,  "AnnAnnAnnAnn", -7.5f) };
+    // (v1.27) Doze, com os sons do Synth. A divisão: 0 colcheias, 1 semicolcheias, 2 tercinas, 3 semínimas.
+    //                                                 padrão                       div.  oit.  som                   tom   dur.    hum.   passos              swing  nível
+    static const std::vector<SomWah> lista {
+        som ("Cascata",         (float) (int) P::up,       1.0f, 2.0f, "Harpa",             7.0f,  90.0f, 15.0f, "AnnnAnnnAnnnAnnn",  0.0f, -10.0f),
+        som ("Caixa de música", (float) (int) P::upDown,   0.0f, 2.0f, "Caixa de música",   6.0f, 100.0f, 20.0f, "AnnnAnnn",          0.0f, -10.0f),
+        som ("Estrelas",        (float) (int) P::upDown,   1.0f, 3.0f, "Constelação",       6.0f,  60.0f, 10.0f, "A.nnA.n.A.nnA.n.",  0.0f, -10.0f),
+        som ("Pulsar",          (float) (int) P::pedal,    1.0f, 1.0f, "Polissíntese",      6.0f,  45.0f,  0.0f, "AnnAnnAnAnnAnnAn",  0.0f, -10.0f),
+        som ("Estádio",         (float) (int) P::up,       1.0f, 2.0f, "Muralha",           6.0f,  55.0f,  0.0f, "AnnAnnAnAnnAnnA2",  0.0f, -10.0f),
+        som ("Nuvem",           (float) (int) P::converge, 0.0f, 2.0f, "Aurora",            6.0f, 100.0f, 10.0f, "A-n-n-n-",          0.0f, -10.0f),
+        som ("Barroco",         (float) (int) P::upDown,   1.0f, 2.0f, "Cravo",             6.0f,  80.0f, 12.0f, "AnnnnnAnnnnn",      0.0f, -10.0f),
+        som ("Dança",           (float) (int) P::diverge,  2.0f, 2.0f, "Kalimba",           6.5f,  80.0f, 18.0f, "AnnAn.AnnA.n",      0.0f, -10.0f),
+        som ("Serenata",        (float) (int) P::pedal,    0.0f, 2.0f, "Pizzicato",         7.0f,  70.0f, 20.0f, "AnnAnnAn",         20.0f, -10.0f),
+        som ("Ácido",           (float) (int) P::random,   1.0f, 1.0f, "Baixo ácido",       6.5f,  60.0f,  0.0f, "An-nA.nnA-nAn.An",  0.0f, -10.0f),
+        som ("Baixo vivo",      (float) (int) P::up,       0.0f, 1.0f, "Baixo analógico",   6.0f,  65.0f,  5.0f, "An.nA-nn",          0.0f, -10.0f),
+        som ("Consola",         (float) (int) P::up,       2.0f, 3.0f, "Consola",           6.0f,  40.0f,  0.0f, "AnnAnnAnnAnn",      0.0f, -10.0f) };
     return lista;
+}
+int BactoneProcessor::somDoArpejo() const
+{
+    return juce::jlimit (0, sonsPoliNomes.size(), (int) rawParam ("arp_som")->load()) - 1;
+}
+void BactoneProcessor::escolheSomDoArpejo (int poli, int classico)
+{
+    auto poe = [this] (const char* id, float v)
+    {
+        if (auto* p = params.getParameter (id))
+        {
+            p->beginChangeGesture();
+            p->setValueNotifyingHost (p->convertTo0to1 (v));
+            p->endChangeGesture();
+        }
+    };
+    if (poli < 0)
+        poe ("arp_wave", (float) classico);
+    poe ("arp_som", (float) (poli + 1));
 }
 void BactoneProcessor::aplicaSomArp (int indice)
 {
@@ -4951,6 +4986,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         arpSettings.swing = rawParam ("arp_swing")->load() * 0.01f;
         arpSettings.gate = rawParam ("arp_gate")->load() * 0.01f;
         arpSettings.wave = (int) rawParam ("arp_wave")->load();
+        arpSettings.poli = somDoArpejo();
+        arpSettings.leve = getSynthLeve();
         arpSettings.tone = rawParam ("arp_tone")->load();
         arpSettings.synthGain = dbGain (pArpLevel->load());
         arpSettings.hostBpm = hostBpm;

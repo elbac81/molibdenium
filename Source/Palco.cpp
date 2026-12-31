@@ -6629,6 +6629,7 @@ void PainelPropriedades::mostra (const juce::String& novo)
     barraWah.reset();
     curvaViva.reset();
     paginaArp.reset();
+    somDoArp.reset();
     visorNam.reset();
     ruido = {};
     if (id == "ARPEJO")
@@ -6681,6 +6682,7 @@ void PainelPropriedades::mostra (const juce::String& novo)
         if (par == nullptr || feitos.contains (pid) || pid == onParam || (id == "PEDAL NAM" && ! mostraNoPedalNam (pid))
             || (pid == "reverb_tensao" && ! reverbNoModo (3)) || (pid == "reverb_oitava" && ! reverbNoModo (5)) || ((pid == "chorus_cor" || pid == "chorus_lowcut") && ! chorusLargo())
             || (pid == "reverb_bal" && ! reverbComDois())
+            || (pid == "arp_wave" && proc.somDoArpejo() >= 0)   // (v1.27) com um som do Synth, a onda não conta
             || (id == "SINTETIZADOR" && ! synthMostra (pid)))   // (v1.12) o Equilíbrio só com um 2.º modo
             return;
         feitos.add (pid);
@@ -7142,6 +7144,21 @@ void PainelPropriedades::refazVozes()
         seletor->escolhido = proc.somArpAgora();
         seletor->onEscolhe = [this] (int i) { proc.aplicaSomArp (i); };
         addAndMakeVisible (*seletor);
+        arpEraClassico = proc.somDoArpejo() < 0;
+        somDoArp = std::make_unique<PilulaTexto> (nomeDoSomArp());
+        somDoArp->botao = true;
+        somDoArp->traduzido = true;
+        somDoArp->setComponentID ("arp_som:");
+        somDoArp->onClick = [this]
+        {
+            juce::Component::SafePointer<PainelPropriedades> eu (this);
+            menuDoSomArp().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (somDoArp.get()), [eu] (int r)
+            {
+                if (eu != nullptr && r > 0)
+                    eu->escolheSomArp (r);
+            });
+        };
+        addAndMakeVisible (*somDoArp);
     }
     if (id == "SINTETIZADOR" && ! compacto)   // (v1.25) também com sons prontos; a onda e o resto em «MAIS ›»
     {
@@ -7556,6 +7573,19 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
             seletor->repaint();
         }
     }
+    if (id == "ARPEJO" && somDoArp != nullptr)
+    {
+        if (arpEraClassico != (proc.somDoArpejo() < 0))
+        {
+            mostra (id);   // com um som do Synth não há a onda, e ao contrário
+            return;
+        }
+        if (const auto nome = nomeDoSomArp(); nome != somDoArp->texto)
+        {
+            somDoArp->texto = nome;
+            somDoArp->repaint();
+        }
+    }
     if ((id == "SINTETIZADOR" || id == "ARPEJO" || id == "SLICER") && seletor != nullptr)
         if (const int som = id == "SLICER" ? proc.somSlicerAgora() : id == "ARPEJO" ? proc.somArpAgora() : proc.somPoliAgora() >= 0 ? synthFamilia : proc.somSynthAgora(); seletor->escolhido != som)
         {
@@ -7573,6 +7603,46 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
     }
     if (id == "LOOPER")
         refrescaLooper (learningId, learnedIds);
+}
+
+juce::String PainelPropriedades::nomeDoSomArp() const
+{
+    const int som = proc.somDoArpejo();
+    const auto nome = som >= 0 ? N (BactoneProcessor::sonsPoliNomes[som]) : proc.params.getParameter ("arp_wave")->getCurrentValueAsText();
+    return N ("Som") + ": " + nome + juce::String::fromUTF8 (" ›");
+}
+
+juce::PopupMenu PainelPropriedades::menuDoSomArp() const
+{
+    using Poli = synth::SintePoli;
+    juce::PopupMenu m;
+    const int agora = proc.somDoArpejo();
+    for (int c = 0; c < Poli::numCategorias; ++c)
+    {
+        juce::PopupMenu familia;
+        for (int i = 0; i < Poli::numSons(); ++i)
+            if (Poli::categoriaDoSom (i) == c)
+                familia.addItem (100 + i, N (BactoneProcessor::sonsPoliNomes[i]), true, i == agora);
+        m.addSubMenu (N (juce::String::fromUTF8 (Poli::nomeDaCategoria (c))), familia, true, nullptr, agora >= 0 && Poli::categoriaDoSom (agora) == c);
+    }
+    // Os oito de antes, para quem gostava deles.
+    if (auto* onda = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter ("arp_wave")))
+    {
+        juce::PopupMenu antigos;
+        for (int i = 0; i < onda->choices.size(); ++i)
+            antigos.addItem (10 + i, N (onda->choices[i]), true, agora < 0 && onda->getIndex() == i);
+        m.addSeparator();
+        m.addSubMenu (N (juce::String::fromUTF8 ("Clássicos")), antigos, true, nullptr, agora < 0);
+    }
+    return m;
+}
+
+void PainelPropriedades::escolheSomArp (int qual)
+{
+    if (qual >= 100)
+        proc.escolheSomDoArpejo (qual - 100);
+    else if (qual >= 10)
+        proc.escolheSomDoArpejo (-1, qual - 10);
 }
 
 void PainelPropriedades::escreveParam (const char* pid, float valor)
@@ -7767,6 +7837,9 @@ void PainelPropriedades::resized()
         // para os botões não ficarem pequenos na janela pequena.
         if (knobs.size() >= 10 && seletor == nullptr && seletor2 == nullptr && visorNam == nullptr && acoes.empty())
             divisoria = juce::jmin (divisoria, juce::jmax (precisa, juce::roundToInt (170.0f * k)));
+        // (v1.27) O arpejador: doze arpejos prontos em três colunas, e o som na linha do nome.
+        if (id == "ARPEJO")
+            divisoria = juce::jmax (divisoria, juce::jmin (juce::roundToInt (520.0f * k), juce::roundToInt ((float) r.getWidth() * 0.44f)));
         // (v1.12) Uma 2.ª lista comprida (os doze padrões do Slicer) com poucos botões: a coluna vai até mais de metade.
         if (seletor2 != nullptr && ((seletor2->nomes.size() >= 8 && knobs.size() <= 5) || id == "SINTETIZADOR"))
             divisoria = juce::jmax (divisoria, juce::jmin (juce::roundToInt (660.0f * k), juce::roundToInt ((float) r.getWidth() * 0.56f)));
@@ -7896,6 +7969,12 @@ void PainelPropriedades::resized()
         }
         else
             seletor->setBounds (x0, yS, wLivre, hS);
+        if (somDoArp != nullptr)
+        {
+            somDoArp->px = 12.0f * k;
+            const int x = ligar.getRight() + juce::roundToInt (12.0f * k);
+            somDoArp->setBounds (x, ligar.getY(), divisoria - x0 - x, hBotao);
+        }
         if (acaoEmCima)
             for (auto& b : acoes)
             {

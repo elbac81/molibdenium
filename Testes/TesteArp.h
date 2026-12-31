@@ -144,6 +144,9 @@ static void testaArp (double sr, int bloco)
             s.stepsPerBeat = std::array<int, 4> { 2, 4, 3, 1 }[(size_t) v ("arp_division")];
             s.oitavas = 1 + (int) v ("arp_oitavas");
             s.wave = (int) v ("arp_wave");
+            s.poli = p.somDoArpejo();
+            s.swing = v ("arp_swing") * 0.01f;
+            ok = ok && s.poli >= 0;
             s.tone = BactoneProcessor::sonsArp()[(size_t) i].valores[4].second;
             s.synthGain = juce::Decibels::decibelsToGain (v ("arp_level"));
             s.gate = v ("arp_gate") * 0.01f;
@@ -163,6 +166,76 @@ static void testaArp (double sr, int bloco)
             linha << BactoneProcessor::sonsArp()[(size_t) i].nome << " " << juce::String (vol, 1) << "  ";
         }
         std::printf ("      Sons do Arpeggiator, volume (LUFS): %s\n", linha.toRawUTF8());
-        verifica (ok && maximo - minimo < 3.0 && minimo > -45.0, "arpeggiator (v1.25): os seis sons prontos põem-se, reconhecem-se e tocam a volumes parecidos");
+        verifica (ok && maximo - minimo < 3.0 && minimo > -45.0, "arpeggiator (v1.27): os doze arpejos prontos, com os sons do Synth, põem-se, reconhecem-se e tocam a volumes parecidos");
+    }
+    // 4. (v1.27) Os 46 sons do Synth: todos soam, a volumes parecidos com o Pluck, iguais com blocos de 64 e de 512, e calam-se ao desligar.
+    {
+        std::vector<float> x ((size_t) (3.6 * sr), 0.0f);
+        for (int n : { 45, 52, 57, 60, 64 })
+            corda (x, 0.1, midi (n), 0.12);
+        auto toca = [&] (int poli, int b)
+        {
+            A a;
+            a.prepare (sr, b);
+            a.poeBpm (100.0);
+            A::Settings s;
+            s.comoTocado = true;
+            s.stepsPerBeat = 4;
+            s.poli = poli;
+            s.synthGain = 0.3f;
+            s.passos[0] = s.passos[8] = A::Passo::acento;
+            s.passos[7] = A::Passo::ratchet2;
+            juce::AudioBuffer<float> y (2, (int) x.size());
+            y.clear();
+            for (int k = 0; k + b <= y.getNumSamples(); k += b)
+            {
+                s.enabled = k < (int) (2.4 * sr) / 512 * 512;
+                juce::MidiBuffer m;
+                a.process (x.data() + k, y.getWritePointer (0, k), y.getWritePointer (1, k), b, m, s);
+            }
+            return y;
+        };
+        const auto pluck = toca (-1, 64);
+        const double base = sintetica::volumeK (pluck, 0, sr);
+        double pior = 0.0;
+        bool iguais = true, calam = true;
+        juce::String linha;
+        for (int i = 0; i < synth::SintePoli::numSons(); ++i)
+        {
+            const auto y = toca (i, 64);
+            const double v = sintetica::volumeK (y, 0, sr) - base;
+            pior = juce::jmax (pior, std::abs (v));
+            if (std::abs (v) > 3.0)
+                linha << BactoneProcessor::sonsPoliNomes[i] << " " << juce::String (v, 1) << "  ";
+            calam = calam && y.getMagnitude (y.getNumSamples() - 2400, 2400) < 0.2f * y.getMagnitude (0, y.getNumSamples());
+            if (i % 9 == 0)
+            {
+                // (o ruído do sopro e do arco sai por outra ordem, por isso não é ao bit)
+                const auto z = toca (i, 512);
+                for (int k = 0; k < (int) (2.4 * sr); ++k)
+                    iguais = iguais && std::abs (y.getSample (0, k) - z.getSample (0, k)) < 0.1f * y.getMagnitude (0, y.getNumSamples());
+            }
+        }
+        std::printf ("      Arpejador com os sons do Synth: o que mais foge ao Pluck %.1f dB (%s), iguais %d, calam-se %d\n", pior, linha.toRawUTF8(), (int) iguais, (int) calam);
+        verifica (pior < 5.0 && iguais && calam, "arpeggiator (v1.27): os 46 sons do Synth tocam a tempo, a volumes parecidos, e calam-se ao desligar");
+    }
+    // 5. (v1.27) No ecrã: o menu do som tem as famílias e os clássicos, e escolher muda o que soa; um som guardado de antes fica no clássico.
+    {
+        BactoneProcessor p;
+        p.prepareToPlay (sr, bloco);
+        const bool deOrigem = p.somDoArpejo() == -1;
+        auto editor = abreEditor (p);
+        auto* palco = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        palco->abrePropriedades ("ARPEJO");
+        auto& painel = palco->getPainelPropriedades();
+        const auto menu = painel.menuDoSomArp();
+        painel.escolheSomArp (opcao (menu, "Kalimba"));
+        const bool kalimba = p.somDoArpejo() == BactoneProcessor::sonsPoliNomes.indexOf ("Kalimba");
+        painel.refresh ({}, {});
+        const bool semOnda = ! painel.getKnobIds().contains ("arp_wave");
+        painel.escolheSomArp (10 + 3);
+        painel.refresh ({}, {});
+        const bool classico = p.somDoArpejo() == -1 && (int) p.params.getRawParameterValue ("arp_wave")->load() == 3 && painel.getKnobIds().contains ("arp_wave");
+        verifica (deOrigem && kalimba && semOnda && classico, "arpeggiator (v1.27): o som escolhe-se num menu por famílias, com os clássicos à parte");
     }
 }

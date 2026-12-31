@@ -369,6 +369,8 @@ namespace
         { "Baixos", "Basses" },
         { "Cordas", "Strings" }, { "Largada", "Release" }, { "Polifónico", "Polyphonic" }, { "Oitava", "Octave" },
         { "Volume estável", "Steady volume" }, { "Trance", "Trance" }, { "Máquina", "Machine" }, { "Balanço", "Swing" }, { "Maré", "Tide" }, { "Sombra", "Shadow" },
+        { "Estrelas", "Stars" }, { "Estádio", "Stadium" }, { "Barroco", "Baroque" }, { "Dança", "Dance" }, { "Serenata", "Serenade" }, { "Ácido", "Acid" }, { "Clássicos", "Classics" },
+        { "Arpejo Som do Synth", "Arpeggio Synth Sound" },
         { "Cascata", "Cascade" }, { "Caixa de música", "Music box" }, { "Pulsar", "Pulse" }, { "Baixo vivo", "Live bass" }, { "Nuvem", "Cloud" }, { "Consola", "Console" },
         { "Dedilhado", "Pluck" }, { "Muralha", "Wall" }, { "Sustentação", "Sustain" }, { "Queda", "Decay" }, { "Sub", "Sub" },
         { "Corpo", "Body" }, { "Presença", "Presence" }, { "Macio", "Soft" }, { "EXATO", "EXACT" }, { "Sons", "Sounds" },
