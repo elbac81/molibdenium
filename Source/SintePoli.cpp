@@ -644,7 +644,7 @@ void SintePoli::atribui (const Receita& r, const Ajustes& a)
     {
         const auto k = (size_t) i;
         desde[k] = juce::jmin (1000, desde[k] + passo);
-        if (! ligada[k] && ! calado && (soa[k] > 0.55f || (novo[k] > 0.5f && soa[k] > 0.4f)))
+        if (! ligada[k] && ! calado && (soa[k] > 0.8f || (novo[k] > 0.7f && soa[k] > 0.6f)))
         {
             ligada[k] = tocada[k] = true;
             desde[k] = falta[k] = 0;

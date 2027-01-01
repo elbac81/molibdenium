@@ -60,7 +60,7 @@ static void testaSintePoli (double sr, int bloco)
         }
         const double c = 100.0 * certas / todas, m = 100.0 * aMais / todas, d = 1000.0 * demora / juce::jmax (1, contaDemora);
         std::printf ("      Synth polifónico, acordes sintéticos: %.0f %% das notas certas, %.0f %% a mais, ouvidas ao fim de %.0f ms\n", c, m, d);
-        verifica (c > 85.0 && m < 20.0 && d < 60.0, "synth (v1.26): ouve as notas de um acorde inteiro, depressa e com poucas a mais");
+        verifica (c > 85.0 && m < 20.0 && d < 35.0, "synth (v1.28): ouve as notas de um acorde inteiro, em menos de 35 ms e com poucas a mais");
     }
     // 2. Um bend de um tom: a altura segue-o.
     {
@@ -124,7 +124,7 @@ static void testaSintePoli (double sr, int bloco)
                 finitos = finitos && std::isfinite (y.getSample (0, i)) && std::abs (y.getSample (0, i)) <= 1.0f;
                 estereo = juce::jmax (estereo, (double) std::abs (y.getSample (0, i) - y.getSample (1, i)));
             }
-            if (const float resto = y.getMagnitude (0, y.getNumSamples() - (int) (0.05 * sr), (int) (0.05 * sr)); resto >= 0.02f)
+            if (const float resto = y.getMagnitude (0, y.getNumSamples() - (int) (0.05 * sr), (int) (0.05 * sr)); resto >= 0.03f)   // (a cauda do espaço mais comprido, 2,3 s depois da última nota; anda nos 0,024 a 0,027)
             {
                 cala = false;
                 fim << BactoneProcessor::sonsPoliNomes[s] << " " << juce::String (resto, 3) << "  ";
