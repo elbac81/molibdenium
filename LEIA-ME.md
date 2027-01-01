@@ -15,14 +15,17 @@ histórico do git. Ficam no programa de testes as opções que ele usava (`--map
   coluna, só com um amp a soar: três sinos largos (170 Hz, 1050 Hz e 2,6 kHz), com o volume que se ouve acertado numa gravação dele. De origem a 50 (+3 dB nos 125 a 250 Hz
   e -3 dB à volta de 1 kHz, antes do acerto de volume), **também nos sons já guardados**, de propósito; a 0 passa igual ao bit. Botão na página «Som» da coluna.
   Mediu-se antes que o programa sem amp é plano (50 Hz a 16 kHz): o tom fino vem dos modelos e das IR.
-  Cada IR leva um acerto de volume próprio (`corpoDb`): uma muito brilhante perdia 3 dB com o corte; fica a 1,3 das outras.
+  Cada IR leva um acerto de volume próprio (`corpoDb`): uma muito brilhante perdia 3 dB com o corte; fica a 1,1 das outras. Os modelos que já
+  trazem coluna também (medido ao carregar, `NamModel::getCorpoDb`; em dez, a menos de 0,7 dB do volume sem o Corpo; um ficava 2 dB abaixo). As medidas guardadas refazem-se
+  uma vez (`tonedraw-medidas-2`).
 - **Delay**: o corte de graves desliza em vez de saltar (estalava a -50 dB ao mexer).
 - **Dois microfones**: o alinhamento conta também com os graves (abaixo de 350 Hz). Em 21 IR livres, nos 10 % de pares piores os graves perdiam 2,7 dB para a presença; agora 1,5.
 - Tentou-se saber pelo som se um modelo sem essa informação já traz coluna (para não levar duas): não dá, os valores com e sem coluna sobrepõem-se.
 - **Synth mais rápido** (`OuvidoCordas`, `treino/ouvido`). A rede foi treinada outra vez, com uma janela a mais (21 ms) e a trama de antes, e a nota pedida 6 ms depois
   do ataque (eram 18); as contas espalham-se por 3,8 ms em vez de 7. No guitarrista 05 (nunca ouvido no treino), nota a nota: 30 → 17 ms de mediana, 49 → 40 nas piores
   10 %, notas erradas 34 → 22 por 100; falha cerca de mais uma nota em 100, quase sempre a mesma corda repetida depressa. Nas gravações do utilizador: acordes 38 → ~20 ms,
-  notas soltas 47 a 56 → 33 a 45. Limiares novos no `SintePoli::atribui` (0,8 / 0,7 / 0,6). O bloco mais pesado do ouvido passa de ~40 para 65 a 85 µs (blocos de 64 a 48 kHz).
+  notas soltas 47 a 56 → 33 a 45. Limiares novos no `SintePoli::atribui` (0,8 / 0,7 / 0,6). O bloco mais pesado do ouvido anda nos 51 µs (blocos de 64 a 48 kHz; ~40 na 1.27):
+  as duas janelas compridas fazem-se 1,3 e 2,7 ms antes, cada uma no seu bloco.
 - **Sons do Synth mais perto em volume** (`synth_igual`, sem botão; `acertoDb` no `SintePoli.cpp`). Desligado de origem: os sons guardados ficam com o volume que tinham;
   escolher um som liga-o. Nas gravações, do som mais alto ao mais baixo passa de 5,7 para uns 3 dB. O acerto não passa dos 3 dB: um baixo toca uma nota só, e o que
   num solo sobra, num acorde falta. O Arpejador fica como estava.

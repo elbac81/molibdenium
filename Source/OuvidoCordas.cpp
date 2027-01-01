@@ -219,19 +219,24 @@ bool OuvidoCordas::push (float x)
             etapa = -1;
             return true;
         }
+        // (a janela curta é a última, com o som todo: é ela que apanha o ataque)
         etapa = 0;
-        espetro (0);
+        espetro (2);
         return false;
+    }
+    // (v1.28) As duas janelas compridas fazem-se 16 e 32 amostras antes (1,3 e 2,7 ms), cada uma no seu bloco: juntas pesavam num só.
+    if (pico >= 3.0e-4f)
+    {
+        if (ate == 32)      espetro (0);
+        else if (ate == 31) paraGrelha (0);
+        else if (ate == 16) espetro (1);
+        else if (ate == 15) paraGrelha (1);
     }
     if (etapa < 0)
         return false;
     // As fatias.
     ++etapa;
-    if (etapa == 1)      paraGrelha (0);
-    else if (etapa == 2) espetro (1);
-    else if (etapa == 3) paraGrelha (1);
-    else if (etapa == 4) espetro (2);
-    else if (etapa == 5)
+    if (etapa == 1)
     {
         paraGrelha (2);
         saltou = metade && ! saltou;
@@ -241,7 +246,7 @@ bool OuvidoCordas::push (float x)
             etapa = -1;
         }
     }
-    else if (etapa == 6)
+    else if (etapa == 2)
     {
         // O logaritmo, à volta do mais forte da trama de agora (em cada janela).
         auto ha = [this] (int quantas) { return tramas[(size_t) ((trama + trilhos - quantas) % trilhos)].data(); };
@@ -270,16 +275,16 @@ bool OuvidoCordas::push (float x)
     }
     else
     {
-        // As notas: duas de cada vez na primeira volta e quatro na segunda, para a resposta não demorar (3,8 ms depois da trama; eram 7).
+        // As notas: duas de cada vez na primeira volta e quatro na segunda, para a resposta não demorar (3,5 ms depois da trama; eram 7).
         constexpr int voltas1 = (numNotas + 1) / 2;
-        if (const int i = 2 * (etapa - 7); etapa < 7 + voltas1)
+        if (const int i = 2 * (etapa - 3); etapa < 3 + voltas1)
         {
             primeira (i);
             if (i + 1 < numNotas)
                 primeira (i + 1);
             return false;
         }
-        const int i = 4 * (etapa - 7 - voltas1);
+        const int i = 4 * (etapa - 3 - voltas1);
         for (int k = i; k < juce::jmin (numNotas, i + 4); ++k)
             segunda (k);
         if (i + 4 >= numNotas)

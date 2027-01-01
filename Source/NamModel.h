@@ -48,6 +48,8 @@ public:
     static std::atomic<double> custoDeTeste;
     // A distorção medida ao carregar (0 a 1; 0 nos "Linear"). Ver medeDistorcao.
     double getDistorcao() const { return distorcao; }
+    // O que falta (dB) ao som deste modelo com o Corpo a 50, para ficar ao volume de sem ele.
+    float getCorpoDb() const { return corpoDb; }
 
     void prepare (double sampleRate, int maxBlockSize);
     void process (float* data, int numSamples);   // mono, no próprio buffer, à taxa do prepare
@@ -81,7 +83,8 @@ private:
     static double medeDistorcao (nam_motor::Modelo& m);
     static double medeCusto (nam_motor::Modelo& m, int bloco);
     double custo = 0.0;
-    static double medeVolume (nam_motor::Modelo& m);   // dB, ou -200 se não der
+    static double medeVolume (nam_motor::Modelo& m, double& corpo);   // dB, ou -200 se não der
+    float corpoDb = 0.0f;
     double distorcao = 0.0;   // à taxa interna (a do modelo vezes 'fases')
 
     std::unique_ptr<nam_motor::Modelo> dsp;

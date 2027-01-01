@@ -1220,7 +1220,7 @@ private:
     fx::CortesColuna cortesColuna;
     fx::ConeColuna coneColuna;
     fx::CorpoColuna corpoColuna;
-    std::array<std::atomic<float>, numAmps> corpoDaIr {};
+    std::array<std::atomic<float>, numAmps> corpoDaIr {}, corpoDoNam {};   // o acerto de volume do Corpo: com a IR, ou só com o modelo
     fx::SalaColuna salaColuna;
     fx::DobraColuna dobraColuna;
 

@@ -161,8 +161,8 @@ namespace volumenam
     // O acerto (dB) de uma IR de coluna: com ele, um amp com esta IR soa tão alto como um que já traz a coluna (o
     // filtro de coluna do mede()). A energia da IR não chega: conta igual os graves e os agudos que uma guitarra
     // não tem, e as IR ficavam 1 a 2 dB abaixo.
-    // 'curva' (opcional): o ganho de um filtro a seguir à coluna, pela frequência. Com ela, devolve quanto falta (dB) para o filtro tirar a esta IR
-    // o mesmo volume que tira a uma coluna normal (v1.28, para o Corpo).
+    // 'curva' (opcional): o ganho de um filtro a seguir à coluna, pela frequência. Com ela, devolve o volume (dB) que o filtro
+    // tira a esta IR (v1.28, para o Corpo).
     inline double acertoDaIr (const float* ir, int n, double taxa, double (*curva) (double hz) = nullptr)
     {
         const auto& p = pesos();
@@ -188,25 +188,7 @@ namespace volumenam
                 filtrada += e * std::pow (curva ((double) k * passo), 2.0);
         }
         if (curva != nullptr)
-        {
-            static const double normal = [&]
-            {
-                // (a coluna do mede(), como em pesos())
-                using C = juce::dsp::IIR::Coefficients<float>;
-                const C::Ptr coluna[] { C::makeHighPass (48000.0, 80.0f, 0.707f), C::makeLowPass (48000.0, 5000.0f, 0.541f), C::makeLowPass (48000.0, 5000.0f, 1.307f) };
-                double com = 0.0;
-                for (size_t k = 0; k < p.w.size(); ++k)
-                {
-                    const double hz = juce::jlimit (1.0, 48000.0 * 0.499, (double) k * p.passoHz);
-                    double g = curva (hz);
-                    for (const auto& c : coluna)
-                        g *= c->getMagnitudeForFrequency (hz, 48000.0);
-                    com += p.w[k] * g * g * p.passoHz;
-                }
-                return com / p.comColuna;
-            }();
-            return soma > 0.0 && filtrada > 0.0 && std::isfinite (soma) ? 10.0 * std::log10 (normal * soma / filtrada) : 0.0;
-        }
+            return soma > 0.0 && filtrada > 0.0 && std::isfinite (soma) ? 10.0 * std::log10 (soma / filtrada) : 0.0;
         return soma > 0.0 && std::isfinite (soma) ? 10.0 * std::log10 (p.comColuna / soma) : 0.0;
     }
 }
