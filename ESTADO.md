@@ -15,7 +15,10 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   do bloco da placa e de saber se há estalos. Dividir por núcleos ficou de fora (docs/dsp/12). O caminho leve para ele: Qualidade Média ou Baixa.
 - Por ouvir por ele: os 46 sons do Synth polifónico (mandados a 30/12; os oito primeiros «não estão mal», pediu mais e melhores); se o Synth antigo se cala nas palhetadas abafadas (sem nota 12 % do tempo, antes 5,5 %).
 
-## Interface nova: em conversa num simulador (31/12/2026; nada no programa ainda)
+## Interface nova: ABANDONADA a 1/1/2027, o ecrã fica como está
+
+**O utilizador desistiu** («esquece esta merda toda, vai ficar como está»). O ecrã do programa fica o da 1.27: não retomar nem voltar a propor.
+Nada disto chegou ao programa. O que está em baixo e em `docs/ui/interface-2026-12/` é só registo; nada espera resposta dele.
 
 - Pedido dele: decidir primeiro o ecrã num simulador sem som e só depois passar ao programa. Artifact privado (tem o código todo):
   https://claude.ai/artifact/SUmQLNYinphtHPprQ3FwvV

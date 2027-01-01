@@ -1,5 +1,7 @@
 # Interface nova: simulador, análise crítica, quatro alternativas e a base escolhida (dezembro de 2026)
 
+**Abandonado a 1/1/2027: o utilizador decidiu que o ecrã fica como está (1.27). Isto é só registo; não retomar.**
+
 Pedido do utilizador (30 e 31/12/2026): decidir primeiro o ecrã num simulador sem som e só depois passar
 ao programa. **Nada disto está no programa.** O que ele já escolheu e o que falta decidir está no
 `ESTADO.md` («Interface nova»).
