@@ -795,7 +795,11 @@ void Overdrive::montaCircuito (int voice, double T, float drive, float tom, floa
             diodos.configura (lastDiodo, andarA.s.K, lastSerie);
         if (andarB.s.tipo == circuito::Rede::diodos)
             diodos2.configura (lastDiodo, andarB.s.K, lastSerie);
-        andarA.media = andarA.s.tipo == circuito::Rede::diodos ? Andar::nasHistorias : Andar::nasSaidas;
+        // (v1.28) No Metal e no Laranja, com sobreamostragem, entra também nas histórias: a mesma conta, e na Normal o aliasing de uma nota aguda
+        // com o Drive no máximo desce de -60 para -68 dB (Metal) e de -68 para -81 (Laranja), com o timbre a menos de 0,4 dB. Nas outras vozes
+        // mexia mais no brilho do que no aliasing.
+        const bool tambemNasHistorias = (voice == metal || voice == laranja) && T * rate < 0.13;
+        andarA.media = andarA.s.tipo == circuito::Rede::diodos || tambemNasHistorias ? Andar::nasHistorias : Andar::nasSaidas;
         andarB.media = andarB.s.tipo == circuito::Rede::diodos ? Andar::nasHistorias : Andar::semMedia;
         andarC.media = Andar::nasSaidas;
         andarA.acertaMedia (diodos);

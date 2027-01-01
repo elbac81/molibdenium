@@ -644,7 +644,7 @@ void SintePoli::atribui (const Receita& r, const Ajustes& a)
     {
         const auto k = (size_t) i;
         desde[k] = juce::jmin (1000, desde[k] + passo);
-        if (! ligada[k] && ! calado && (soa[k] > 0.55f || (novo[k] > 0.5f && soa[k] > 0.4f)))
+        if (! ligada[k] && ! calado && (soa[k] > 0.8f || (novo[k] > 0.7f && soa[k] > 0.6f)))
         {
             ligada[k] = tocada[k] = true;
             desde[k] = falta[k] = 0;
@@ -1283,6 +1283,12 @@ void SintePoli::efeitos (const Receita& r, const Ajustes& a, float& e, float& d)
     d += espacoNow * 0.62f * (y[1] + y[3] - y[4] - y[6]);
 }
 
+// (v1.28) O acerto de cada som para ficarem todos ao mesmo volume (dB, pela ordem da lista): medido com as quatro gravações do utilizador e uns
+// acordes sintéticos, o Synth sozinho, no volume pesado para o ouvido (K). Os pads ficam, em média, onde estavam. Não passa dos 3 dB: os baixos
+// tocam uma nota só, e o que num solo sobra, num acorde falta.
+static constexpr float acertoDb[] { -0.4f, 0.4f, 0.4f, -0.2f, -0.1f, 0.1f, 0.0f, -0.2f, 0.2f, 0.1f, -0.1f, 0.3f, -1.0f, -0.9f, -0.2f, -0.6f, -0.7f, -0.1f, -0.9f, -0.2f, -0.7f, -0.5f,
+                                    -0.1f, 0.1f, -0.7f, 0.2f, -0.8f, -0.8f, -0.3f, -0.4f, 0.2f, -0.4f, -0.2f, -0.3f, -1.7f, 0.3f, -0.2f, 0.1f, -0.4f, -0.2f, -0.8f, -1.0f, -0.6f, -0.6f, -1.1f, -3.0f };
+
 void SintePoli::process (const float* guitarra, float* esquerda, float* direita, int total, const Ajustes& a)
 {
     const float passoSom = (float) (1.0 / (0.008 * rate)), kDc = (float) (juce::MathConstants<double>::twoPi * 18.0 / rate), sobe = (float) (1.0 - std::exp (-1.0 / (0.001 * rate))), desce = (float) (1.0 - std::exp (-1.0 / (0.04 * rate)));
@@ -1294,7 +1300,9 @@ void SintePoli::process (const float* guitarra, float* esquerda, float* direita,
     {
         // As fatias são sempre as mesmas, seja qual for o tamanho do bloco do anfitrião: o que muda, muda no princípio de cada uma.
         const int n = juce::jmin (fatia - naFatia, total - feito);
-        const auto& r = lista[(size_t) juce::jlimit (0, (int) lista.size() - 1, somAgora)];
+        const int qual = juce::jlimit (0, (int) lista.size() - 1, somAgora);
+        const auto& r = lista[(size_t) qual];
+        const float acerto = a.igual ? std::pow (10.0f, 0.05f * acertoDb[qual]) : 1.0f;
         if (naFatia == 0)
         {
             if (aMao)
@@ -1368,8 +1376,8 @@ void SintePoli::process (const float* guitarra, float* esquerda, float* direita,
             float ee = (e[i] - dcE) * volume, dd = (d[i] - dcD) * volume;
             efeitos (r, a, ee, dd);
             cauda = juce::jmax (cauda * daTaxa.caudaCai, std::abs (ee) + std::abs (dd));
-            esquerda[feito + i] = somGanho * ee;
-            direita[feito + i] = somGanho * dd;
+            esquerda[feito + i] = somGanho * acerto * ee;
+            direita[feito + i] = somGanho * acerto * dd;
         }
         naFatia = (naFatia + n) % fatia;
         feito += n;

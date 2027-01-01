@@ -124,8 +124,8 @@ void OuvidoCordas::prepare (double sampleRate)
     for (auto& f : filtro)
         f = (float) (f / soma);
     linha.assign ((size_t) (2 * n), 0.0f);
-    const int comprimentos[] { juce::jmin (tamanhoFft, juce::roundToInt (0.125 * taxa)), juce::roundToInt (512.0 / 12000.0 * taxa) };
-    for (int j = 0; j < 2; ++j)
+    const int comprimentos[numJanelas] { juce::jmin (tamanhoFft, juce::roundToInt (0.125 * taxa)), juce::roundToInt (512.0 / 12000.0 * taxa), juce::roundToInt (256.0 / 12000.0 * taxa) };
+    for (int j = 0; j < numJanelas; ++j)
     {
         auto& w = hann[(size_t) j];
         w.resize ((size_t) comprimentos[j]);
@@ -229,9 +229,11 @@ bool OuvidoCordas::push (float x)
     ++etapa;
     if (etapa == 1)      paraGrelha (0);
     else if (etapa == 2) espetro (1);
-    else if (etapa == 3)
+    else if (etapa == 3) paraGrelha (1);
+    else if (etapa == 4) espetro (2);
+    else if (etapa == 5)
     {
-        paraGrelha (1);
+        paraGrelha (2);
         saltou = metade && ! saltou;
         if (saltou)
         {
@@ -239,40 +241,48 @@ bool OuvidoCordas::push (float x)
             etapa = -1;
         }
     }
-    else if (etapa == 4)
+    else if (etapa == 6)
     {
         // O logaritmo, à volta do mais forte da trama de agora (em cada janela).
-        const auto& agora = tramas[(size_t) trama];
-        const auto& ha3 = tramas[(size_t) ((trama + trilhos - 3) % trilhos)];
-        const auto& ha8 = tramas[(size_t) ((trama + trilhos - 8) % trilhos)];
-        float l1 = 0.0f, l2 = 0.0f;
-        for (int i = 0; i < numGrelha; ++i)
-        {
-            l1 = juce::jmax (l1, agora[(size_t) i]);
-            l2 = juce::jmax (l2, agora[(size_t) (i + numGrelha)]);
-        }
-        auto poe = [] (std::array<float, numGrelha>& v, const float* m, float l)
-        {
+        auto ha = [this] (int quantas) { return tramas[(size_t) ((trama + trilhos - quantas) % trilhos)].data(); };
+        float l[numJanelas] {};
+        for (int j = 0; j < numJanelas; ++j)
             for (int i = 0; i < numGrelha; ++i)
-                v[(size_t) i] = juce::jlimit (-3.5f, 1.0f, std::log10 ((m[i] + 1.0e-6f) / (l + 2.0e-5f))) / 1.5f + 1.2f;
+                l[j] = juce::jmax (l[j], ha (0)[j * numGrelha + i]);
+        int q = 0;
+        auto poe = [&] (int quantas, int j)
+        {
+            auto& v = vista[(size_t) q++];
+            const float* m = ha (quantas) + j * numGrelha;
+            for (int i = 0; i < numGrelha; ++i)
+                v[(size_t) i] = juce::jlimit (-3.5f, 1.0f, std::log10 ((m[i] + 1.0e-6f) / (l[j] + 2.0e-5f))) / 1.5f + 1.2f;
         };
-        poe (vista[0], agora.data(), l1);
-        poe (vista[1], agora.data() + numGrelha, l2);
-        poe (vista[2], ha3.data(), l1);
-        poe (vista[3], ha3.data() + numGrelha, l2);
-        poe (vista[4], ha8.data(), l1);
-        nivel = std::log10 (l1 + 1.0e-6f) / 2.0f + 1.0f;
+        poe (0, 0);   // (a primeira leva também os lados de cada harmónico)
+        poe (0, 1);
+        poe (3, 0);
+        poe (3, 1);
+        poe (8, 0);
+        poe (0, 2);
+        poe (1, 2);
+        poe (1, 1);
+        nivel = std::log10 (l[0] + 1.0e-6f) / 2.0f + 1.0f;
+        nivelCurto = std::log10 (l[2] + 1.0e-6f) / 2.0f + 1.0f;
     }
-    else if (etapa < 5 + numNotas)
-        primeira (etapa - 5);
     else
     {
-        // (duas de cada vez, para a resposta não demorar)
-        const int i = 2 * (etapa - 5 - numNotas);
-        segunda (i);
-        if (i + 1 < numNotas)
-            segunda (i + 1);
-        if (i + 2 >= numNotas)
+        // As notas: duas de cada vez na primeira volta e quatro na segunda, para a resposta não demorar (3,8 ms depois da trama; eram 7).
+        constexpr int voltas1 = (numNotas + 1) / 2;
+        if (const int i = 2 * (etapa - 7); etapa < 7 + voltas1)
+        {
+            primeira (i);
+            if (i + 1 < numNotas)
+                primeira (i + 1);
+            return false;
+        }
+        const int i = 4 * (etapa - 7 - voltas1);
+        for (int k = i; k < juce::jmin (numNotas, i + 4); ++k)
+            segunda (k);
+        if (i + 4 >= numNotas)
         {
             soa = soaNova;
             comeca = comecaNova;
@@ -325,13 +335,14 @@ void OuvidoCordas::primeira (int nota)
     for (int h = 0; h < numHarmonicos; ++h)
         for (int o = -2; o <= 2; ++o)
             x[n++] = ve (0, onde[(size_t) h] + 2 * nota + o);
-    for (int v = 1; v <= 4; ++v)
+    for (int v = 1; v < (int) vista.size(); ++v)
         for (int h = 0; h < numHarmonicos; ++h)
             x[n++] = ve (v, onde[(size_t) h] + 2 * nota);
     const float p = -1.0f + 2.0f * (float) nota / (float) (numNotas - 1);
     x[n++] = p;
     x[n++] = p * p - 0.3f;
     x[n++] = nivel;
+    x[n++] = nivelCurto;
     const auto& r = rede();
     camada (x, numEntradas, r.a, r.ab, y, h1);
     camada (y, h1, r.b, r.bb, meio[(size_t) nota].data(), h2);

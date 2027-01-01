@@ -1088,6 +1088,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // (v1.27) O Nível do polifónico. Medido com as gravações do utilizador e um amp: sozinho ficava 8 a 11 dB abaixo da guitarra (5 a 6
     // nos dedilhados). A 0 dB soa 6 dB acima da 1.26; de origem fica a -6, que é o volume da 1.26, para os sons guardados não mudarem.
     // Um Synth novo entra a 0 (synthNovoAoNivel).
+    // (v1.28) Os sons ao mesmo volume entre si. Desligado de origem, para os guardados não mudarem; escolher um som liga-o. Não tem botão.
+    layout.add (toggle ("synth_igual", juce::String::fromUTF8 ("Sintetizador Sons ao mesmo volume").toRawUTF8(), false));
     layout.add (ranged ("synth_nivel", juce::String::fromUTF8 ("Sintetizador Nível").toRawUTF8(), { -12.0f, 12.0f, 0.1f }, -6.0f, "dB"));
     layout.add (choice ("synth_oitava", "Sintetizador Oitava", synthOitavaNames, 1));
     layout.add (toggle ("synth_polos", "Sintetizador 24 dB", false));
@@ -4435,6 +4437,7 @@ void BactoneProcessor::aplicaSomPoli (int indice)
         }
     };
     poe ("synth_som", (float) indice);
+    poe ("synth_igual", 1.0f);   // (v1.28: escolher um som põe-nos todos ao mesmo volume)
     for (const auto& [id, v] : botoesDoPoli)
         poe (id, v);
 }
@@ -5116,6 +5119,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         s.oitava = juce::jlimit (0, 2, (int) rawParam ("synth_oitava")->load()) - 1;
         s.toque = rawParam ("synth_toque")->load();
         s.cresce = rawParam ("synth_cresce")->load();
+        s.igual = rawParam ("synth_igual")->load() > 0.5f;
         s.leve = getSynthLeve();
         const MedeParte mede (*this, parteSynth);
         synthOut.setSize (2, numSamples, false, false, true);

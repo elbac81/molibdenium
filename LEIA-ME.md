@@ -9,6 +9,20 @@ mandou tirar primeiro o som («Não quero lá isso») e depois a página toda (�
 `distribuir/site/try/`, o botão e a ligação da página inicial, a entrada do sitemap e o gerador `distribuir/try/gerar.py`. Está tudo no
 histórico do git. Ficam no programa de testes as opções que ele usava (`--mapa`, `--faixas`, `--beta`). **Não voltar a propor.**
 
+## Novidades da v1.28 (por lançar)
+
+- **Synth mais rápido** (`OuvidoCordas`, `treino/ouvido`). A rede foi treinada outra vez, com uma janela a mais (21 ms) e a trama de antes, e a nota pedida 6 ms depois
+  do ataque (eram 18); as contas espalham-se por 3,8 ms em vez de 7. No guitarrista 05 (nunca ouvido no treino), nota a nota: 30 → 17 ms de mediana, 49 → 40 nas piores
+  10 %, notas erradas 34 → 22 por 100; falha cerca de mais uma nota em 100, quase sempre a mesma corda repetida depressa. Nas gravações do utilizador: acordes 38 → ~20 ms,
+  notas soltas 47 a 56 → 33 a 45. Limiares novos no `SintePoli::atribui` (0,8 / 0,7 / 0,6). O bloco mais pesado do ouvido passa de ~40 para 65 a 85 µs (blocos de 64 a 48 kHz).
+- **Sons do Synth mais perto em volume** (`synth_igual`, sem botão; `acertoDb` no `SintePoli.cpp`). Desligado de origem: os sons guardados ficam com o volume que tinham;
+  escolher um som liga-o. Nas gravações, do som mais alto ao mais baixo passa de 5,7 para uns 3 dB. O acerto não passa dos 3 dB: um baixo toca uma nota só, e o que
+  num solo sobra, num acorde falta. O Arpejador fica como estava.
+- **Overdrive: Metal e Laranja mais limpos na Normal**, sem gastar mais: a média do anti-aliasing entra também nas histórias do andar de ganho. Nota de 1245 Hz, Drive no
+  máximo: -60 → -68 dB e -68 → -81 (até aos 16 kHz). Experimentou-se antes dobrar a sobreamostragem do Metal (-71 dB, mas 11 → 19 % de um núcleo): não compensa.
+- **Auto-wah**: um novo já entrava com o Volume estável, pelo som pronto «Funk»; ficou com teste.
+- Testes: `--melhorias` (`Testes/TesteMelhorias.h`) e casos novos no `--synth-poli`.
+
 ## Novidades da v1.27 (lançada a 1/1/2027)
 
 - **Volta a fundo** (pedido do utilizador, 31/12: «dá uma volta a fundo e vê o que pode ser melhorado, tudo do bom e do melhor»). O programa todo medido e

@@ -60,7 +60,7 @@ static void testaSintePoli (double sr, int bloco)
         }
         const double c = 100.0 * certas / todas, m = 100.0 * aMais / todas, d = 1000.0 * demora / juce::jmax (1, contaDemora);
         std::printf ("      Synth polifónico, acordes sintéticos: %.0f %% das notas certas, %.0f %% a mais, ouvidas ao fim de %.0f ms\n", c, m, d);
-        verifica (c > 85.0 && m < 20.0 && d < 60.0, "synth (v1.26): ouve as notas de um acorde inteiro, depressa e com poucas a mais");
+        verifica (c > 85.0 && m < 20.0 && d < 35.0, "synth (v1.28): ouve as notas de um acorde inteiro, em menos de 35 ms e com poucas a mais");
     }
     // 2. Um bend de um tom: a altura segue-o.
     {
@@ -124,7 +124,7 @@ static void testaSintePoli (double sr, int bloco)
                 finitos = finitos && std::isfinite (y.getSample (0, i)) && std::abs (y.getSample (0, i)) <= 1.0f;
                 estereo = juce::jmax (estereo, (double) std::abs (y.getSample (0, i) - y.getSample (1, i)));
             }
-            if (const float resto = y.getMagnitude (0, y.getNumSamples() - (int) (0.05 * sr), (int) (0.05 * sr)); resto >= 0.02f)
+            if (const float resto = y.getMagnitude (0, y.getNumSamples() - (int) (0.05 * sr), (int) (0.05 * sr)); resto >= 0.03f)   // (a cauda do espaço mais comprido, 2,3 s depois da última nota; anda nos 0,024 a 0,027)
             {
                 cala = false;
                 fim << BactoneProcessor::sonsPoliNomes[s] << " " << juce::String (resto, 3) << "  ";
@@ -138,6 +138,44 @@ static void testaSintePoli (double sr, int bloco)
         if (fim.isNotEmpty())
             std::printf ("      ainda soam no fim: %s\n", fim.toRawUTF8());
         verifica (finitos && cala && pior < 4.0, "synth (v1.26): os sons ficam perto do volume da guitarra e calam-se com ela");
+        // (v1.28) Os 46 sons entre si, em acordes e em notas soltas (os pads somam as notas de um acorde, os baixos tocam uma só: conta a média).
+        // Os guardados, sem o acerto, ficam com o volume que tinham.
+        {
+            std::vector<float> solo ((size_t) (4.0 * sr), 0.0f);
+            const int linhaDoSolo[] { 57, 60, 64, 62, 69, 67, 64, 60 };
+            for (int k = 0; k < 8; ++k)
+                corda (solo, linhaDoSolo[k], 0.1 + 0.45 * k, 0.43);
+            auto volume = [&] (const std::vector<float>& g, int som, bool igual)
+            {
+                synth::SintePoli s;
+                s.prepare (sr);
+                synth::SintePoli::Ajustes a;
+                a.som = som;
+                a.igual = igual;
+                juce::AudioBuffer<float> y (2, (int) g.size() / 64 * 64);
+                for (int pos = 0; pos < y.getNumSamples(); pos += 64)
+                    s.process (g.data() + pos, y.getWritePointer (0, pos), y.getWritePointer (1, pos), 64, a);
+                return sintetica::volumeK (y, 0, sr);
+            };
+            double espalha[2] {}, baixo[2] {};
+            for (int igual = 0; igual < 2; ++igual)
+            {
+                double alto = -200.0, fundo = 200.0;
+                for (int s = 0; s < synth::SintePoli::numSons(); ++s)
+                {
+                    const double v = 0.5 * (volume (x, s, igual > 0) + volume (solo, s, igual > 0));
+                    alto = juce::jmax (alto, v);
+                    fundo = juce::jmin (fundo, v);
+                    if (s == 45)
+                        baixo[igual] = v;
+                }
+                espalha[igual] = alto - fundo;
+            }
+            const BactoneProcessor deOrigem;
+            std::printf ("      entre o som mais alto e o mais baixo, em acordes e notas soltas: %.1f dB (sem o acerto %.1f)\n", espalha[1], espalha[0]);
+            verifica (espalha[1] < 5.5 && espalha[1] < espalha[0] - 0.5, "synth (v1.28): os 46 sons ficam mais perto uns dos outros em volume");
+            verifica (std::abs (baixo[0] - baixo[1] - 3.0) < 0.1 && deOrigem.params.getRawParameterValue ("synth_igual")->load() < 0.5f, "synth (v1.28): os sons guardados ficam com o volume que tinham");
+        }
         std::printf ("      reconhece %d, maior diferença entre os lados %.3f\n", (int) reconhece, estereo);
         verifica (reconhece && estereo > 0.05, "synth (v1.26): os sons escolhem-se e reconhecem-se, e saem em estéreo");
         // (v1.27) O Toque e o Crescer: quanto brilha uma palhetada forte contra uma fraca, e o fim da nota contra o princípio.

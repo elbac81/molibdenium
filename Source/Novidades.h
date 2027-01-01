@@ -19,6 +19,13 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "1.28", {
+                { "O Synth responde mais depressa: as notas soltas entram uns 15 ms mais cedo e os acordes até 20, e toca menos notas que não tocaste.",
+                  "The Synth answers faster: single notes come in about 15 ms sooner and chords up to 20, and it plays fewer notes you didn't." },
+                { "Os sons do Synth ficam mais perto uns dos outros em volume: trocar de som já não salta tanto. Os que já tinhas guardado não mudam de volume.",
+                  "The Synth's sounds sit closer to each other in volume: changing sound no longer jumps as much. The ones you had saved keep their volume." },
+                { "Overdrive: o Metal e o Laranja ficam mais limpos nas notas agudas com muito ganho.",
+                  "Overdrive: the Metal and Orange voices are cleaner on high notes with a lot of gain." } } },
             { "1.27", {
                 { "O Arpejador toca os 46 sons do Synth, com doze arpejos prontos: Cascata, Estrelas, Estádio, Barroco, Dança, Ácido… Toca em «Som» para escolher.",
                   "The Arpeggiator plays the Synth's 46 sounds, with twelve ready-made arpeggios: Cascade, Stars, Stadium, Baroque, Dance, Acid… Tap Sound to choose." },
