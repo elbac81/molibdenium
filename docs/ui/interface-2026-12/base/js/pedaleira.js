@@ -1,14 +1,14 @@
 // A base escolhida: a Pedaleira (a alternativa B). Atrás, o amp, a coluna e o rack; à frente, a tábua com os pedais.
-// Por cima da B que foi escolhida: uma porta para os ajustes do amp, tocar com música sem tapar a tábua,
-// a etiqueta do outboard como as outras, os três amps redesenhados e duas escolhas ainda por fazer (TD.O).
+// Decidido: pedais desenhados, patches em fila de pés, música como hoje (YouTube e Backing tracks por cima do rig).
+// Por decidir: o amp (TD.O.amp).
 (function (TD) {
 'use strict';
 const { S, P, esc, $$ } = TD;
 
 // ---------------------------------------------------------------- as escolhas por fazer
 // Guardam-se à parte do som: «Repor» não lhes mexe.
-const OPC = TD.OPC = { caras: ['lisas', 'desenhadas'], musica: ['tocar', 'hoje'] };
-const O = TD.O = { caras: 'lisas', musica: 'tocar' };
+const OPC = TD.OPC = { amp: ['escovado', 'painel', 'escuro', 'liso'] };
+const O = TD.O = { amp: 'escovado' };
 const CH_O = 'tonedraw-base-escolhas-1';
 try {
   const g = JSON.parse(localStorage.getItem(CH_O) || '{}');
@@ -17,7 +17,6 @@ try {
 TD.escolhe = (c, v) => {
   if (!OPC[c] || !OPC[c].includes(v)) return;
   O[c] = v;
-  if (c === 'musica' && v === 'hoje') S.ecraC = 'som';
   try { localStorage.setItem(CH_O, JSON.stringify(O)); } catch (e) { /* não faz mal */ }
 };
 
@@ -29,7 +28,6 @@ let tinha = false;
 try { tinha = !!localStorage.getItem(TD.CHAVE); } catch (e) { /* sem memória */ }
 if (!tinha) { for (const c of Object.keys(S)) delete S[c]; Object.assign(S, TD.novo()); }
 S.vista = 'b';
-if (O.musica === 'hoje') S.ecraC = 'som';
 
 // «Loop before the cabinet» (um dos ajustes que hoje não têm porta): os pedais de depois passam a soar entre
 // o amp e a coluna, a seguir ao EQ. O Delay e o Reverb ficam sempre no fim (PluginProcessor, loopAntesSoa).
@@ -42,9 +40,9 @@ TD.zona = z => {
 
 
 // ---------------------------------------------------------------- os três amps e as colunas
-// Minimalistas (pedido do utilizador a 1/1/2027, depois de recusar os de tolex e os de antes): uma caixa lisa e
-// mate por canal, sem materiais nem ferragens. Clean em osso, Crunch em tabaco, Lead em preto e cinza (sem
-// vermelho). O desenho é o mesmo nos três: ao mudar de canal muda a cor, nada muda de sítio. Tudo em CSS.
+// Minimalistas (pedido do utilizador a 1/1/2027, depois de recusar os de tolex e os de antes): uma caixa
+// por canal, sem ferragens. Clean em osso, Crunch em tabaco, Lead em preto e cinza (sem vermelho). Quatro acabamentos
+// para ele comparar: escovado (o metal dos pedais), painel (caixa escura, painel na cor), escuro e liso. O desenho é o mesmo nos três: ao mudar de canal muda a cor, nada muda de sítio. Tudo em CSS.
 // O botão dos ajustes abre o que hoje não tem porta: ganho de entrada, Tight, noise gate e as duas rotas.
 const TIPO = ['clean', 'crunch', 'lead'];
 TD.LAMP = ['#e4e0d5', '#b8936a', '#9aa1a9'];   // a cor de cada canal no Play along e no Stage, a condizer
@@ -75,7 +73,7 @@ P.pop = () => {
     <p>${loopAntes() ? 'The loop pedals now sound between the amp and the cabinet.' : 'The loop pedals sound after the cabinet and the outboard.'} Delay and Reverb always come last.</p></div>`;
 };
 
-// ---------------------------------------------------------------- os pedais: caras lisas (as da B)
+// ---------------------------------------------------------------- os pedais: cores, nomes e legendas
 // A cor da caixa de cada pedal (as que o programa já tem em PedalPill::corDe) e o nome de modelo dos desenhados.
 const COR = { COMP: '#4a90d9', OCT: '#a46ad8', OD: '#d9763a', NAM: '#b58cf0', BOOST: '#e0c13a', EQ: '#8a9099', CHO: '#3ac4c4', TREM: '#d95d8a', DEL: '#7c8794', REV: '#5b7fe0', SYNTH: '#6ad8a4', ARP: '#48c9a0', WAH: '#c9d84a', PEQ: '#9aa3ad', PHASER: '#e08a3a', UNIVIBE: '#b46ad8', SLICER: '#d96a9a' };
 const MARCA = { COMP: 'Smart Torque', OCT: 'Chunky Brother', OD: 'Panic Attack', BOOST: 'Spark Plug', EQ: 'Seven Sisters', TREM: 'Syncope', DEL: 'Promnesia', REV: 'Narcissist' };
@@ -90,16 +88,6 @@ const legenda = id => {
 };
 const cadeado = id => TD.preso(id) && id !== 'EQ' ? P.ic('cadeado', 'cadeado') : '';
 const cls = id => `${S.on[id] ? 'on' : ''} ${S.sel === id ? 'sel' : ''}`;
-const lisa = id => {
-  const p = TD.PED[id];
-  const cara = p.vis === 'faders'
-    ? `<div class="s-fd">${p.main.slice(0, 7).map((x, i) => `<i data-fa="${id}.${i}" style="--n:${TD.frac(id + '.' + i).toFixed(3)}"></i>`).join('')}</div>`
-    : `<div class="s-ks">${[0, 1, 2].map(i => kCara(id + '.' + i)).join('')}</div>`;
-  return `<div class="ped stomp ${cls(id)}" style="--c:${COR[id]};--f:${P.fam(id)}" data-ped="${id}" data-gesto="abre" tabindex="0" role="button" aria-label="Open ${p.n}">
-    ${cara}<div class="s-nome"><b>${p.n}</b><span>${esc(legenda(id))}</span></div>
-    <i class="led"></i><button class="pe" data-z="liga" aria-pressed="${!!S.on[id]}" aria-label="${p.n} on or off"></button>${cadeado(id)}</div>`;
-};
-
 // ---------------------------------------------------------------- os pedais: caras desenhadas (as 9 do programa)
 // A arte e as posições vêm do programa (js/arte.js). Por cima vai o que mexe: botões, luzes e o pé.
 const ARTE = { COMP: 'compressor', OCT: 'octaver', OD: 'overdrive', BOOST: 'boost', EQ: 'eq', CHO: 'chorus', TREM: 'tremolo', DEL: 'delay', REV: 'reverb' };
@@ -150,7 +138,7 @@ const simples = id => {
     <div class="s-ks">${[0, 1, 2].map(i => kCara(id + '.' + i)).join('')}</div><div class="s-des">${P.icone(id)}<b>${p.n}</b></div>
     <i class="luz ${S.on[id] ? 'on' : ''}" style="${lugar(88, 355, 9)};--c:#ff4a1f"></i><button class="pe-a" data-z="liga" aria-pressed="${!!S.on[id]}" aria-label="${p.n} on or off" style="${lugar(114, 324.9, 56.1)}"></button>${cadeado(id)}</div>${titulo(id)}</div>`;
 };
-const pedal = id => O.caras !== 'desenhadas' ? lisa(id) : ARTE[id] ? desenhado(id) : simples(id);
+const pedal = id => ARTE[id] ? desenhado(id) : simples(id);
 // Os faders pequenos da cara do EQ acompanham os da gaveta enquanto se arrasta.
 TD.aoPor = (id, f) => { $$(`[data-fa="${id}"]`).forEach(e => e.style.setProperty('--n', f)); };
 
@@ -158,35 +146,15 @@ TD.aoPor = (id, f) => { $$(`[data-fa="${id}"]`).forEach(e => e.style.setProperty
 const mais = z => (z === 'frente' ? S.frente.length < TD.MAX.frente : S.pos.length < TD.MAX.pos) ? `<button class="s-mais" data-a="pop:junta:${z}" aria-label="Add a pedal">${P.ic('mais')}</button>` : '';
 const tabua = () => {
   const meio = TD.zona('meio'), antes = loopAntes();
-  return `<div class="b-tabua ${O.caras === 'desenhadas' ? 'com-arte' : ''}"><small>In front</small>${TD.zona('frente').map(pedal).join('')}${mais('frente')}
+  return `<div class="b-tabua com-arte"><small>In front</small>${TD.zona('frente').map(pedal).join('')}${mais('frente')}
     <div class="b-caixa"><span>to amp</span><i></i><span>from rack</span></div>${meio.length || antes ? `<small>Amp loop</small>${meio.map(pedal).join('')}${antes ? mais('pos') : ''}` : ''}
     <small>After</small>${TD.zona('pos').map(pedal).join('')}${antes ? '' : mais('pos')}</div>`;
 };
 
 // ---------------------------------------------------------------- atrás: o amp, a coluna e o rack
 // «Outboard gear» escrito como «In front» e «After» (pedido do utilizador no primeiro simulador).
-const tras = () => `<div class="b-tras">${amp()}${coluna()}<div class="b-rack"><small>Outboard gear</small><div class="b-rk">${P.unidade(0)}${P.unidade(1)}</div></div></div>
+const tras = () => `<div class="b-tras v-${O.amp}">${amp()}${coluna()}<div class="b-rack"><small>Outboard gear</small><div class="b-rk">${P.unidade(0)}${P.unidade(1)}</div></div></div>
   <svg class="b-cabos" aria-hidden="true"><path class="cb1"/><path class="cb2"/></svg>`;
-
-// ---------------------------------------------------------------- tocar com música (Play along)
-// Hoje abrir uma música tapa o rig. Aqui a música fica no lugar do amp e da coluna; a tábua, os patches
-// e a gaveta não saem do sítio, e do amp ficam à mão o canal, o Drive e o Master.
-const ondas = [...Array(140)].map((_, i) => Math.round(18 + 62 * Math.abs(Math.sin(i * 0.37) * Math.cos(i * 0.11 + 1)) + 14 * Math.sin(i * 1.7) ** 2));
-const musica = () => {
-  const f = TD.FAIXAS[S.fx];
-  return `<div class="b-tras b-musica">
-    <section class="m-lista"><div class="lin"><h2>Play along</h2><div class="seg"><button class="on">Tracks</button><button data-a="fecha">YouTube</button></div></div>
-      <div class="pl">${TD.FAIXAS.map((x, i) => `<button class="${i === S.fx ? 'on' : ''}" data-a="fx:${i}"><b>${esc(x[0])}</b><span>${x[1]}</span></button>`).join('')}</div></section>
-    <section class="m-onda"><div class="lin"><h2>${esc(f[0])}</h2><span class="eti">1:01 / ${f[1]} · ${S.vel}% speed · key ${S.tom > 0 ? '+' : ''}${S.tom}</span></div>
-      <div class="onda ${S.ab ? 'ab' : ''}">${ondas.map((h, i) => `<i style="height:${h}%" class="${i < 57 ? 'ja' : ''}"></i>`).join('')}<u></u><s></s></div>
-      <div class="tc-bt"><button class="b gr ${S.toca ? 'on' : ''}" data-a="play">${P.ic(S.toca ? 'pausa' : 'play')}${S.toca ? 'Pause' : 'Play'}</button>
-        <button class="b gr ${S.ab ? 'on' : ''}" data-a="ab" aria-pressed="${!!S.ab}">A–B loop</button><button class="b gr" data-a="vel" aria-label="Speed">${S.vel}%</button>
-        <span class="st"><button class="b gr s" data-a="tom:-1" aria-label="Key down">–</button><b class="tom">Key ${S.tom > 0 ? '+' : ''}${S.tom}</b><button class="b gr s" data-a="tom:1" aria-label="Key up">+</button></span>
-        <span class="eti" style="margin-left:auto">Track</span><div class="tr" data-h="track" style="--n:${TD.frac('track')};width:150px"><i></i></div><b class="num" data-vv="track" data-u="%">${TD.txt('track')}%</b></div></section>
-    <section class="m-amp"><div class="m-can">${TD.CANAIS.map((c, i) => `<button class="${S.canal === i ? 'on' : ''}" style="--lz:${TD.LAMP[i]}" data-a="canal:${i}" aria-pressed="${S.canal === i}"><b>${c}</b><span>${esc(TD.NAMS[i][S.nam[i]])}</span></button>`).join('')}</div>
-      <div class="m-k">${TD.K(TD.ampId(1), 58, 'g')}${TD.K(TD.ampId(5), 58, 'g')}</div></section></div>
-  <div class="b-cabos"></div>`;
-};
 
 // ---------------------------------------------------------------- os patches como uma fila de pés
 // O pé fica ao centro, por baixo do nome (pedido do utilizador); o número vai na etiqueta, à esquerda.
@@ -196,14 +164,11 @@ const pes = () => `<section class="b-pes" aria-label="Patches">${S.pat.map((x, i
 }).join('')}${S.mod && S.pa >= 0 && S.pat[S.pa] ? `<button class="sv gr" data-a="regrava">Save “${esc(S.pat[S.pa].n)}”</button>` : `<button class="sv" data-a="guarda">+ Save</button>`}</section>`;
 
 // ---------------------------------------------------------------- o ecrã
-const aTocar = () => O.musica === 'tocar' && S.ecraC === 'tocar';
 TD.AC.comoHoje = () => { TD.ui.aviso = 'Same as today: this page opens over the rig.'; };
 TD.BASE = {
-  abas: () => O.musica === 'tocar'
-    ? [['ecraC:som', 'Rig', !aTocar()], ['ecraC:tocar', 'Play along', aTocar()], ['palco', 'Stage', false]]
-    : [['fecha', 'Rig', true], ['comoHoje', 'YouTube', false], ['comoHoje', 'Backing tracks', false]],
-  corpo: () => `<div class="b-palco ${aTocar() ? 'a-tocar' : ''}">${aTocar() ? musica() : tras()}${tabua()}</div>
-    ${P.gaveta(S.sel)}${pes()}${P.rodape({ semLive: O.musica === 'tocar' })}`,
+  abas: () => [['fecha', 'Rig', true], ['comoHoje', 'YouTube', false], ['comoHoje', 'Backing tracks', false]],
+  corpo: () => `<div class="b-palco">${tras()}${tabua()}</div>
+    ${P.gaveta(S.sel)}${pes()}${P.rodape()}`,
   // Os dois cabos: da caixa de ligações para a entrada do amp, e do rack de volta à tábua.
   depois: raiz => {
     const pal = TD.$('.b-palco', raiz), cx = TD.$('.b-caixa', raiz), amp = TD.$('.b-tras .ampn', raiz), rack = TD.$('.b-rack', raiz), cab = TD.$('svg.b-cabos', raiz);

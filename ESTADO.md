@@ -41,8 +41,9 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 - **Os três amps, 3.ª versão, minimalistas (1/1/2027).** Recusou a mini head («está uma merda, todos os 3») e os de tolex e metal («experimenta
   mais minimalista. Não quero vermelho no lead pode ser cinza/preto»). Agora: caixa lisa e mate por canal, Clean em osso, Crunch em tabaco,
   Lead em preto e cinza, com a coluna a condizer. Não voltar a texturas, ferragens nem vermelho. **À espera do parecer dele.**
-- **Duas escolhas à espera dele** (interruptores no simulador, com «Copiar escolhas»): caras dos pedais lisas (as da B) ou desenhadas; tocar
-  com música num separador «Play along» (a música no lugar do amp, a tábua onde estava; separadores Rig · Play along · Stage) ou como hoje.
+- **Decidido a 1/1/2027**: pedais com as caras desenhadas (falta desenhar 8) e a música como hoje (YouTube e Backing tracks por cima do rig).
+- **Amp por fechar** (ele: «ainda não convence mas está melhor»): o simulador compara quatro acabamentos minimalistas, escovado (o metal dos
+  pedais; recomendado), painel, escuro e liso.
 - **Os 9 pedais desenhados da v0.49 continuam no programa** (`Source/Pedais/*.jpg`, `PedaisDesenho.h`, `PedalDesenhado.*`, compilado e com
   testes; fora do ecrã desde a v0.67, `pedalDesenhado.setVisible (false)`). A opção «Desenhadas» do simulador usa essa arte e essas posições.
   A 10/12 ele tinha anotado passá-los a alumínio escuro sem cor: perguntar antes de os pôr no programa. Na análise eu tinha escrito que a B

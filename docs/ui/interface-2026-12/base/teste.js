@@ -1,5 +1,5 @@
-// Teste do simulador da base (a Pedaleira): as duas escolhas, os três amps novos e os seus ajustes, as caras
-// desenhadas, o Play along, os patches e a página. Sem som, só o ecrã.
+// Teste do simulador da base (a Pedaleira): os acabamentos do amp e os seus ajustes, as caras desenhadas,
+// a música como hoje, os patches e a página. Sem som, só o ecrã.
 const { chromium } = require('playwright');
 (async () => {
   const b = await chromium.launch();
@@ -22,13 +22,14 @@ const { chromium } = require('playwright');
 
   // ---------- como abre
   await abre();
-  ok('abre com as escolhas de origem', await S(() => TD.O.caras === 'lisas' && TD.O.musica === 'tocar'));
+  ok('abre com as escolhas de origem', await S(() => TD.O.amp === 'escovado'));
   ok('os pedais de origem são os do programa', await S(() => TD.S.frente.join() === 'COMP,OCT,OD,NAM' && TD.zona('meio').join() === 'EQ' && TD.zona('pos').join() === 'CHO,DEL,REV'));
-  ok('separadores Rig, Play along e Stage', (await p.locator('#p .abas button').allTextContents()).join() === 'Rig,Play along,Stage');
+  ok('separadores Rig, YouTube e Backing tracks', (await p.locator('#p .abas button').allTextContents()).join() === 'Rig,YouTube,Backing tracks');
   ok('«Outboard gear» escrito como as outras filas', await p.evaluate(() => { const a = getComputedStyle(document.querySelector('.b-rack>small')), c = getComputedStyle(document.querySelector('.b-tabua>small')); return a.writingMode === c.writingMode && a.fontSize === c.fontSize; }));
   ok('nada transborda ao abrir', (await fora()).length === 0, await fora());
 
-  // ---------- os três amps novos e as colunas
+  // ---------- os amps e as colunas
+  await escolhe('amp:liso');
   const cor = sel => p.evaluate(s => getComputedStyle(document.querySelector(s)).backgroundColor, sel);
   const sitios = () => p.evaluate(() => [...document.querySelectorAll('.ampn [data-k], .ampn .a-can, .ampn .a-placa, .ampn .a-bt')].map(e => { const r = e.getBoundingClientRect(), o = document.querySelector('.ampn').getBoundingClientRect(); return [Math.round(r.left - o.left), Math.round(r.top - o.top), e.matches('.a-placa') ? 0 : Math.round(r.width)].join(); }).join(' '));
   const sitio1 = await sitios(); const amps = [];
@@ -56,13 +57,11 @@ const { chromium } = require('playwright');
   }
   await p.click('#repor'); await p.waitForTimeout(150);
 
-  // ---------- caras lisas (a B)
-  await p.click('[data-ped=COMP] .pe');
-  ok('lisas: o pé liga sem abrir', await S(() => !!TD.S.on.COMP && TD.S.sel === 'DEL'));
-  await p.click('[data-ped=COMP] .s-nome');
-  ok('lisas: o corpo abre', await S(() => TD.S.sel === 'COMP'));
-  await roda('[data-ped=OD] [data-k="OD.0"]', -40);
-  ok('lisas: botão na cara mexe sem abrir', await S(() => TD.val('OD.0') > 6 && TD.S.sel === 'COMP'), await S(() => TD.val('OD.0')));
+  // ---------- os quatro acabamentos do amp
+  for (const a of ['liso', 'painel', 'escuro', 'escovado']) {
+    await escolhe('amp:' + a);
+    ok(`acabamento ${a}: aplica-se e os comandos não saem do sítio`, await p.locator('.b-tras.v-' + a).count() === 1 && (await p.locator('.ampn [data-k]').count()) === 6 && (await fora()).length === 0, await fora());
+  }
 
   // ---------- os ajustes do amp
   await p.click('[data-a="pop:setup"]');
@@ -80,7 +79,7 @@ const { chromium } = require('playwright');
   ok('tocar fora fecha os ajustes', await p.locator('.pop').count() === 0);
 
   // ---------- caras desenhadas
-  await escolhe('caras:desenhadas');
+  await p.click('[data-ped=COMP] .s-leg');
   ok('as 9 imagens dos pedais carregam', await p.evaluate(async () => (await Promise.all(['boost', 'chorus', 'compressor', 'delay', 'eq', 'octaver', 'overdrive', 'reverb', 'tremolo', 'pe'].map(n => new Promise(r => { const i = new Image(); i.onload = () => r(i.naturalWidth > 50); i.onerror = () => r(false); i.src = 'img/pedais/' + n + '.webp'; })))).every(Boolean)));
   ok('desenhadas: sete pedais com a arte e um simples', await S(() => document.querySelectorAll('.stomp.arte:not(.simples)').length === 7 && document.querySelectorAll('.stomp.arte.simples').length === 1));
   ok('desenhadas: nada transborda', (await fora()).length === 0, await fora());
@@ -116,39 +115,9 @@ const { chromium } = require('playwright');
   ok('desenhadas: o Delay não sai do fim e avisa', await S(() => TD.S.fim.join() === 'DEL,REV') && (await p.locator('.aviso').count()) === 1);
   await p.screenshot({ path: 't-desenhadas.png' });
 
-  // ---------- Play along
+  // ---------- a música como hoje
   await p.click('#repor'); await p.waitForTimeout(100);
-  ok('«Repor» repõe o som e deixa as escolhas', await S(() => TD.S.frente.join() === 'COMP,OCT,OD,NAM' && TD.O.caras === 'desenhadas'));
-  const tabua0 = await topo('.b-tabua'), gav0 = await topo('.gav');
-  await p.click('#p .abas button >> nth=1'); await p.waitForTimeout(100);
-  ok('Play along: a música no lugar do amp', await p.locator('.b-musica').count() === 1 && await p.locator('.ampn').count() === 0);
-  ok('Play along: a tábua e a gaveta não saem do sítio', (await topo('.b-tabua')) === tabua0 && (await topo('.gav')) === gav0, [tabua0, await topo('.b-tabua')]);
-  ok('Play along: nada transborda', (await fora()).length === 0, await fora());
-  await p.click('.m-lista .pl button >> nth=1');
-  ok('Play along: escolher uma música põe-na a tocar', await S(() => TD.S.fx === 1 && TD.S.toca === true));
-  await p.click('.tc-bt [data-a=play]'); await p.click('.tc-bt [data-a=ab]'); await p.click('.tc-bt [data-a=vel]'); await p.click('.tc-bt [data-a="tom:1"]');
-  ok('Play along: pausa, A–B, velocidade e tom', await S(() => !TD.S.toca && TD.S.ab && TD.S.vel === 75 && TD.S.tom === 1), await S(() => [TD.S.toca, TD.S.ab, TD.S.vel, TD.S.tom]));
-  await p.click('.m-can button >> nth=2');
-  ok('Play along: mudar de canal', await S(() => TD.S.canal === 2));
-  const d0 = await S(() => TD.val('a2.1'));
-  await roda('.m-k .k >> nth=0', -30);
-  ok('Play along: o Drive mexe', (await S(() => TD.val('a2.1'))) > d0);
-  await p.click('[data-ped=COMP] .pe-a');
-  ok('Play along: os pedais ligam na tábua', await S(() => !!TD.S.on.COMP));
-  await p.click('.b-pes button >> nth=2');
-  ok('Play along: os patches mudam', await S(() => TD.S.pa === 2));
-  ok('Play along: o leitor pequeno do rodapé esconde-se', await p.evaluate(() => getComputedStyle(document.querySelector('.rod .leitor')).visibility === 'hidden'));
-  await p.screenshot({ path: 't-tocar.png' });
-  await p.click('#p .abas button >> nth=2'); await p.waitForTimeout(80);
-  ok('Stage abre pelo separador', await p.locator('.palco').count() === 1);
-  await p.keyboard.press('Escape');
-  ok('Esc sai do palco', await p.locator('.palco').count() === 0);
-  await p.click('#p .abas button >> nth=0');
-  ok('de volta ao Rig', await p.locator('.ampn').count() === 1 && (await topo('.b-tabua')) === tabua0);
-
-  // ---------- como hoje
-  await escolhe('musica:hoje');
-  ok('como hoje: Rig, YouTube e Backing tracks', (await p.locator('#p .abas button').allTextContents()).join() === 'Rig,YouTube,Backing tracks');
+  ok('«Repor» repõe o som e deixa a escolha', await S(() => TD.S.frente.join() === 'COMP,OCT,OD,NAM' && TD.O.amp === 'escovado'));
   await p.click('#p .abas button >> nth=1');
   ok('como hoje: o YouTube avisa que tapa o rig', (await p.textContent('.aviso')).includes('opens over the rig'));
   await p.click('.rod [data-a=palco]');
@@ -169,19 +138,18 @@ const { chromium } = require('playwright');
   await p.click('#copiar'); await p.waitForTimeout(200);
   const t1 = await p.evaluate(() => document.querySelector('#texto').hidden ? '' : document.querySelector('#texto').value);
   const st = await p.textContent('#copiado');
-  ok('copiar: copia, ou mostra o texto para copiar à mão', st.includes('Copiado') || (t1.includes('Caras dos pedais: desenhadas') && t1.includes('Tocar com música: como hoje') && !t1.includes('Patches')), [st, t1.slice(0, 40)]);
+  ok('copiar: copia, ou mostra o texto para copiar à mão', st.includes('Copiado') || t1.includes('Amp: escovado'), [st, t1.slice(0, 40)]);
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
   await p.click('#copiar'); await p.waitForTimeout(200);
   const colado = await p.evaluate(() => navigator.clipboard.readText().catch(() => ''));
-  ok('copiar: com licença do browser vai para a área de transferência', colado.startsWith('Tonedraw, base Pedaleira') && colado.includes('desenhadas'), colado.slice(0, 60));
+  ok('copiar: com licença do browser vai para a área de transferência', colado.startsWith('Tonedraw, base Pedaleira') && colado.includes('Amp: escovado'), colado.slice(0, 60));
 
   // ---------- fica guardado ao voltar
-  await abre();
-  ok('ao voltar, as escolhas e o som estão guardados', await S(() => TD.O.caras === 'desenhadas' && TD.O.musica === 'hoje' && TD.S.pa === 5));
+  await escolhe('amp:painel'); await abre();
+  ok('ao voltar, as escolhas e o som estão guardados', await S(() => TD.O.amp === 'painel' && TD.S.pa === 5));
 
-  // ---------- a tábua cheia, nas duas caras
-  for (const c of ['desenhadas', 'lisas']) {
-    await escolhe('caras:' + c);
+  // ---------- a tábua cheia
+  for (const c of ['desenhadas']) {
     await p.evaluate(() => { const S = TD.S; S.frente = ['COMP', 'WAH', 'OCT', 'OD', 'BOOST']; S.pos = ['CHO', 'TREM', 'PHASER']; S.eq = true; S.eqPos = 1; S.fim = ['DEL', 'REV']; S.sel = 'TREM'; TD.desenha(); });
     ok(`tábua cheia (11 pedais, ${c}): nada transborda`, (await fora()).length === 0 && await p.locator('.b-tabua > [data-ped]').count() === 11, await fora());
     ok(`tábua cheia (${c}): sem «+» nas filas cheias`, await p.locator('.b-tabua .s-mais').count() === 0);
