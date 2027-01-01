@@ -91,6 +91,7 @@ void Delay::assenta()
     fitaAgora = aj.fita;
     misturaAgora = aj.mistura;
     fbAgora = fbAlvo;
+    hpA = hpAlvo;
     entraAgora = aj.entra && ! aj.hold ? 1.0f : 0.0f;
     difAgora = aj.difusao;
     panA = panAAlvo;
@@ -226,7 +227,7 @@ void Delay::ajusta (const Ajustes& a)
     if (aj.repeticoes > 0.9f)
         corte = juce::jmax (corte, 40.0f * juce::jmin (1.0f, (aj.repeticoes - 0.9f) / 0.2f));
     hpCorte = corte;
-    hpA = corte > 0.0f ? umPolo (corte, rate) : 1.0f;
+    hpAlvo = corte > 0.0f ? umPolo (corte, rate) : 1.0f;
 
     // A Largura: a guitarra entra nas duas pistas com pesos diferentes e as repetições trocam sempre
     // de pista. A 0 os pesos são iguais (repetições ao meio); a 100 % entra só numa (ping-pong).
@@ -346,6 +347,7 @@ float Delay::passaAlto (Tom& p, float x)
         p.hpX = p.hpY = x;
         p.hpLigado = true;
     }
+    hpA += 0.002f * (hpAlvo - hpA);   // (v1.28: o corte desliza, não salta)
     const float y = hpA * (p.hpY + x - p.hpX);
     p.hpX = x;
     p.hpY = y;

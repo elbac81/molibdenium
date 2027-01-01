@@ -19,16 +19,39 @@ namespace fx
         struct Acerto { int avanco = 0; float sinal = 1.0f; };   // avanco > 0: a 2.ª IR vem atrasada e perde essas amostras
         static Acerto alinha (const juce::AudioBuffer<float>& a, const juce::AudioBuffer<float>& b, double taxa)
         {
-            const int janela = juce::jmin ((int) (taxa * 0.012), a.getNumSamples()), maximo = (int) (taxa * 0.002);
-            const float* pa = a.getReadPointer (0);
-            const float* pb = b.getReadPointer (0);
+            // (v1.28) Contam tanto os graves (abaixo dos 350 Hz, em 30 ms) como o resto: só pelo todo, que é quase só presença, em algumas
+            // colunas os graves dos dois cancelavam-se e o som ficava fino.
+            const int maximo = (int) (taxa * 0.002);
+            auto soGraves = [taxa] (const juce::AudioBuffer<float>& x)
+            {
+                juce::AudioBuffer<float> g (1, juce::jmin (x.getNumSamples(), (int) (taxa * 0.032)));
+                g.copyFrom (0, 0, x, 0, 0, g.getNumSamples());
+                juce::IIRFilter f;
+                f.setCoefficients (juce::IIRCoefficients::makeLowPass (taxa, 350.0));
+                f.processSamples (g.getWritePointer (0), g.getNumSamples());
+                return g;
+            };
+            const auto ga = soGraves (a), gb = soGraves (b);
+            auto semelhanca = [] (const juce::AudioBuffer<float>& x, const juce::AudioBuffer<float>& y, int janela, int d)
+            {
+                const float* px = x.getReadPointer (0);
+                const float* py = y.getReadPointer (0);
+                double s = 0.0, ex = 1.0e-20, ey = 1.0e-20;
+                for (int i = 0; i < juce::jmin (janela, x.getNumSamples()); ++i)
+                {
+                    ex += (double) px[i] * px[i];
+                    if (i < y.getNumSamples())
+                        ey += (double) py[i] * py[i];
+                    if (i + d >= 0 && i + d < y.getNumSamples())
+                        s += (double) px[i] * py[i + d];
+                }
+                return s / std::sqrt (ex * ey);
+            };
             Acerto r;
             double melhor = 0.0;
             for (int d = -maximo; d <= maximo; ++d)
             {
-                double s = 0.0;
-                for (int i = juce::jmax (0, -d), fim = juce::jmin (janela, b.getNumSamples() - d); i < fim; ++i)
-                    s += (double) pa[i] * pb[i + d];
+                const double s = semelhanca (a, b, (int) (taxa * 0.012), d) + semelhanca (ga, gb, (int) (taxa * 0.03), d);
                 if (std::abs (s) > melhor)
                 {
                     melhor = std::abs (s);
@@ -136,6 +159,98 @@ namespace fx
     // O cone (Yeh, Bank e Karjalainen, DAFx-08): o altifalante só distorce a sério em baixo, onde o cone anda mais. O sinal passa a deslocamento
     // (um passa-baixo na ressonância), o deslocamento cede por uma curva, e volta a sinal pelo filtro inverso. Aqui junta-se só a diferença: o
     // que o cone não chegou a andar. Tocado baixo, sai igual.
+    // (v1.28) O Corpo: a correção geral do timbre (pedido do utilizador: «fino, um bocadinho anasalado», mesmo só com o modelo). Três sinos
+    // largos: enche os 100 a 300 Hz, alivia o nariz à volta de 1 kHz e um pouco os 2,6 kHz. A 50 %, +3 e -3 dB; a 0, nada (igual ao bit). O
+    // volume que se ouve fica o mesmo (acertado com uma gravação dele).
+    class CorpoColuna
+    {
+    public:
+        void prepare (double sr)
+        {
+            taxa = sr;
+            quanto.reset (sr, 0.05);
+            quanto.setCurrentAndTargetValue (0.0f);
+            acertoIr.reset (sr, 0.05);
+            acertoIr.setCurrentAndTargetValue (1.0f);
+            primeiro = true;
+            limpa();
+        }
+        void limpa() { estado = {}; feito = -1.0f; }
+        // valor: 0 a 1. porMeioDb: o que esta coluna precisa a mais, a 50 (uma IR muito brilhante perde mais com o corte do que uma normal).
+        void process (float* meio, float* lado, int n, float valor, float porMeioDb = 0.0f)
+        {
+            const float mais = std::pow (10.0f, 0.1f * porMeioDb * valor);
+            if (std::exchange (primeiro, false))
+            {
+                quanto.setCurrentAndTargetValue (valor);
+                acertoIr.setCurrentAndTargetValue (mais);
+            }
+            quanto.setTargetValue (valor);
+            acertoIr.setTargetValue (mais);
+            if (valor <= 0.0f && ! quanto.isSmoothing())
+            {
+                limpa();
+                return;
+            }
+            if (lado == nullptr)
+                estado[1] = {};
+            for (int i = 0; i < n; ++i)
+            {
+                if (i % 16 == 0)
+                    acerta (quanto.skip (juce::jmin (16, n - i)));
+                const float g = ganho * acertoIr.getNextValue();
+                for (int c = 0; c < (lado != nullptr ? 2 : 1); ++c)
+                {
+                    float& x = c == 0 ? meio[i] : lado[i];
+                    for (size_t b = 0; b < 3; ++b)
+                    {
+                        auto& z = estado[(size_t) c][b];
+                        const auto& k = coefs[b];
+                        const float y = k[0] * x + z[0];
+                        z[0] = k[1] * (x - y) + z[1];   // (num sino, b1 = a1)
+                        z[1] = k[2] * x - k[3] * y;
+                        x = y;
+                    }
+                    x *= g;
+                }
+            }
+        }
+
+        // O ganho da curva a 50, sem o acerto de volume (para o VolumeNam).
+        static double curva (double f)
+        {
+            double r = 1.0;
+            for (size_t b = 0; b < 3; ++b)
+            {
+                const double A = std::pow (10.0, db[b] * 0.5 / 40.0), x = f / hz[b], d = 1.0 - x * x, q = x / larga[b];
+                r *= std::sqrt ((d * d + q * q * A * A) / (d * d + q * q / (A * A)));
+            }
+            return r;
+        }
+
+    private:
+        static constexpr float hz[] { 170.0f, 1050.0f, 2600.0f }, db[] { 7.0f, -6.0f, -2.0f }, larga[] { 0.7f, 0.8f, 0.9f };
+        void acerta (float v)
+        {
+            if (v == feito)
+                return;
+            feito = v;
+            const float q = 10.0f * v;
+            ganho = std::pow (10.0f, -0.05f * (0.125f * q + 0.0186f * q * q));
+            for (size_t b = 0; b < 3; ++b)
+            {
+                const double A = std::pow (10.0, db[b] * v / 40.0), w = juce::MathConstants<double>::twoPi * hz[b] / taxa, a = std::sin (w) / (2.0 * larga[b]), d = 1.0 + a / A;
+                coefs[b] = { (float) ((1.0 + a * A) / d), (float) (-2.0 * std::cos (w) / d), (float) ((1.0 - a * A) / d), (float) ((1.0 - a / A) / d) };
+            }
+        }
+        double taxa = 48000.0;
+        bool primeiro = true;
+        float feito = -1.0f, ganho = 1.0f;
+        std::array<std::array<float, 4>, 3> coefs {};
+        std::array<std::array<std::array<float, 2>, 3>, 2> estado {};
+        juce::SmoothedValue<float> quanto, acertoIr;
+    };
+
     class ConeColuna
     {
     public:

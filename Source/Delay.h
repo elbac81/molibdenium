@@ -239,7 +239,7 @@ namespace fx
         float analogAgora = 0.0f, analogAlvo = 0.0f;   // 1 no Analógico (desliza)
         float realceAgora = 0.0f, realceAlvo = 0.0f, bpA1 = 0.0f, bpA2 = 0.0f, bpG = 0.0f, bpK = 1.0f;
         // Os filtros do laço.
-        float poloD = 0.5f, poloF = 0.5f, hpA = 1.0f, hpCorte = 0.0f;
+        float poloD = 0.5f, poloF = 0.5f, hpA = 1.0f, hpAlvo = 1.0f, hpCorte = 0.0f;
         bool comAgudos = true;
         // Ducking.
         float envolvente = 0.0f, kAtaque = 0.0f, kLargar = 0.0f, duckAgora = 0.0f, kDuck = 1.0f;

@@ -20,6 +20,10 @@ namespace novidades
     {
         static const std::vector<Versao> l {
             { "1.28", {
+                { "Som do amp com mais corpo e menos anasalado, em todos os teus sons e sem mudar o volume. No botão Corpo, na página «Som» da coluna, dás mais ou menos; a 0 fica como era.",
+                  "A fuller, less nasal amp sound, in all your sounds and at the same volume. The Body knob, on the cabinet's Sound page, gives you more or less of it; at 0 it is as it was." },
+                { "Coluna com dois microfones: alinham-se também pelos graves, para não deixarem o som fino.",
+                  "Cabinet with two mics: they now line up by the lows as well, so they no longer thin the sound out." },
                 { "O Synth responde mais depressa: as notas soltas entram uns 15 ms mais cedo e os acordes até 20, e toca menos notas que não tocaste.",
                   "The Synth answers faster: single notes come in about 15 ms sooner and chords up to 20, and it plays fewer notes you didn't." },
                 { "Os sons do Synth ficam mais perto uns dos outros em volume: trocar de som já não salta tanto. Os que já tinhas guardado não mudam de volume.",

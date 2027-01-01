@@ -1219,6 +1219,8 @@ private:
     int misturaEspera = 0;                       // thread de áudio: não se pede mais do que ~20 vezes por segundo
     fx::CortesColuna cortesColuna;
     fx::ConeColuna coneColuna;
+    fx::CorpoColuna corpoColuna;
+    std::array<std::atomic<float>, numAmps> corpoDaIr {};
     fx::SalaColuna salaColuna;
     fx::DobraColuna dobraColuna;
 
