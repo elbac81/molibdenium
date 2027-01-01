@@ -24,9 +24,9 @@
 <div id="tela"><div id="camara"></div></div>
 <div id="faixa"><div id="num"></div><div id="tit"></div><div id="txt"></div><img id="marca" src="../site/logo.svg"><div id="barra"></div></div>
 <div class="cartao" id="intro"><img src="../site/logo.svg" style="width:900px"><h1>Your whole rig, on one screen</h1><p>A short tour of how it works</p></div>
-<div class="cartao" id="fim"><img src="../site/icone.svg" style="width:170px"><h1>Free for Windows</h1><p>App and VST3 plugin · comes with 81 free amp captures</p><div class="b">tonedraw.com</div></div>
+<div class="cartao" id="fim"><img src="../site/icone.svg" style="width:170px"><h1>Free for Windows and Mac</h1><p>App and VST3 plugin · comes with 81 free amp captures</p><div class="b">tonedraw.com</div></div>
 </div><script>
-const IMGS = ['rig','menuamp','ligados','semum','juntar','afinador','youtube','faixas','looper','live'];
+const IMGS = ['rig','menuamp','ligados','semum','juntar','afinador','youtube','faixas','looper','live','synth','arp','phaser'];
 const cam = document.getElementById('camara'); const el = {};
 for (const n of IMGS) { const i = document.createElement('img'); i.src = n + '.png'; i.style.opacity = 0; cam.appendChild(i); el[n] = i; }
 const play = document.createElement('div'); play.className = 'play'; play.innerHTML = '<div></div>Any YouTube video'; play.style.opacity = 0; cam.appendChild(play);
@@ -42,6 +42,9 @@ const CENAS = [
  { dur: 6.5, img: 'rig', foco: [60, 225, 1060, 300], dest: [[96, 243, 988, 135, 0.8, 'in front of the amp'], [96, 375, 988, 135, 2.2, 'in the effects loop']], tit: 'Two rows of pedals', txt: 'Four in front of the amp and four in its loop, in the order the sound goes through.' },
  { dur: 5.0, img: 'rig', foco: [70, 225, 1000, 300], dest: [[346, 247, 243, 127, 0.7, 'tap = on / off']], troca: { em: 2.2, img: 'ligados' }, tit: 'Tap a pedal to switch it', txt: 'Drag it to change the order or to move it to the other row. Drag it away to remove it.' },
  { dur: 6.0, img: 'rig', foco: [60, 360, 1480, 370], dest: [[591, 379, 243, 127, 0.7, 'hold a pedal…'], [76, 523, 1448, 189, 1.9, '…its knobs open here']], tit: 'Hold a pedal to open its knobs', txt: 'Every control sits in the drawer under the rows, live, without switching the pedal.' },
+ { dur: 6.0, img: 'synth', foco: [60, 360, 1480, 370], dest: [[100, 580, 186, 122, 0.8, '7 families'], [294, 592, 434, 98, 1.9, '46 sounds']], tit: 'A synth that plays your chords', txt: 'It hears every string, plays full chords in stereo and follows your bends.' },
+ { dur: 6.0, img: 'arp', foco: [60, 360, 1480, 370], dest: [[100, 584, 372, 118, 0.8, '12 arpeggios'], [332, 545, 248, 30, 2.0, 'any synth sound'], [628, 530, 798, 34, 3.2, '16 steps']], tit: 'An arpeggiator that follows you', txt: 'Strum a chord: it picks up the notes and your timing, and plays them in a loop.' },
+ { dur: 4.5, img: 'phaser', foco: [60, 360, 1480, 370], dest: [[268, 543, 208, 32, 0.8, 'ready sounds']], tit: 'Start from a ready sound', txt: 'Most pedals come with their own sounds. Pick one and turn the knobs from there.' },
  { dur: 6.0, img: 'rig', foco: [880, 225, 680, 300], dest: [[1090, 251, 434, 120, 0.8, 'unit 1'], [1090, 383, 434, 120, 1.6, 'unit 2'], [1390, 262, 128, 100, 2.8, 'Drive and Mix']], tit: 'Studio outboard after the cabinet', txt: 'Two rack units play NAM captures of preamps, tape machines or console channels.' },
  { dur: 7.0, img: 'semum', foco: [60, 225, 1480, 630], troca: { em: 2.4, img: 'juntar' }, dest: [[836, 247, 243, 127, 0.7, 'a free slot shows the +', 2.0], [92, 304, 696, 480, 3.2, '17 pedals'], [1000, 318, 524, 500, 4.4, 'what it does, ready to try']], tit: 'Build your board with the +', txt: 'Drag a pedal away to free a slot. The + brings any pedal in, with its main knobs ready to turn.' },
  { dur: 5.5, img: 'rig', foco: [60, 690, 1480, 160], dest: [[84, 730, 1300, 96, 0.8, '8 patches, one tap away'], [1388, 730, 130, 96, 2.2, 'save']], tit: 'Eight patches', txt: 'A patch keeps the whole rig. Step through them with a footswitch or the arrow keys.' },
