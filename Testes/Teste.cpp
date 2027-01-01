@@ -20,6 +20,7 @@
 #include <cstdio>
 #include <map>
 #include <numeric>
+#include <random>
 #include <thread>
 #if defined (_MSC_VER)
  #include <crtdbg.h>
@@ -1317,6 +1318,7 @@ namespace
 #include "TesteSlicerSons.h"
 #include "TesteProntos.h"
 #include "TesteAcordar.h"
+#include "TesteEsforco.h"
 #include "TesteCustoNam.h"
 #include "TesteNamRapido.h"
 #include "TesteCaptura.h"
@@ -1773,6 +1775,21 @@ int main (int argc, char** argv)
     if (argc >= 2 && juce::String (argv[1]) == "--prontos")
     {
         testaProntos (sr, bloco);
+        return falhas == 0 ? 0 : 1;
+    }
+    // BactoneTeste --esforco [semente segundos taxa [nam]]: o teste de esforço (v1.27); sem mais nada, o da bateria de todos os dias.
+    if (argc >= 2 && juce::String (argv[1]) == "--esforco")
+    {
+        if (argc >= 5)
+            testeEsforco::corre ((unsigned) juce::String (argv[2]).getIntValue(), juce::String (argv[3]).getDoubleValue(), juce::String (argv[4]).getDoubleValue(), argc >= 6);
+        else
+            testeEsforco::testes();
+        return falhas == 0 ? 0 : 1;
+    }
+    // BactoneTeste --estados [semente quantos]: os estados guardados estragados (v1.27).
+    if (argc >= 2 && juce::String (argv[1]) == "--estados")
+    {
+        testeEsforco::estados (argc >= 3 ? (unsigned) juce::String (argv[2]).getIntValue() : 1u, argc >= 4 ? juce::String (argv[3]).getIntValue() : 1000);
         return falhas == 0 ? 0 : 1;
     }
     // BactoneTeste --acordar (v1.27).
@@ -12034,6 +12051,7 @@ int main (int argc, char** argv)
             testaSlicerSons (sr, bloco);
             testaProntos (sr, bloco);
             testaAcordar (sr, bloco);
+            testeEsforco::testes();
         }
 
         {
