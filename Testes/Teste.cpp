@@ -6127,6 +6127,7 @@ int main (int argc, char** argv)
         liga (p, "arp_on", 1.0f);
         liga (p, "arp_voz", 1.0f);
         liga (p, "arp_seguir", 0.0f);   // (v0.75: com o andamento fixo; «Seguir» tem teste próprio)
+        liga (p, "arp_attacks", 1.0f);  // (v1.27: «3 ataques», que era o de origem; «Ao 1.º acorde» tem teste próprio)
         p.prepareToPlay (sr, bloco);
 
         const int total = (int) (sr * 7.0);
@@ -6964,6 +6965,7 @@ int main (int argc, char** argv)
             liga (p, "arp_on", 1.0f);
             liga (p, "arp_mix", mistura);
             liga (p, "gate_on", 0.0f);
+            liga (p, "arp_attacks", 1.0f);   // (v1.27: «3 ataques»: aqui o arpejo não chega a começar; de origem arrancava ao 1.º acorde)
             p.prepareToPlay (sr, bloco);
             juce::AudioBuffer<float> buf (2, bloco);
             juce::MidiBuffer midi;

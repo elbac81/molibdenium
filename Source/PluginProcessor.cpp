@@ -60,7 +60,9 @@ const juce::StringArray BactoneProcessor::arpPatternNames { "Sobe", "Desce", "So
                                                             juce::String::fromUTF8 ("Aleatório"), "Duas oitavas",
                                                             "Fora para dentro", "Dentro para fora", "Baixo e notas" };
 const juce::StringArray BactoneProcessor::arpDivisionNames { "Colcheias", "Semicolcheias", "Tercinas", juce::String::fromUTF8 ("Semínimas") };
-const juce::StringArray BactoneProcessor::arpAttackNames { "2 ataques", "3 ataques", "4 ataques", "5 ataques", "6 ataques", "7 ataques", "8 ataques" };
+// (v1.27) «Ao 1.º acorde» vem no fim, para os sons guardados (que guardam o número da opção) ficarem como estavam.
+const juce::StringArray BactoneProcessor::arpAttackNames { "2 ataques", "3 ataques", "4 ataques", "5 ataques", "6 ataques", "7 ataques", "8 ataques",
+                                                          juce::String::fromUTF8 ("Ao 1.º acorde") };
 const juce::StringArray BactoneProcessor::arpOitavaNames { "1 oitava", "2 oitavas", "3 oitavas", "4 oitavas" };
 const juce::StringArray BactoneProcessor::arpNumPassosNames { "1 passo", "2 passos", "3 passos", "4 passos", "5 passos", "6 passos", "7 passos", "8 passos",
                                                               "9 passos", "10 passos", "11 passos", "12 passos", "13 passos", "14 passos", "15 passos", "16 passos" };
@@ -713,7 +715,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (choice ("arp_division", String::fromUTF8 ("Arpejo Divisão"), arpDivisionNames, 0));
     layout.add (ranged ("arp_level", "Arpejo Nível", { -40.0f, 0.0f, 0.1f }, -10.0f, "dB"));
     layout.add (toggle ("arp_sync", "Andamento do anfitrião", false));
-    layout.add (choice ("arp_attacks", "Arpejo Ataques", arpAttackNames, 1));
+    layout.add (choice ("arp_attacks", "Arpejo Ataques", arpAttackNames, 7));   // (v1.27: de origem ao 1.º acorde; era «3 ataques»)
     layout.add (ranged ("arp_swing", "Arpejo Swing", { 0.0f, 100.0f, 1.0f }, 0.0f, "%"));
     layout.add (ranged ("arp_gate", "Arpejo Duração", { 10.0f, 100.0f, 1.0f }, 80.0f, "%"));
     layout.add (choice ("arp_wave", "Arpejo Som",
@@ -4236,6 +4238,7 @@ const std::vector<BactoneProcessor::SomWah>& BactoneProcessor::sonsArp()
                                                     { "arp_gate", duracao }, { "arp_humano", humano }, { "arp_swing", swing }, { "arp_eu_hits", 0.0f } } };
         const int n = (int) std::strlen (passos);
         s.valores.push_back ({ "arp_level", nivel });   // (todos ao mesmo volume)
+        s.valores.push_back ({ "arp_attacks", 7.0f });  // (arrancam ao primeiro acorde, também num som guardado com «3 ataques»)
         s.valores.push_back ({ "arp_passos", (float) (n - 1) });
         for (int i = 0; i < n && i < 16; ++i)
             s.valores.push_back ({ ids[i], passos[i] == 'A' ? 1.0f : passos[i] == '-' ? 2.0f : passos[i] == '.' ? 3.0f : passos[i] == '2' ? 4.0f : 0.0f });
@@ -4296,7 +4299,7 @@ int BactoneProcessor::somArpAgora() const
     {
         bool este = true;
         for (const auto& [id, v] : sonsArp()[(size_t) i].valores)
-            if (este && juce::String (id) != "arp_tone" && juce::String (id) != "arp_level")
+            if (este && juce::String (id) != "arp_tone" && juce::String (id) != "arp_level" && juce::String (id) != "arp_attacks")
                 este = std::abs (params.getParameter (id)->getValue() - params.getParameter (id)->convertTo0to1 (v)) < 0.004f;
         if (este)
             return i;
@@ -5134,7 +5137,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         arpSettings.tone = rawParam ("arp_tone")->load();
         arpSettings.synthGain = dbGain (pArpLevel->load());
         arpSettings.hostBpm = hostBpm;
-        arpSettings.attacksNeeded = 2 + (int) rawParam ("arp_attacks")->load();
+        const int ataques = (int) rawParam ("arp_attacks")->load();
+        arpSettings.attacksNeeded = ataques >= 7 ? 1 : 2 + ataques;   // (a última opção: ao 1.º acorde)
         arpSettings.comoTocado = (int) rawParam ("arp_voz")->load() == 0;
         arpSettings.seguir = rawParam ("arp_seguir")->load() > 0.5f;
         arpSettings.oitavas = 1 + (int) rawParam ("arp_oitavas")->load();

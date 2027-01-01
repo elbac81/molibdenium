@@ -499,6 +499,7 @@ void Arpeggiator::prepare (double sampleRate, int)
         pd.ativa = false;
     state = State::off;
     source = TempoSource::attacks;
+    provisorio = false;
     numAttacks = 0;
     numTaps = 0;
     numPendingTaps = 0;
@@ -612,6 +613,7 @@ void Arpeggiator::onTap (juce::int64 when)
 
     beatSamples = interval;
     source = TempoSource::tap;
+    provisorio = false;
     ++uiTaps;
 
     // A batida também acerta o tempo: o passo seguinte cai nela.
@@ -642,6 +644,23 @@ void Arpeggiator::onAttack (juce::int64 when)
         // A tocar: um ataque novo pode ser um acorde novo. Analisa outra vez; o andamento mantém-se
         // ou (v0.75, «Seguir») acerta-se por ele.
         startCapture (when + (juce::int64) (captureDelaySeconds * rate));
+        if (provisorio && source == TempoSource::attacks)
+        {
+            // (v1.27) Ainda com o andamento de arranque: três palhetadas a tempo dão o andamento de quem toca, e a grelha encosta-se a
+            // cada palhetada (a nota seguinte cai um passo depois dela). Palhetadas mais juntas do que passo e meio não a empurram:
+            // a tocar depressa, o arpejo nunca chegava a soar.
+            const bool achou = aprende (when, false);
+            const double umPasso = beatSamples / (double) stepsPerBeat;
+            if (achou || (double) when - ultimoEncosto >= 1.5 * umPasso)
+            {
+                ancora = ultimoEncosto = (double) when;
+                nextStep = (double) when + umPasso;
+                oddStep = true;
+            }
+            ultimaSeguida = (double) when;
+            provisorio = ! achou;
+            return;
+        }
         if (seguir && source != TempoSource::host)
             segue (when);
         return;
@@ -662,6 +681,44 @@ void Arpeggiator::onAttack (juce::int64 when)
         return;
     }
 
+    if (aoPrimeiro)
+    {
+        // (v1.27) Arranca já, com o último andamento que teve (ou 120): a tempo livre, ou com os acordes afastados, as três palhetadas
+        // a tempo nunca chegavam e o arpejo ficava calado. A primeira nota cai no primeiro passo depois de o acorde estar lido.
+        if (beatSamples < 60.0 * rate / 240.0 || beatSamples > 60.0 * rate / 40.0)
+            beatSamples = 60.0 * rate / 120.0;
+        numAttacks = 0;
+        attackTimes[(size_t) numAttacks++] = when;   // (já conta como a primeira das três)
+        chord = {};
+        startCapture (when + (juce::int64) (captureDelaySeconds * rate));
+        const double umPasso = beatSamples / (double) stepsPerBeat;
+        const double passosAteLer = std::ceil ((captureDelaySeconds + captureSeconds + 0.05) * rate / umPasso);
+        state = State::playing;
+        step = 0;
+        passo = 0;
+        nextStep = (double) when + passosAteLer * umPasso;
+        oddStep = ((int) passosAteLer) % 2 == 1;
+        ancora = ultimoEncosto = (double) when;
+        ultimaSeguida = (double) when;
+        provisorio = true;
+        return;
+    }
+
+    if (! aprende (when, true))
+        return;
+
+    // Começa no tempo seguinte, alinhado com os ataques.
+    state = State::playing;
+    step = 0;
+    passo = 0;
+    nextStep = (double) when + beatSamples;
+    oddStep = false;
+    ancora = nextStep;
+    ultimaSeguida = (double) when;
+}
+
+bool Arpeggiator::aprende (juce::int64 when, bool captura)
+{
     // À escuta: se passaram mais de 2 s desde o último ataque, recomeça a contagem.
     if (numAttacks > 0 && when - attackTimes[(size_t) numAttacks - 1] > (juce::int64) (2.0 * rate))
         numAttacks = 0;
@@ -669,9 +726,9 @@ void Arpeggiator::onAttack (juce::int64 when)
     // Menos de 0,25 s depois do anterior (mais de 240 BPM): não é um tempo, é o volume do acorde
     // a oscilar (as notas fazem batimentos). Não conta.
     if (numAttacks > 0 && when - attackTimes[(size_t) numAttacks - 1] < (juce::int64) (0.25 * rate))
-        return;
+        return false;
 
-    if (numAttacks == 0)
+    if (numAttacks == 0 && captura)
     {
         chord = {};
         startCapture (when + (juce::int64) (captureDelaySeconds * rate));   // acorde: perto do 1.º ataque
@@ -679,7 +736,7 @@ void Arpeggiator::onAttack (juce::int64 when)
     attackTimes[(size_t) numAttacks++] = when;
 
     if (numAttacks < attacksNeeded)
-        return;
+        return false;
 
     // Os intervalos entre ataques seguidos: o andamento é a média deles.
     double shortest = 1.0e30, longest = 0.0, sum = 0.0;
@@ -698,26 +755,18 @@ void Arpeggiator::onAttack (juce::int64 when)
         for (int k = 1; k < numAttacks; ++k)
             attackTimes[(size_t) k - 1] = attackTimes[(size_t) k];
         --numAttacks;
-        return;
+        return false;
     }
 
-    beatSamples = sum / (double) (numAttacks - 1);
-    const double bpm = 60.0 * rate / beatSamples;
+    const double medido = sum / (double) (numAttacks - 1), bpm = 60.0 * rate / medido;
     if (bpm < 40.0 || bpm > 240.0)
     {
         attackTimes[0] = when;
         numAttacks = 1;
-        return;
+        return false;
     }
-
-    // Começa no tempo seguinte, alinhado com os ataques.
-    state = State::playing;
-    step = 0;
-    passo = 0;
-    nextStep = (double) when + beatSamples;
-    oddStep = false;
-    ancora = nextStep;
-    ultimaSeguida = (double) when;
+    beatSamples = medido;
+    return true;
 }
 
 void Arpeggiator::segue (juce::int64 when)
@@ -968,14 +1017,23 @@ void Arpeggiator::process (const float* in, float* out, float* outDir, int numSa
     somPoli = juce::jlimit (-1, synth::SintePoli::numSons() - 1, settings.poli);
     if (somPoli >= 0)
         somPoliSoa = somPoli;
-    attacksNeeded = juce::jlimit (2, maxAttacks, settings.attacksNeeded);
-    if (numAttacks >= attacksNeeded && state != State::playing)
+    aoPrimeiro = settings.attacksNeeded <= 1;
+    attacksNeeded = aoPrimeiro ? 3 : juce::jlimit (2, maxAttacks, settings.attacksNeeded);
+    if (numAttacks >= attacksNeeded && (state != State::playing || provisorio))
         numAttacks = 0;   // passou a precisar de menos ataques a meio da contagem: recomeça
+    if (provisorio && ! aoPrimeiro)
+    {
+        // Deixou de arrancar ao primeiro acorde a meio: volta a ouvir os ataques.
+        provisorio = false;
+        if (state == State::playing && ! tempoIsFixed())
+            state = State::listening;
+    }
 
     if (settings.hostBpm > 0.0)
     {
         beatSamples = 60.0 * rate / juce::jlimit (20.0, 400.0, settings.hostBpm);
         source = TempoSource::host;
+        provisorio = false;
     }
     else if (source == TempoSource::host)
     {
@@ -994,6 +1052,7 @@ void Arpeggiator::process (const float* in, float* out, float* outDir, int numSa
         for (auto& pd : pendentes)
             pd.ativa = false;
         state = State::off;
+        provisorio = false;
         numAttacks = 0;
         numTaps = 0;
         captureStart = -1;
@@ -1015,6 +1074,7 @@ void Arpeggiator::process (const float* in, float* out, float* outDir, int numSa
     {
         beatSamples = 60.0 * rate / juce::jlimit (40.0f, 240.0f, bpm);
         source = TempoSource::tap;
+        provisorio = false;
     }
 
     int tapIndex = 0, poliFeito = 0;
