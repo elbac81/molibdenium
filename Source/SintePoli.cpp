@@ -654,7 +654,7 @@ void SintePoli::atribui (const Receita& r, const Ajustes& a)
             falta[k] = soa[k] > 0.3f && ! calado ? 0 : falta[k] + passo;
             if (falta[k] >= 4)
                 ligada[k] = false;
-            else if (novo[k] > 0.6f && desde[k] > 8)   // a mesma corda outra vez
+            else if (novo[k] > 0.6f && desde[k] > 6)   // a mesma corda outra vez
             {
                 tocada[k] = true;
                 desde[k] = 0;
