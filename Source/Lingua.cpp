@@ -941,7 +941,7 @@ namespace
         { "Pitch", "Pitch" }, { "Pitch Semitons", "Pitch Semitones" }, { "Pitch Afinação fina", "Pitch Fine Tune" }, { "Pitch Mistura", "Pitch Mix" }, { "Pitch 2.ª voz", "Pitch 2nd Voice" }, { "Pitch Semitons 2.ª voz", "Pitch 2nd Voice Semitones" },
         { "Slicer", "Slicer" }, { "Slicer Divisão", "Slicer Division" }, { "Slicer Padrão", "Slicer Pattern" },
         { "Slicer Profundidade", "Slicer Depth" }, { "Slicer Duração", "Slicer Length" }, { "Coluna Microfones", "Cabinet Mics" }, { "Coluna Corte de graves", "Cabinet Low Cut" }, { "Coluna Corte de agudos", "Cabinet High Cut" },
-        { "Coluna Altifalante", "Cabinet Speaker" }, { "Coluna Sala", "Cabinet Room" }, { "Coluna Dobra", "Cabinet Doubler" },
+        { "Coluna Corpo", "Cabinet Body" }, { "Coluna Altifalante", "Cabinet Speaker" }, { "Coluna Sala", "Cabinet Room" }, { "Coluna Dobra", "Cabinet Doubler" },
         { "Slicer Meu padrão", "Slicer My pattern" }, { "Phaser Modo", "Phaser Mode" }, { "Sintetizador 24 dB", "Synth 24 dB" },
         { "Sintetizador Sustentação", "Synth Sustain" }, { "Sintetizador Sub", "Synth Sub" }, { "Sintetizador Queda", "Synth Decay" },
         { "Sintetizador Desafinação", "Synth Detune" }, { "Octaver Ataque", "Octaver Attack" }, { "Octaver Desafinação", "Octaver Detune" }, { "Loop Ao contrário", "Loop Reverse" },

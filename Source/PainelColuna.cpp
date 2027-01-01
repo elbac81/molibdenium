@@ -77,7 +77,7 @@ PainelColuna::PainelColuna()
 
 void PainelColuna::criaBotoes (juce::AudioProcessorValueTreeState& params)
 {
-    const std::pair<const char*, const char*> lista[] { { "cab_mix", "Microfones" }, { "cab_lowcut", "Corte de graves" }, { "cab_highcut", "Corte de agudos" },
+    const std::pair<const char*, const char*> lista[] { { "cab_mix", "Microfones" }, { "cab_corpo", "Corpo" }, { "cab_lowcut", "Corte de graves" }, { "cab_highcut", "Corte de agudos" },
                                                         { "cab_cone", "Altifalante" }, { "cab_sala", "Sala" }, { "cab_dobra", "Dobra" } };
     for (const auto& [id, nome] : lista)
     {

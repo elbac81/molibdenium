@@ -1106,6 +1106,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("cab_mix", "Coluna Microfones", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));   // só com um segundo microfone
     layout.add (ranged ("cab_lowcut", "Coluna Corte de graves", hz (20.0f, 400.0f, 100.0f), fx::CortesColuna::baixoOrigem, "Hz"));
     layout.add (ranged ("cab_highcut", "Coluna Corte de agudos", hz (2000.0f, 20000.0f, 8000.0f), fx::CortesColuna::altoOrigem, "Hz"));
+    // (v1.28) De origem a 50: uma correção geral, também nos sons já feitos (pedido do utilizador).
+    layout.add (ranged ("cab_corpo", "Coluna Corpo", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     layout.add (ranged ("cab_cone", "Coluna Altifalante", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
     layout.add (ranged ("cab_sala", "Coluna Sala", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
     layout.add (ranged ("cab_dobra", "Coluna Dobra", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
@@ -1404,6 +1406,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     synthWasActive = false;
     cortesColuna.prepare (sampleRate);
     coneColuna.prepare (sampleRate);
+    corpoColuna.prepare (sampleRate);
     salaColuna.prepare (sampleRate);
     dobraColuna.prepare (sampleRate);
     looper.prepare (sampleRate, 120.0);   // até 2 minutos de loop (v1.12; antes 60 s)
@@ -5058,6 +5061,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                     // amp sem pedais. Recomeçam vazias (o som que entra sobe da rampa, sem saltos).
                     for (auto& c : convolutions)
                         c.reset();
+                    corpoColuna.limpa();
                     ladoResta = 0;
                 }
                 if (antesQuer != loopAntesSoa)
@@ -6010,6 +6014,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         ladoResta = juce::jmax (0, ladoResta - numSamples);
 
     cortesColuna.process (d, loopAntesSoa ? chorusSide.getWritePointer (0) : nullptr, numSamples, rawParam ("cab_lowcut")->load(), rawParam ("cab_highcut")->load());
+    // (só com um amp a soar: sem modelo, a guitarra passa como está. O lado é o que passou pela coluna, com a cauda que sai depois do loop mudar de sítio)
+    corpoColuna.process (d, lado, numSamples, modelo ? rawParam ("cab_corpo")->load() * 0.01f : 0.0f);
 
     // (v1.19) O outboard: a seguir à coluna e antes do Master (o que se empurra o aparelho não muda com o Master). Aqui o som é
     // mono; com o loop antes da coluna há um lado estéreo, que passa ao lado do outboard (como passa ao lado do amp).

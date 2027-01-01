@@ -41,4 +41,25 @@ inline void testaMelhorias (double sr, int bloco)
         r.setStateInformation (estado.getData(), (int) estado.getSize());
         verifica (! deOrigem && novo && ! estavel (r), "auto-wah (v1.28): um novo entra com o Volume estável, um guardado sem ele fica como era");
     }
+    // O Corpo: a 50 enche os graves-médios e alivia 1 kHz sem mudar o volume; a 0 o som passa igual ao bit.
+    {
+        auto banda = [sr] (double hz, float valor)
+        {
+            fx::CorpoColuna c;
+            c.prepare (sr);
+            std::vector<float> x ((size_t) sr);
+            for (size_t i = 0; i < x.size(); ++i)
+                x[i] = (float) (0.1 * std::sin (juce::MathConstants<double>::twoPi * hz * (double) i / sr));
+            c.process (x.data(), nullptr, (int) x.size(), valor);
+            float m = 0.0f;
+            for (size_t i = x.size() / 2; i < x.size(); ++i)
+                m = juce::jmax (m, std::abs (x[i]));
+            return 20.0 * std::log10 (m / 0.1);
+        };
+        const double cheio = banda (170.0, 0.5f), nariz = banda (1050.0, 0.5f), agudo = banda (7777.0, 0.5f), nada = banda (1050.0, 0.0f);
+        std::printf ("      Corpo a 50: %+.1f dB a 170 Hz, %+.1f a 1050, %+.1f a 7777; a 0: %+.4f\n", cheio, nariz, agudo, nada);
+        verifica (cheio > 1.5 && nariz < -3.0 && std::abs (agudo) < 1.6 && std::abs (nada) < 1.0e-3, "coluna (v1.28): o Corpo enche os graves-médios e alivia o som anasalado, e a 0 não mexe");
+        const BactoneProcessor p;
+        verifica (std::abs (p.params.getRawParameterValue ("cab_corpo")->load() - 50.0f) < 0.01f, "coluna (v1.28): o Corpo vem ligado de origem");
+    }
 }
