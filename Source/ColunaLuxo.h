@@ -170,15 +170,23 @@ namespace fx
             taxa = sr;
             quanto.reset (sr, 0.05);
             quanto.setCurrentAndTargetValue (0.0f);
+            acertoIr.reset (sr, 0.05);
+            acertoIr.setCurrentAndTargetValue (1.0f);
             primeiro = true;
             limpa();
         }
         void limpa() { estado = {}; feito = -1.0f; }
-        void process (float* meio, float* lado, int n, float valor)   // valor: 0 a 1
+        // valor: 0 a 1. porMeioDb: o que esta coluna precisa a mais, a 50 (uma IR muito brilhante perde mais com o corte do que uma normal).
+        void process (float* meio, float* lado, int n, float valor, float porMeioDb = 0.0f)
         {
+            const float mais = std::pow (10.0f, 0.1f * porMeioDb * valor);
             if (std::exchange (primeiro, false))
+            {
                 quanto.setCurrentAndTargetValue (valor);
+                acertoIr.setCurrentAndTargetValue (mais);
+            }
             quanto.setTargetValue (valor);
+            acertoIr.setTargetValue (mais);
             if (valor <= 0.0f && ! quanto.isSmoothing())
             {
                 limpa();
@@ -190,6 +198,7 @@ namespace fx
             {
                 if (i % 16 == 0)
                     acerta (quanto.skip (juce::jmin (16, n - i)));
+                const float g = ganho * acertoIr.getNextValue();
                 for (int c = 0; c < (lado != nullptr ? 2 : 1); ++c)
                 {
                     float& x = c == 0 ? meio[i] : lado[i];
@@ -202,12 +211,25 @@ namespace fx
                         z[1] = k[2] * x - k[3] * y;
                         x = y;
                     }
-                    x *= ganho;
+                    x *= g;
                 }
             }
         }
 
+        // O ganho da curva a 50, sem o acerto de volume (para o VolumeNam).
+        static double curva (double f)
+        {
+            double r = 1.0;
+            for (size_t b = 0; b < 3; ++b)
+            {
+                const double A = std::pow (10.0, db[b] * 0.5 / 40.0), x = f / hz[b], d = 1.0 - x * x, q = x / larga[b];
+                r *= std::sqrt ((d * d + q * q * A * A) / (d * d + q * q / (A * A)));
+            }
+            return r;
+        }
+
     private:
+        static constexpr float hz[] { 170.0f, 1050.0f, 2600.0f }, db[] { 7.0f, -6.0f, -2.0f }, larga[] { 0.7f, 0.8f, 0.9f };
         void acerta (float v)
         {
             if (v == feito)
@@ -215,7 +237,6 @@ namespace fx
             feito = v;
             const float q = 10.0f * v;
             ganho = std::pow (10.0f, -0.05f * (0.125f * q + 0.0186f * q * q));
-            static constexpr float hz[] { 170.0f, 1050.0f, 2600.0f }, db[] { 7.0f, -6.0f, -2.0f }, larga[] { 0.7f, 0.8f, 0.9f };
             for (size_t b = 0; b < 3; ++b)
             {
                 const double A = std::pow (10.0, db[b] * v / 40.0), w = juce::MathConstants<double>::twoPi * hz[b] / taxa, a = std::sin (w) / (2.0 * larga[b]), d = 1.0 + a / A;
@@ -227,7 +248,7 @@ namespace fx
         float feito = -1.0f, ganho = 1.0f;
         std::array<std::array<float, 4>, 3> coefs {};
         std::array<std::array<std::array<float, 2>, 3>, 2> estado {};
-        juce::SmoothedValue<float> quanto;
+        juce::SmoothedValue<float> quanto, acertoIr;
     };
 
     class ConeColuna

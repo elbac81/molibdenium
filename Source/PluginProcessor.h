@@ -1220,6 +1220,7 @@ private:
     fx::CortesColuna cortesColuna;
     fx::ConeColuna coneColuna;
     fx::CorpoColuna corpoColuna;
+    std::array<std::atomic<float>, numAmps> corpoDaIr {};
     fx::SalaColuna salaColuna;
     fx::DobraColuna dobraColuna;
 

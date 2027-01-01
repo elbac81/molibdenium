@@ -1897,6 +1897,7 @@ bool BactoneProcessor::preparaIr (const juce::File& file, double taxaDoPrograma,
         return false;
     ir.applyGain ((float) (1.0 / std::sqrt (energy)));
     ir.applyGain (juce::Decibels::decibelsToGain ((float) volumenam::acertoDaIr (ir.getReadPointer (0), ir.getNumSamples(), taxa)));
+    pronta.corpoDb = (float) juce::jlimit (-6.0, 6.0, volumenam::acertoDaIr (ir.getReadPointer (0), ir.getNumSamples(), taxa, &fx::CorpoColuna::curva));
     pronta.ir = std::move (ir);
     pronta.taxa = taxa;
     return true;
@@ -1910,6 +1911,7 @@ bool BactoneProcessor::loadImpulseResponse (int amp, const juce::File& file)
     patches::ChaveIr chave;
     if (! irPreparada (file, pronta, chave))
         return false;
+    corpoDaIr[(size_t) amp] = pronta.corpoDb;
     irsDoCanal[(size_t) amp][0] = std::move (pronta);
     entregaIr (amp);
     irLoaded[(size_t) amp] = true;
@@ -6015,7 +6017,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
 
     cortesColuna.process (d, loopAntesSoa ? chorusSide.getWritePointer (0) : nullptr, numSamples, rawParam ("cab_lowcut")->load(), rawParam ("cab_highcut")->load());
     // (só com um amp a soar: sem modelo, a guitarra passa como está. O lado é o que passou pela coluna, com a cauda que sai depois do loop mudar de sítio)
-    corpoColuna.process (d, lado, numSamples, modelo ? rawParam ("cab_corpo")->load() * 0.01f : 0.0f);
+    corpoColuna.process (d, lado, numSamples, modelo ? rawParam ("cab_corpo")->load() * 0.01f : 0.0f,
+                         cabineMix[(size_t) amp] > 0.5f ? corpoDaIr[(size_t) amp].load() : 0.0f);
 
     // (v1.19) O outboard: a seguir à coluna e antes do Master (o que se empurra o aparelho não muda com o Master). Aqui o som é
     // mono; com o loop antes da coluna há um lado estéreo, que passa ao lado do outboard (como passa ao lado do amp).

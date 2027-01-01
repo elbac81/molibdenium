@@ -15,6 +15,8 @@ histórico do git. Ficam no programa de testes as opções que ele usava (`--map
   coluna, só com um amp a soar: três sinos largos (170 Hz, 1050 Hz e 2,6 kHz), com o volume que se ouve acertado numa gravação dele. De origem a 50 (+3 dB nos 125 a 250 Hz
   e -3 dB à volta de 1 kHz, antes do acerto de volume), **também nos sons já guardados**, de propósito; a 0 passa igual ao bit. Botão na página «Som» da coluna.
   Mediu-se antes que o programa sem amp é plano (50 Hz a 16 kHz): o tom fino vem dos modelos e das IR.
+  Cada IR leva um acerto de volume próprio (`corpoDb`): uma muito brilhante perdia 3 dB com o corte; fica a 1,3 das outras.
+- **Delay**: o corte de graves desliza em vez de saltar (estalava a -50 dB ao mexer).
 - **Dois microfones**: o alinhamento conta também com os graves (abaixo de 350 Hz). Em 21 IR livres, nos 10 % de pares piores os graves perdiam 2,7 dB para a presença; agora 1,5.
 - Tentou-se saber pelo som se um modelo sem essa informação já traz coluna (para não levar duas): não dá, os valores com e sem coluna sobrepõem-se.
 - **Synth mais rápido** (`OuvidoCordas`, `treino/ouvido`). A rede foi treinada outra vez, com uma janela a mais (21 ms) e a trama de antes, e a nota pedida 6 ms depois

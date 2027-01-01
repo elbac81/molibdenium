@@ -26,7 +26,7 @@ namespace patches
         std::unique_ptr<NamModel> carrega() const;
     };
 
-    struct IrPronta { juce::AudioBuffer<float> ir; double taxa = 48000.0; };
+    struct IrPronta { juce::AudioBuffer<float> ir; double taxa = 48000.0; float corpoDb = 0.0f; };   // corpoDb: ver fx::CorpoColuna
     struct ChaveIr
     {
         juce::String caminho;
