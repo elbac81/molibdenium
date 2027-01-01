@@ -1,0 +1,35 @@
+/* Alternativa B: a pedaleira. Atrás o amp, a coluna e o rack; à frente a tábua com os pedais. */
+.b-palco{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
+.b-tras{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;height:226px;flex:none;position:relative;z-index:1}
+.b-tras .amph,.b-tras .movel{zoom:.92}.b-tras .cab{gap:12px}.b-tras .cab .d{width:128px}
+.b-rack{width:372px;flex:none;display:grid;gap:8px;padding:10px 12px 12px;border-radius:9px;background:linear-gradient(#3b2a1e,#23180f);box-shadow:inset 0 1.5px 0 #ffffff26,0 6px 9px #0008}
+.b-rack>.eti{color:#d9c4a6}.b-rack .rack{height:80px;padding:0 14px;gap:9px;background:linear-gradient(#30363d,#22272c);border-color:#0b0d0f;border-radius:3px}
+.b-cabos{height:30px;flex:none;width:100%;overflow:visible;display:block}.b-cabos path{fill:none;stroke:#4a525b;stroke-width:4;stroke-linecap:round}
+.b-tabua{flex:1;min-height:0;display:flex;gap:10px;align-items:stretch;padding:12px 14px;border-radius:10px;background:repeating-linear-gradient(0deg,#ffffff07 0 2px,#0000 2px 26px),linear-gradient(#24282c,#16191c);box-shadow:inset 0 2px 0 #ffffff1c,inset 0 -4px 8px #0008,0 8px 12px #0007}
+.b-tabua>small{writing-mode:vertical-rl;transform:rotate(180deg);text-align:center;font-weight:600;font-size:12px;letter-spacing:.03em;color:#9aa3ad;width:15px;flex:none;white-space:nowrap}
+.stomp{flex:1 1 0;max-width:168px;border:0;border-radius:9px;background:linear-gradient(color-mix(in srgb,var(--c) 78%,#fff),var(--c) 30%,color-mix(in srgb,var(--c) 62%,#000));box-shadow:inset 0 1.5px 0 #ffffff66,inset 0 -3px 4px #0006,0 5px 7px #000a;display:flex;flex-direction:column;align-items:center;padding:10px 6px 9px;gap:6px;color:#101214;filter:saturate(.5) brightness(.8)}
+.stomp.on{filter:none;background:linear-gradient(color-mix(in srgb,var(--c) 78%,#fff),var(--c) 30%,color-mix(in srgb,var(--c) 62%,#000))}
+.stomp.sel{outline:2px solid #fff;outline-offset:3px}
+.s-ks{display:flex;justify-content:space-around;align-self:stretch}
+.k-mini{font-size:11.5px;width:40px}.k-mini b{margin-top:1px;color:#101214;font-weight:700;overflow:hidden;text-overflow:ellipsis;max-width:42px}.k-mini .k-v{display:none}.k-mini .k-tr{stroke:#101214}
+.s-fd{display:flex;gap:5px;align-self:stretch;justify-content:center;height:52px;padding:0 8px}.s-fd i{width:6px;background:#0006;border-radius:3px;position:relative}.s-fd i::after{content:"";position:absolute;left:-4px;width:14px;height:7px;border-radius:2px;background:#f4f4f4;bottom:calc(var(--n)*100% - 3px)}
+.s-nome{margin-top:auto;align-self:stretch;text-align:center;background:#0b0d0fcc;border-radius:4px;padding:4px 4px 3px;color:#fff;display:grid}
+.s-nome b{font-size:16px;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.s-nome span{font-size:12px;color:#cfd5db;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.led{width:11px;height:11px;border-radius:50%;background:#3a1010;border:1px solid #0008;flex:none}
+.stomp.on .led{background:#ff4035;box-shadow:0 0 10px 3px #ff4035aa}
+.pe{width:46px;height:46px;border-radius:50%!important;flex:none;background:radial-gradient(circle at 40% 32%,#fff,#b9bec3 38%,#5d6368 78%);box-shadow:0 3px 4px #0009,inset 0 0 0 4px #8d9398}
+.pe:active{transform:translateY(1px)}
+.stomp .cadeado{left:7px;right:auto;bottom:8px;color:#101214}
+.s-mais{flex:0 0 46px;border:1px dashed #56606a;border-radius:9px;color:#9aa3ad;display:grid;place-items:center}
+.b-caixa{flex:0 0 58px;align-self:center;height:120px;border-radius:6px;background:linear-gradient(#52585e,#2b2f33);box-shadow:inset 0 1px 0 #ffffff40,0 4px 5px #0009;display:grid;justify-items:center;align-content:space-between;padding:8px 2px;font-size:11.5px;color:#e4e8ed;text-align:center;line-height:1.05}
+.b-caixa i{width:16px;height:16px;border-radius:50%;background:radial-gradient(#050505 0 34%,#d9dde0 38% 62%,#7d8388 66%)}
+
+.b-pes{display:flex;gap:9px;height:84px;flex:none;padding:8px 10px;border-radius:8px;background:linear-gradient(#2b3036,#1c2024);box-shadow:inset 0 1.5px 0 #ffffff26,0 4px 6px #0007}
+.b-pes button{flex:1;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto 1fr;align-items:center;gap:3px 9px;padding:0 6px}
+.tira{grid-column:1/-1;background:#0b0d0f;border-radius:3px;height:26px;display:grid;place-items:center;font-size:15px;color:#bfe3ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}
+.pe-g{width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 40% 32%,#fff,#b9bec3 38%,#5d6368 78%);box-shadow:0 3px 4px #0009,inset 0 0 0 3px #8d9398}
+.b-pes b{font-size:22px;color:#9aa3ad}
+.b-pes .on .tira{background:#eef5ff;color:#10151a;box-shadow:0 0 12px #cfe6ff66}.b-pes .on b{color:#fff}.b-pes .vazio .tira{color:#5d6770}.b-pes .vazio .pe-g{opacity:.35}
+.b-pes .sv{flex:0 0 140px;display:grid!important;grid-template-columns:1fr!important;grid-template-rows:1fr!important;place-items:center;border:1px dashed var(--bd2);border-radius:6px;font-size:15px;text-align:center}
+.b-pes .sv.gr{border:1px solid #ffb020;background:#3a2c10;color:#ffd58a;line-height:1.1}
+.b-rack .rack .k{width:52px}.b-rack .rack .vu{width:52px}

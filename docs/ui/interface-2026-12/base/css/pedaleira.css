@@ -1,0 +1,126 @@
+/* A página da base (cabeçalho, escolhas por fazer, notas) e o que a base junta à alternativa B. */
+.pg-cab .pg-bt{margin:0}
+.pg-esc{padding-top:0;padding-bottom:4px}
+.lead{margin:10px 0 0;color:#c9d0d7;font:400 17px/1.45 "Source Sans 3","Segoe UI",system-ui,sans-serif}
+.esc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;gap:10px 26px;margin:10px 0 12px;padding:12px 16px;border-radius:10px;background:#171b1f;border:1px solid #262c33;align-items:start}
+.esc>div:not(.esc-c){display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;align-items:center}
+.esc h2{font-size:17px;line-height:1.2;margin:0;font-weight:700;white-space:nowrap}
+.esc p{grid-column:1/-1;margin:0;color:#aeb7c0;font:400 14.5px/1.35 "Source Sans 3","Segoe UI",system-ui,sans-serif}
+.esc-s{display:flex;gap:4px;background:#0f1215;border-radius:8px;padding:3px}
+.esc-s button{flex:1;min-height:40px;border-radius:6px;font-weight:600;text-align:center;color:#c9d0d7;padding:0 10px;white-space:nowrap}
+.esc-s button.on{background:#e4e8ed;color:#14181b}
+.esc-c{display:grid;gap:6px;justify-items:start;align-content:start}
+#copiar{min-height:46px;padding:0 18px;border-radius:8px;background:#2f6fb0;color:#fff;font-weight:700;white-space:nowrap}
+#copiar:hover{background:#3a7fc4}
+#copiado{font:400 14px/1.3 "Source Sans 3","Segoe UI",system-ui,sans-serif;color:#aeb7c0;max-width:170px;min-height:18px}
+#texto{grid-column:1/-1;width:100%;background:#0f1215;color:#e4e8ed;border:1px solid #3a414a;border-radius:6px;padding:8px;font:14px/1.4 ui-monospace,Consolas,monospace}
+.notas{display:grid;grid-template-columns:1fr 1fr;gap:10px 44px;padding-top:6px;padding-bottom:34px}
+.notas h2{font-size:21px;line-height:1.2;margin:0 0 8px;font-weight:700}
+.notas ul{margin:0;padding-left:20px;color:#c9d0d7;font:400 16px/1.45 "Source Sans 3","Segoe UI",system-ui,sans-serif}
+.notas li{margin:0 0 7px}.notas b{color:#e4e8ed;font-weight:600}.notas a{color:#8fc9ff}
+.notas .liga{grid-column:1/-1;margin:4px 0 0;color:#aeb7c0;font:400 15px/1.4 "Source Sans 3","Segoe UI",system-ui,sans-serif}
+@media(max-width:1420px){.esc>div:not(.esc-c){grid-template-columns:1fr}}
+@media(max-width:900px){.pg-cab{position:static}.esc{grid-template-columns:1fr}.notas{grid-template-columns:1fr}}
+
+/* ---------- «Outboard gear» escrito na vertical, como «In front» e «After» ---------- */
+.b-tras{gap:12px}
+.b-rack{width:380px;display:flex;gap:7px;padding:10px 10px 10px 7px;align-items:stretch}
+.b-rack .rack{padding:0 12px;gap:7px;height:88px}.b-rack .rack .d{padding:2px 0;gap:3px}.b-rack .rack .lig{height:22px}.b-rack .rack .vu{width:48px}.b-rack .rack .k{width:50px}
+.b-rack>small{writing-mode:vertical-rl;transform:rotate(180deg);text-align:center;font-weight:600;font-size:12px;letter-spacing:.03em;color:#d9c4a6;width:15px;flex:none;white-space:nowrap}
+.b-rk{flex:1;min-width:0;display:grid;gap:8px}
+
+/* ---------- os ajustes do amp ---------- */
+.pop-setup{width:430px;gap:12px}
+.pop-setup .su{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.pop-setup .gp{padding:0;border:0;gap:9px}.pop-setup .gp h3{font-size:13px;font-weight:600;color:var(--mut);height:auto}
+.pop-setup .tg{height:34px;font-size:14px}
+
+/* ---------- tocar com música: a música no lugar do amp, a tábua onde estava ---------- */
+.b-musica{align-items:stretch;gap:12px}
+.b-musica section{background:var(--sup);border:1px solid var(--bd);border-radius:7px;padding:10px 14px;display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}
+.b-musica h2{font-size:19px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m-lista{flex:0 0 318px}.m-lista .pl{gap:2px;flex:1;align-content:start}.m-lista .pl button{min-height:36px;font-size:15px}.m-lista .pl button.on span{color:#0e1f2d}
+.m-lista .seg{width:150px}
+.m-onda{flex:1}
+.onda{flex:1;background:var(--poco);border-radius:6px;display:flex;align-items:center;gap:2px;padding:0 10px;position:relative;overflow:hidden;min-height:0}
+.onda i{flex:1;background:#7d8791;border-radius:1px}.onda i.ja{background:var(--ac)}
+.onda u{position:absolute;left:40.6%;top:0;bottom:0;width:2px;background:#fff}
+.onda s{display:none;position:absolute;left:34%;width:16%;top:0;bottom:0;background:#5ab4ff33;border-left:2px solid var(--ac);border-right:2px solid var(--ac)}.onda.ab s{display:block}
+.tc-bt{display:flex;gap:8px;align-items:center}#p .tc-bt .b.gr{height:44px;padding:0 18px;font-size:16px}#p .tc-bt .b.gr.s{width:44px;padding:0;font-size:22px}.tom{width:60px;text-align:center;font-size:16px}
+.tc-bt .num{width:40px;text-align:right}
+.m-amp{flex:0 0 338px;flex-direction:row!important;gap:12px!important;align-items:stretch}
+.m-can{flex:1;display:grid;gap:7px;min-width:0}
+.m-can button{border:1px solid var(--bd2);border-radius:7px;background:#1d2227;padding:0 12px;display:grid;align-content:center;gap:1px;min-width:0}
+.m-can b{font-size:18px;line-height:1.1}.m-can span{font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m-can .on{border:2px solid var(--lz);background:#252b31}
+.m-k{display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:center;width:86px}.m-k .k{width:84px}
+div.b-cabos{height:14px;flex:none}
+/* a tocar, o leitor pequeno do rodapé não faz falta: a música está em cima */
+.a-tocar~.rod .leitor{visibility:hidden}
+
+/* ---------- as caras desenhadas (as 9 do programa) e as simples (os outros 8) ---------- */
+.s-arte{flex:1 1 0;max-width:152px;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;cursor:pointer;touch-action:none;border-radius:7px}
+.s-arte.vai{opacity:.45}.s-arte.alvo>.stomp{box-shadow:-5px 0 0 #ffd23f}.s-arte:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.stomp.arte{flex:none;width:100%;max-width:none;aspect-ratio:284/427;padding:0;border-radius:7px;background:#23272c center/100% 100% no-repeat;box-shadow:0 5px 8px #000b;container-type:inline-size;display:block;filter:saturate(.55) brightness(.72);color:#e4e8ed}
+.stomp.arte.on{filter:none;background-color:#23272c}
+.stomp.arte>*{position:absolute}
+.k-arte{aspect-ratio:1;border-radius:50%}.k-arte svg{width:100%;height:100%;display:block}
+.k-arte.fixo{opacity:.55}
+.luz{aspect-ratio:1;border-radius:50%;background:#2a1210;box-shadow:inset 0 0 0 1px #0009}
+.luz.on{background:var(--c);box-shadow:0 0 6cqw 1.6cqw color-mix(in srgb,var(--c) 70%,#0000)}
+.pe-a{aspect-ratio:1;border-radius:50%!important;background:url(../img/pedais/pe.webp) center/100% 100% no-repeat;filter:drop-shadow(0 2px 2px #000a)}
+.pe-a:active{transform:translateY(1px)}
+.fd-arte{width:0}.fd-arte::after{content:"";position:absolute;left:-5.2cqw;width:10.4cqw;height:5cqw;border-radius:1cqw;background:linear-gradient(#6c7680,#fff 46% 54%,#4a525b);box-shadow:0 1px 2px #000c;bottom:calc(var(--n)*100% - 2.5cqw)}
+.vis-ms{display:grid;place-items:center end;font:700 9.4cqw/1 Rajdhani,system-ui,sans-serif;color:#ff5a3c;letter-spacing:.02em}
+.vu-ag{width:1.1cqw;margin-left:-.55cqw;background:#201a14;border-radius:1cqw;transform-origin:50% 100%;transform:rotate(calc(var(--a,-38)*1deg));transition:transform .09s linear}
+.chip-l{aspect-ratio:1;border-radius:50%;background:#0006}.chip-l.on{background:#ff4a1f;box-shadow:0 0 3cqw 1cqw #ff4a1f88}
+.stomp.arte .cadeado{left:auto;right:5%;top:3%;bottom:auto;width:9cqw;height:9cqw;color:#fff;opacity:.75}
+.s-leg{display:grid;justify-items:center;width:100%;line-height:1.05}
+.s-leg b{font-size:14.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.s-leg i{font-style:normal;font-size:12px;color:#9aa3ad;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+/* os sem desenho: alumínio escuro escovado, com a cor do pedal num filete */
+.stomp.arte.simples{background:repeating-linear-gradient(0deg,#ffffff09 0 1px,#0000 1px 3px),linear-gradient(165deg,#4b5158,#2a2e33 55%,#1d2024);box-shadow:inset 0 0 0 1px #ffffff1f,inset 0 3px 0 var(--c),0 5px 8px #000b}
+.stomp.arte.simples .s-ks{left:4%;right:4%;top:7%;display:flex;justify-content:space-around}
+.stomp.arte.simples .k-mini{width:26cqw;font-size:7.4cqw}.stomp.arte.simples .k-mini svg{width:24cqw;height:24cqw}
+.stomp.arte.simples .k-mini b{color:#e4e8ed;max-width:28cqw}.stomp.arte.simples .k-mini .k-tr{stroke:#c9d0d7}
+.s-des{left:6%;right:6%;top:40%;display:grid;justify-items:center;gap:3cqw;text-align:center}
+.s-des .ic{width:26cqw;height:26cqw;color:var(--c)}
+.s-des b{font-size:10.5cqw;line-height:1.05;letter-spacing:.06em;text-transform:uppercase;font-weight:700}
+
+/* ---------- a tábua cheia (11 pedais): as caixas e os botões da cara encolhem em vez de transbordar ---------- */
+.b-tabua .stomp{min-width:0}
+.b-tabua .s-ks .k-mini{flex:1 1 0;min-width:0;width:auto}
+.b-tabua .s-ks .k-mini svg{width:100%;max-width:36px;height:auto}
+.b-tabua .s-ks .k-mini b{max-width:100%}
+
+/* ---------- os três amps novos e as colunas: a imagem (o que não mexe) e, por cima, o que mexe ---------- */
+.b-tras{height:228px;padding-bottom:20px}
+/* a sombra dos amps cabe nesses 20 px; os cabos passam por cima dela */
+svg.b-cabos{height:34px;margin-top:-20px;position:relative}
+.b-musica{padding-bottom:0}
+.ampn{position:relative;width:700px;height:206px;flex:none}
+.ampn>*{position:absolute}
+.ampn .arte{left:-16px;top:-2px;width:732px;height:230px;max-width:none;pointer-events:none;user-select:none}
+.a-k .k{display:block}.a-k .k-tr{display:none}.a-k svg{filter:drop-shadow(0 2.5px 2px rgba(0,0,0,.55))}
+.a-v{transform:translateX(-50%);font-size:12.5px;font-weight:600;line-height:14px;white-space:nowrap;pointer-events:none}
+.an-clean .a-v{color:#5a3a22}.an-crunch .a-v{color:#2a2110}.an-lead .a-v{color:#d5d8dc}
+.an-lead .a-k .k-aro{stroke:#8d9299}
+.a-placa{display:grid;align-items:center;padding:0 44px 0 20px;border-radius:3px;text-align:left;min-width:0}
+.a-placa b{font-size:17.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1}
+.an-clean .a-placa{color:#2a1c0c;text-shadow:0 1px 0 rgba(255,235,180,.45)}.an-crunch .a-placa{color:#141414}.an-lead .a-placa{color:#f1f2f4}
+.a-bt{border-radius:50%!important}.a-can{border-radius:4px}
+.a-bt::after{content:"";position:absolute;inset:-5px}
+.a-placa:hover,.a-bt:hover,.a-can:hover{background:rgba(255,255,255,.14)}
+.a-placa:active,.a-bt:active,.a-can:active{background:rgba(0,0,0,.22)}
+.coln{position:relative;width:190px;height:204px;flex:none}
+.coln .arte{position:absolute;left:-16px;top:-2px;width:222px;height:228px;max-width:none;pointer-events:none}
+.cab:not(.on) .coln .arte{filter:grayscale(.6) brightness(.5)}
+.b-tras .cab{gap:14px;align-items:center}
+
+/* ---------- os patches: o pé ao centro, por baixo do nome; o número na etiqueta ---------- */
+.b-pes button{grid-template-columns:1fr;grid-template-rows:auto 1fr;justify-items:center;gap:4px;padding:0 6px}
+.b-pes .tira{position:relative;justify-self:stretch;padding:0 24px}
+.b-pes .tira>span{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.b-pes .tira>b{position:absolute;left:8px;top:0;bottom:0;display:grid;place-items:center;font-size:14px;font-weight:700;color:#7d8791}
+.b-pes .on .tira>b{color:#5a646e}.b-pes .vazio .tira>b{color:#4a535c}
+.b-pes .pe-g{width:38px;height:38px}

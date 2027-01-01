@@ -35,7 +35,7 @@ gravações dele. O pormenor está no LEIA-ME («Novidades da v1.27»).
    PC onde corria. Se o programa dele estiver em «Baixa» sem ele ter escolhido, foi disto: pôr em Automática nas Opções.
 
 **Por decidir por ele** (são de gosto, não se mexeu): os painéis de ecrã inteiro (ajustes do amp, opções do afinador, MIDI para fora) têm o
-aspeto antigo, e o pedal de expressão está dentro das opções do afinador.
+aspeto antigo, e o pedal de expressão está dentro das opções do afinador. (Decidir junto com a interface nova, ver a secção a seguir.)
 
 **Para ser do melhor** (não são defeitos): o Synth responde em 31 ms nos acordes e 46 a 57 ms nas notas soltas (90 %: até 82 ms; alvo ~25 ms:
 janela mais curta na rede, ou arrancar a nota com o detetor de uma nota e a rede confirmar); aliasing do Overdrive (nota pura de 1245 Hz,
@@ -48,6 +48,44 @@ min de esforço; 6000 estados estragados carregados sem um erro; mexer em qualqu
 
 **Site da 1.27**: o commit `df379f9` (textos, imagens e vídeo) foi desfeito neste ramo para as correções chegarem ao `main` sem publicar o site.
 Repõe-se num pedido à parte (desfazendo `85165ce`), a juntar só depois de os ficheiros da 1.27 estarem em /download/.
+
+## Interface nova: em conversa num simulador (31/12/2026; nada no programa ainda)
+
+- Pedido dele: decidir primeiro o ecrã num simulador sem som e só depois passar ao programa. Artifact privado (tem o código todo):
+  https://claude.ai/artifact/SUmQLNYinphtHPprQ3FwvV
+- **Escolhido**: ecrã pela ordem do som (em frente; amp e coluna; outboard em duas unidades baixas e o loop ao lado), nomes inteiros,
+  rodapé sem o «Guitar» (é o mesmo parâmetro `saida` do Output), amp desenhado como mini head e coluna como móvel, mais pequenos e com espaço vazio à volta.
+- O outboard leva «OUTBOARD GEAR» na vertical, como «IN FRONT» e «IN THE LOOP»; os pedais em frente e no loop mais pequenos (68 px de alto, ~226 de largo).
+- **Cabeçalho inteiro**: a barra de cima de ponta a ponta, por cima dos medidores, mais escura, com linha por baixo e zonas separadas por traços em vez de caixas.
+- **Painel de baixo (a gaveta)** mais baixo (168 px em vez de 210) e arrumado: botões juntos por função, com um título pequeno por grupo, encostados à esquerda; a altura que sobra é espaço entre as filas.
+- **Fica como está**: o tamanho dos botões da gaveta (todos iguais), os medidores IN e OUT dos lados, a fila dos patches, e **os knobs atuais** (recusou os de bico).
+- **Por fechar: os amps.** Clean, Crunch e Lead terão cada um o seu. No simulador, por ele ver: castanho e creme, preto e dourado, aço e vermelho.
+- Não passar nada ao programa antes de ele fechar os amps e dizer para avançar.
+- **Análise crítica e quatro alternativas** (pedido dele, 31/12: «dá-me 4 alternativas… análise crítica do flow, do trabalho, dos pedais»; o simulador
+  de antes fica como está): artifact https://claude.ai/artifact/YMLDCqr46EZijSRphEwSu3, com o código e o resumo em `docs/ui/interface-2026-12/`
+  (cópias dos dois artifacts, para a outra conta). 18 achados com provas (código da 1.27 e capturas do `BactoneTeste`) e A Foco, B Pedaleira,
+  C Três ecrãs, D Rack. Recomendei: primeiro o que é comum às quatro (a mesma arrumação em todas as gavetas, cada pedal onde soa, botões à vista
+  para o que hoje é segurar, palco novo), a C como estrutura e a A dentro do ecrã Sound.
+- **Base escolhida por ele a 31/12: a B · Pedaleira** («Gosto da b, vamos usar como base»): atrás o amp, a coluna e o rack; à frente uma
+  tábua com os pedais, cada um com três botões na cara e o pé para ligar; os patches numa fila de pés. O simulador de trabalho passa a ser
+  https://claude.ai/artifact/3t8nBHk5BUG2Pu2QopchZi (cópia em `docs/ui/interface-2026-12/base/`). Juntei à B: um botão no amp que abre os
+  ajustes sem porta (Input, Tight, noise gate, «Loop before the cabinet», que mexe os pedais do loop na tábua, e «Knobs per channel») e
+  «Outboard gear» escrito como as outras filas.
+- **Decidido a 1/1/2027**: patches em fila de pés, com o pé ao centro por baixo do nome («quero manter a fila de pés, mas com o botão ao meio»).
+- **Os três amps redesenhados a 1/1/2027** (ele: «o amp está uma merda, todos os 3»): três amps diferentes, um por canal, com materiais a
+  sério e a mesma geometria (botões, canais e placa do modelo no mesmo sítio): Clean castanho e creme, Crunch preto e ouro, Lead aço e
+  vermelho, com as colunas a condizer (1, 2 ou 4 altifalantes pela IR). Maqueta e script em `docs/ui/interface-2026-12/amps/`; as imagens
+  servem ao programa tal como as dos pedais. **À espera do parecer dele.**
+- **Duas escolhas à espera dele** (interruptores no simulador, com «Copiar escolhas»): caras dos pedais lisas (as da B) ou desenhadas; tocar
+  com música num separador «Play along» (a música no lugar do amp, a tábua onde estava; separadores Rig · Play along · Stage) ou como hoje.
+- **Os 9 pedais desenhados da v0.49 continuam no programa** (`Source/Pedais/*.jpg`, `PedaisDesenho.h`, `PedalDesenhado.*`, compilado e com
+  testes; fora do ecrã desde a v0.67, `pedalDesenhado.setVisible (false)`). A opção «Desenhadas» do simulador usa essa arte e essas posições.
+  A 10/12 ele tinha anotado passá-los a alumínio escuro sem cor: perguntar antes de os pôr no programa. Na análise eu tinha escrito que a B
+  pedia «um desenho por pedal»: corrigido (faltam 8).
+- **Achados no código que não dependem do desenho** (por decidir com ele; nada mexido): o painel que tinha o ganho de entrada, o Tight, «Loop antes
+  da coluna» e «Botões por canal» ficou sem entrada no ecrã desde a v0.81; as setas ← →, o Ctrl+S e o Program Change ainda falam com os presets
+  e não com os patches; o Looper diz «at the end of the chain» e «after the amp» na mesma gaveta; a letra do atalho de cada pedal (`keyHint`)
+  guarda-se e nunca se desenha; o medidor OUT nunca fica vermelho.
 
 ## A seguir
 
