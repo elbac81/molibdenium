@@ -416,7 +416,11 @@ void SintePoli::prepare (double sampleRate, bool tocadoAMao)
     const int difusores[] { 211, 331, 557, 797 };
     for (size_t i = 0; i < difusa.size(); ++i)
         difusa[i].assign ((size_t) (difusores[i] * sampleRate / 48000.0), 0.0f);
-    cordaTamanho = (int) (sampleRate / 30.0) + 8;
+    // (v1.27) A linha da corda chega aos 15 Hz: um som de baixo na oitava de baixo vai aos 18 Hz no Ré grave, e com a linha só até aos 30 Hz a
+    // leitura saía dela (lia memória que não era dela). Abaixo dos 15 Hz a nota fica nos 15: o 'acerta' prende o atraso. As notas que já
+    // cabiam dão a volta no comprimento de sempre (cordaCurta), para soarem como soavam, amostra a amostra.
+    cordaCurta = (int) (sampleRate / 30.0) + 8;
+    cordaTamanho = (int) (sampleRate / 15.0) + 8;
     cordas.assign ((size_t) (cordaTamanho * numVozes * 2), 0.0f);
     reset();
 }
@@ -476,6 +480,7 @@ void SintePoli::ataca (Voz& v, const Receita& r, bool deNovo, float vel)
             float* l = cordas.data() + ((&v - vozes.data()) * 2 + q) * cordaTamanho;
             const double hz = v.alvo * std::exp2 (m.semitons / 12.0);
             const int n = juce::jlimit (8, cordaTamanho - 4, (int) (rate / hz));
+            c.anel = n + n / 8 + 16 < cordaCurta ? cordaCurta : cordaTamanho;   // (com folga para a nota descer um tom)
             const float escuro = juce::jlimit (0.03f, 0.95f, m.p1 * m.p1 * (0.55f + 0.45f * v.vel) * juce::jmin (1.0f, 0.45f + (float) hz / 500.0f));
             float lp = 0.0f, lp2 = 0.0f, media = 0.0f;
             for (int i = 0; i < n; ++i)
@@ -494,7 +499,7 @@ void SintePoli::ataca (Voz& v, const Receita& r, bool deNovo, float vel)
             }
             for (int i = 0; i < n; ++i)
                 l[i] *= 0.9f / maior;
-            for (int i = n; i < cordaTamanho; ++i)
+            for (int i = n; i < c.anel; ++i)
                 l[i] = 0.0f;
             c.escreve = n;
             c.lpC = 0.0f;
@@ -765,7 +770,7 @@ void SintePoli::acerta (Voz& v, VozCamada& c, const Camada& m, const Ajustes& a)
     if (m.osc == corda)
     {
         const float fecha = 0.35f + 0.6f * m.p1;   // (o passa-baixo da volta também atrasa: desconta-se, para ficar afinada)
-        c.atraso = (float) (rate / base) - (1.0f - fecha) / fecha;
+        c.atraso = juce::jlimit (2.0f, (float) ((c.anel > 0 ? c.anel : cordaCurta) - 2), (float) (rate / base) - (1.0f - fecha) / fecha);   // (nunca mais do que a linha)
         c.perda = std::pow (0.001f, 1.0f / juce::jmax (1.0f, base * juce::jmax (0.05f, m.p2 * std::pow (220.0f / v.hz, 0.35f) * (v.solta ? 0.25f * std::exp2 (0.6f * (a.larga - 5.0f)) : 1.0f))));
     }
     c.volume = m.nivel * (1.0f - m.vel + m.vel * v.vel) * (1.0f + m.lfoVolume * (onda - quando)) * (1.0f + 0.35f * florido);
@@ -822,7 +827,7 @@ bool SintePoli::tocaCamada (Voz& v, int qual, const Camada& m, const Ajustes& a,
                 // Duas serras desencontradas; a largura anda devagar.
                 const float largura = juce::jlimit (0.05f, 0.95f, m.p1 + m.p2 * seno (0.17 * c.lfo + 0.31 * (double) j + v.pan));
                 c.largura[j] = c.largura[j] <= 0.0f ? largura : c.largura[j] + 0.3f * (largura - c.largura[j]);
-                float z[fatia];
+                float z[fatia] {};   // (com menos de uma fatia, o resto conta-se a zero em vez de lixo)
                 float outra = c.fase[j] + c.largura[j];
                 serraF (outra - (float) (int) outra, c.dt[j], n, z);
                 c.fase[j] = serraF (c.fase[j], c.dt[j], n, y);
@@ -924,17 +929,20 @@ bool SintePoli::tocaCamada (Voz& v, int qual, const Camada& m, const Ajustes& a,
         case corda:
         {
             float* linhaC = cordas.data() + ((&v - vozes.data()) * 2 + qual) * cordaTamanho;
+            const int anel = c.anel > 0 ? c.anel : cordaCurta;   // (um som trocado a meio da nota ainda não dedilhou)
+            if (c.escreve >= anel)
+                c.escreve = 0;
             const float fecha = 0.35f + 0.6f * m.p1;
             for (int i = 0; i < n; ++i)
             {
                 float p = (float) c.escreve - c.atraso;
                 if (p < 0.0f)
-                    p += (float) cordaTamanho;
-                const int q = juce::jmin (cordaTamanho - 1, (int) p), k = q + 1 < cordaTamanho ? q + 1 : 0;
+                    p += (float) anel;
+                const int q = juce::jmin (anel - 1, (int) p), k = q + 1 < anel ? q + 1 : 0;
                 const float x = linhaC[q] + (p - (float) q) * (linhaC[k] - linhaC[q]);
                 c.lpC += fecha * (x - c.lpC);
                 linhaC[c.escreve] = c.perda * c.lpC;
-                if (++c.escreve >= cordaTamanho)
+                if (++c.escreve >= anel)
                     c.escreve = 0;
                 float sai = 1.5f * x;
                 if (c.cola)

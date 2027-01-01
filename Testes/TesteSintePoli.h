@@ -211,5 +211,74 @@ static void testaSintePoli (double sr, int bloco)
             dif = juce::jmax (dif, std::abs (a.getSample (0, i) - b.getSample (0, i)));
         verifica (dif < 0.02f, "synth (v1.26): soa igual com blocos de 64 e de 512");
         std::printf ("      Synth polifónico, blocos de 64 contra 512: diferença máxima %.4f\n", dif);
+        // (v1.27) As notas muito graves: na 1.26 a corda dedilhada lia fora da sua linha abaixo dos 30 Hz (o Baixo de dedos na oitava de
+        // baixo, até ao Lá# grave). Tocados à mão desde a nota MIDI 12, todos os sons dão som válido (o fluxo «Memória» vê o resto), e o
+        // Mi grave nesse som e nessa oitava sai nos 20,6 Hz.
+        {
+            bool validos = true;
+            float e[64], d[64];
+            synth::SintePoli mao;
+            mao.prepare (sr, true);
+            for (int som = 0; som < synth::SintePoli::numSons(); ++som)
+            {
+                synth::SintePoli::Ajustes aj;
+                aj.som = som;
+                for (int n = 12; n <= 44; n += 2)
+                {
+                    mao.nota (n, n % 4 == 0 ? 0.9f : 0.3f, (int) (0.03 * sr));
+                    for (int k = 0; k < 5; ++k)
+                    {
+                        mao.process (nullptr, e, d, k % 2 == 0 ? 64 : 37, aj);
+                        for (int i = 0; i < 37; ++i)
+                            validos = validos && std::isfinite (e[i]) && std::isfinite (d[i]) && std::abs (e[i]) < 4.0f;
+                    }
+                }
+                mao.larga();
+            }
+            int baixo = -1;
+            for (int som = 0; som < synth::SintePoli::numSons(); ++som)
+                if (juce::String::fromUTF8 (synth::SintePoli::nomeDoSom (som)) == "Baixo de dedos")
+                    baixo = som;
+            std::vector<float> g ((size_t) (3.0 * sr), 0.0f), y;
+            corda (g, 40.0, 0.1, 2.8);
+            synth::SintePoli s;
+            s.prepare (sr);
+            synth::SintePoli::Ajustes aj;
+            aj.som = juce::jmax (0, baixo);
+            aj.oitava = -1;
+            aj.sustentacao = 1.0f;
+            aj.espaco = 0.0f;
+            for (size_t pos = 0; pos + 64 <= g.size(); pos += 64)
+            {
+                s.process (g.data() + pos, e, d, 64, aj);
+                for (int i = 0; i < 64; ++i)
+                {
+                    validos = validos && std::isfinite (e[i]) && std::isfinite (d[i]);
+                    y.push_back (0.5f * (e[i] + d[i]));
+                }
+            }
+            // O período, pela autocorrelação entre 1 e 2,5 s (de 15 a 30 Hz).
+            const int de = (int) sr, n = (int) (1.5 * sr);
+            double melhor = -1.0, energia = 0.0;
+            int periodo = 0;
+            for (int i = 0; i < n; ++i)
+                energia += (double) y[(size_t) (de + i)] * y[(size_t) (de + i)];
+            for (int lag = (int) (sr / 30.0); lag <= (int) (sr / 15.0); ++lag)
+            {
+                double c = 0.0;
+                for (int i = 0; i + lag < n; i += 2)
+                    c += (double) y[(size_t) (de + i)] * y[(size_t) (de + i + lag)];
+                if (c > melhor)
+                {
+                    melhor = c;
+                    periodo = lag;
+                }
+            }
+            const double hz = periodo > 0 ? sr / periodo : 0.0;
+            std::printf ("      Synth: o Baixo de dedos na oitava de baixo, no Mi grave: %.2f Hz (certo: 20,60), volume %.1f dB; sons válidos nas notas graves: %d\n",
+                         hz, 10.0 * std::log10 (energia / n + 1.0e-12), (int) validos);
+            verifica (validos && baixo >= 0 && std::abs (hz / 20.6 - 1.0) < 0.03 && energia / n > 1.0e-5,
+                      "synth (v1.27): as cordas dedilhadas nas notas muito graves dão a nota certa (antes liam fora da linha)");
+        }
     }
 }

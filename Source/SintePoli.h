@@ -91,7 +91,7 @@ namespace synth
             std::array<float, 4> esq {}, dir {};
             std::array<std::array<float, 2>, 6> formantes {};
             std::array<float, 3> gForm {};
-            int escreve = 0;                                  // a corda
+            int escreve = 0, anel = 0;                        // a corda (anel: o comprimento da linha em uso; 0 antes da primeira nota)
             float atraso = 100.0f, lpC = 0.0f, perda = 0.995f, ultimo = 0.0f, salto = 0.0f;
             bool cola = false;                                // dedilhada outra vez: junta-se ao que soava, sem degrau
         };
@@ -124,7 +124,7 @@ namespace synth
         OuvidoCordas ouvido;
         std::array<Voz, numVozes> vozes;
         std::vector<float> cordas;                          // as linhas das cordas dedilhadas (uma por voz e camada)
-        int cordaTamanho = 0;
+        int cordaTamanho = 0, cordaCurta = 0;   // a linha de cada corda, e a parte que as notas acima de ~33 Hz usam
         std::array<int, OuvidoCordas::numNotas> falta {}, desde {};
         std::array<bool, OuvidoCordas::numNotas> ligada {};
         int somAgora = 0, naFatia = 0;
