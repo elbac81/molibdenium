@@ -47,8 +47,7 @@ const mede = () => {
 
 // ---------------------------------------------------------------- as escolhas por fazer
 const NOMES = {
-  caras: ['Caras dos pedais', { lisas: 'lisas, como na B', desenhadas: 'desenhadas (as 9 que o programa já tem)' }],
-  musica: ['Tocar com música', { tocar: 'Play along, com a tábua à vista', hoje: 'como hoje (a música abre por cima do rig)' }]
+  amp: ['Amp', { escovado: 'escovado', painel: 'painel', escuro: 'escuro', liso: 'liso' }]
 };
 const escolhas = () => {
   $$('[data-o]').forEach(b => {
