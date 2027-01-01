@@ -12,7 +12,6 @@ ao programa. **Nada disto está no programa.** O que ele já escolheu e o que fa
   Artifact: https://claude.ai/artifact/YMLDCqr46EZijSRphEwSu3
 - `base/`: **a base escolhida a 31/12/2026, a B · Pedaleira**, como simulador de trabalho. É daqui que se continua.
   Artifact: https://claude.ai/artifact/3t8nBHk5BUG2Pu2QopchZi
-- `amps/`: a maqueta dos três amps e das colunas (de onde saem as imagens que a base usa).
 
 Os artifacts são privados da conta que os fez; estas cópias servem para continuar a partir de outra conta.
 Abrem-se num browser, como ficheiro (as letras vêm do Google Fonts). Na cópia do simulador, os nomes de
@@ -78,7 +77,7 @@ A B como ele a viu, mais o que lhe faltava face à análise:
 - Os pedais de origem são os do programa (Compressor, Octaver, Overdrive e NAM Pedal em frente).
 
 **Decidido a 1/1/2027**: os patches ficam em fila de pés, com o pé ao centro por baixo do nome (o número vai na
-etiqueta). **Pedido a 1/1/2027** («o amp está uma merda, todos os 3»): os três amps foram redesenhados (ver em baixo)
+etiqueta). **Pedido a 1/1/2027** («o amp está uma merda, todos os 3»): os três amps foram redesenhados duas vezes (ver em baixo)
 e esperam o parecer dele.
 
 Duas escolhas por fazer, como interruptores na página (com «Copiar escolhas»):
@@ -93,30 +92,15 @@ Duas escolhas por fazer, como interruptores na página (com «Copiar escolhas»)
 Em aberto: o parecer dele sobre os três amps novos; as caras dos 8 pedais sem desenho; se as desenhadas ficam com cor
 ou passam a alumínio escuro (anotação dele de 10/12); as memórias (achado 7) e os atalhos à vista (achado 18).
 
-## Os três amps e as colunas (`amps/`)
+## Os três amps e as colunas
 
-Os amps de antes eram a mesma caixa com três cores, com um ecrã de software colado no meio e materiais lisos. Os novos
-são três amps diferentes, um por canal, ao nível dos pedais desenhados:
+Terceira versão, minimalista. Ele recusou as duas de antes: a mini head com três acabamentos («está uma merda, todos
+os 3») e os três amps de tolex, pano e metal escovado («não gosto dos amps; experimenta mais minimalista; não quero
+vermelho no lead, pode ser cinza/preto»). A segunda está no histórico do git (commit fc6bbdb).
 
-- **Clean**: tolex castanho, pano de trigo, placa de latão e painel em esmalte marfim.
-- **Crunch**: tolex preto com vivo branco, pano preto tecido, placa clara e painel em ouro escovado, com cantos pretos.
-- **Lead**: tolex preto com vivo vermelho, chapa furada com as válvulas acesas por trás, painel preto escovado e
-  cantos cromados.
-
-O que é igual nos três (`geo.js`, a mesma geometria): os seis botões, os três botões de canal, a placa com o nome do
-modelo (toca-se para abrir a lista), as setas para o modelo anterior e o seguinte e o botão dos ajustes. Ao mudar de
-canal muda o amp, mas nada muda de sítio. Os botões rotativos são os de hoje (ele recusou os de bico).
-
-Como se faz, à maneira dos pedais desenhados (a imagem tem o que não mexe; o programa desenha por cima o que mexe):
-
-1. `python3 materiais.py` gera os materiais em `tex/` por contas, com sementes fixas (tolex, panos, metal escovado,
-   esmalte, chapa furada). Não há fotografias de ninguém.
-2. `maqueta.html` compõe os três amps e as colunas (com 1, 2 e 4 altifalantes, conforme a IR). As letras do painel
-   são Josefin Sans (OFL), como nos pedais; só entram na imagem.
-3. `node cozer.js cozido 3` tira as imagens a 3× com fundo transparente (margem de 16 px aos lados, 2 em cima e 22 em
-   baixo, para a sombra); depois passam a WebP (qualidade 84) para `base/img/amps/`.
-
-Para o programa: as mesmas imagens servem (como `Source/Pedais/`), com as posições de `geo.js`.
+Uma caixa lisa e mate por canal, sem materiais nem ferragens: Clean em osso, Crunch em tabaco, Lead em preto e cinza.
+O desenho é o mesmo nos três e só muda a cor. A coluna condiz e mostra 1, 2 ou 4 altifalantes, conforme a IR. Os
+botões rotativos são os de hoje (ele recusou os de bico). É tudo CSS (`css/pedaleira.css`), sem imagens.
 
 ## Refazer e testar
 
@@ -136,5 +120,5 @@ Para o programa: as mesmas imagens servem (como `Source/Pedais/`), com as posiç
 - O código: `js/dados.js` (pedais, modos e sons prontos, com os nomes do programa), `js/nucleo.js` (estado,
   cadeia do som, gestos), `js/pecas.js` (peças comuns), `js/alt-*.js` (uma alternativa cada) e `js/analise.js`.
   A base usa as mesmas peças (cópias iguais, menos a chave do que se guarda no browser) e junta `js/pedaleira.js`
-  (o ecrã), `js/arte.js` (as caras desenhadas), `js/geo.js` (a geometria dos amps, cópia de `amps/geo.js`) e
+  (o ecrã), `js/arte.js` (as caras desenhadas) e
   `js/pagina.js` (a página e as escolhas).

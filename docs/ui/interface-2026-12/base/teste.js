@@ -29,19 +29,19 @@ const { chromium } = require('playwright');
   ok('nada transborda ao abrir', (await fora()).length === 0, await fora());
 
   // ---------- os três amps novos e as colunas
-  const imagem = sel => p.evaluate(s => { const i = document.querySelector(s); return i && i.complete && i.naturalWidth > 100 ? i.getAttribute('src') : ''; }, sel);
-  const sitios = () => p.evaluate(() => [...document.querySelectorAll('.ampn [data-k], .ampn .a-can, .ampn .a-placa, .ampn .a-bt')].map(e => { const r = e.getBoundingClientRect(), o = document.querySelector('.ampn').getBoundingClientRect(); return [Math.round(r.left - o.left), Math.round(r.top - o.top), Math.round(r.width)].join(); }).join(' '));
+  const cor = sel => p.evaluate(s => getComputedStyle(document.querySelector(s)).backgroundColor, sel);
+  const sitios = () => p.evaluate(() => [...document.querySelectorAll('.ampn [data-k], .ampn .a-can, .ampn .a-placa, .ampn .a-bt')].map(e => { const r = e.getBoundingClientRect(), o = document.querySelector('.ampn').getBoundingClientRect(); return [Math.round(r.left - o.left), Math.round(r.top - o.top), e.matches('.a-placa') ? 0 : Math.round(r.width)].join(); }).join(' '));
   const sitio1 = await sitios(); const amps = [];
   for (const c of [0, 2, 1]) {
     await p.click(`.ampn .a-can >> nth=${c}`); await p.waitForTimeout(250);
-    amps.push([await S(() => TD.S.canal), await imagem('.ampn .arte'), await imagem('.coln .arte'), (await sitios()) === sitio1]);
+    amps.push([await S(() => TD.S.canal), await cor('.ampn'), await cor('.coln'), (await sitios()) === sitio1]);
   }
-  ok('cada canal tem o seu amp e a sua coluna', amps.map(a => a[0] + a[1] + a[2]).join() === '0img/amps/amp-clean.webpimg/amps/col-clean-4.webp,2img/amps/amp-lead.webpimg/amps/col-lead-4.webp,1img/amps/amp-crunch.webpimg/amps/col-crunch-4.webp', amps.map(a => a[1]));
+  ok('cada canal tem a sua cor, no amp e na coluna', amps.every(a => a[1] === a[2]) && new Set(amps.map(a => a[1])).size === 3, amps.map(a => a[1]));
   ok('nos três amps, os botões, os canais e a placa estão no mesmo sítio', amps.every(a => a[3]));
-  ok('os seis botões assentam nas marcas do painel', await p.evaluate(() => { const G = AMP_GEO, o = document.querySelector('.ampn').getBoundingClientRect(), k = TD.escala; return [...document.querySelectorAll('.ampn [data-k]')].every((e, i) => { const r = e.getBoundingClientRect(); return Math.abs((r.left + r.width / 2 - o.left) / k - G.botoes[i][0]) < 1.5 && Math.abs((r.top + r.height / 2 - o.top) / k - G.botoes[i][1]) < 1.5; }); }));
+  ok('o Lead não tem vermelho (só cinzas e preto)', await p.evaluate(() => { document.querySelectorAll('.ampn .a-can')[2].click(); const cinza = v => { const n = (v.match(/[\d.]+/g) || []).map(Number); return n.length < 3 || n[3] === 0 || Math.max(...n.slice(0, 3)) - Math.min(...n.slice(0, 3)) < 30; }; const r = [...document.querySelectorAll('.ampn, .ampn *, .coln, .coln *')].every(e => { const s = getComputedStyle(e); return cinza(s.color) && cinza(s.backgroundColor) && cinza(s.borderTopColor); }); document.querySelectorAll('.ampn .a-can')[1].click(); return r; }));
   const dr0 = await S(() => TD.val('a1.1'));
   await roda('.ampn [data-k="a1.1"]', -40);
-  ok('o Drive do amp mexe e o valor acompanha', (await S(() => TD.val('a1.1'))) > dr0 && (await p.textContent('.ampn [data-vv="a1.1"]')) === await S(() => TD.txt('a1.1')), await p.textContent('.ampn [data-vv="a1.1"]'));
+  ok('o Drive do amp mexe e o valor acompanha', (await S(() => TD.val('a1.1'))) > dr0 && (await p.textContent('.ampn [data-k="a1.1"] .k-v')) === await S(() => TD.txt('a1.1')), await p.textContent('.ampn [data-k="a1.1"] .k-v'));
   const nome0 = await p.textContent('.a-placa b');
   await p.click('.ampn .a-bt >> nth=1');
   ok('a seta passa ao modelo seguinte e a placa diz o nome', (await p.textContent('.a-placa b')) !== nome0 && (await p.textContent('.a-placa b')) === await S(() => TD.NAMS[1][TD.S.nam[1]]), await p.textContent('.a-placa b'));
@@ -50,9 +50,9 @@ const { chromium } = require('playwright');
   await p.click('.pop .pl button >> nth=0');
   ok('escolher na lista muda o modelo', (await p.textContent('.a-placa b')) === nome0 && await p.locator('.pop').count() === 0);
   for (const [n, q] of [['2x12', 2], ['1x12', 1]]) {
-    const i = await S(() => 0); await p.click('[data-a="pop:cab"]');
+    await p.click('[data-a="pop:cab"]');
     await p.click(`.pop .pl button:has-text("${n}")`); await p.waitForTimeout(250);
-    ok(`a coluna mostra os altifalantes da IR (${n})`, (await S(() => TD.CABS[TD.S.cab])).includes(n) && (await imagem('.coln .arte')) === `img/amps/col-crunch-${q}.webp` && await p.locator('.pop').count() === 0, await imagem('.coln .arte'));
+    ok(`a coluna mostra os altifalantes da IR (${n})`, (await S(() => TD.CABS[TD.S.cab])).includes(n) && await p.locator('.c-pano i').count() === q && await p.locator('.pop').count() === 0);
   }
   await p.click('#repor'); await p.waitForTimeout(150);
 

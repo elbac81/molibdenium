@@ -42,33 +42,26 @@ TD.zona = z => {
 
 
 // ---------------------------------------------------------------- os três amps e as colunas
-// Três amps diferentes, um por canal (castanho e creme, preto e ouro, aço e vermelho), desenhados na maqueta
-// de ../amps e passados a imagens. Tudo o que não mexe está na imagem; por cima vão os botões (os de hoje),
-// os valores e o nome do modelo. A geometria é a mesma nos três (js/geo.js): ao mudar de canal nada muda de sítio.
+// Minimalistas (pedido do utilizador a 1/1/2027, depois de recusar os de tolex e os de antes): uma caixa lisa e
+// mate por canal, sem materiais nem ferragens. Clean em osso, Crunch em tabaco, Lead em preto e cinza (sem
+// vermelho). O desenho é o mesmo nos três: ao mudar de canal muda a cor, nada muda de sítio. Tudo em CSS.
 // O botão dos ajustes abre o que hoje não tem porta: ganho de entrada, Tight, noise gate e as duas rotas.
-const G = window.AMP_GEO, TIPO = ['clean', 'crunch', 'lead'];
-const em = (x, y, w, h) => `left:${x}px;top:${y}px;${w ? `width:${w}px;` : ''}${h ? `height:${h}px;` : ''}`;
-const amp = () => {
-  const t = TIPO[S.canal];
-  const botoes = G.botoes.map(([x, y, d], i) => {
-    const id = TD.ampId(i), lado = Math.round(d * 1.28);   // o disco do botão ocupa 78 % do desenho
-    return `<div class="a-k" style="${em(x - lado / 2, y - lado / 2)}">${TD.K(id, lado, 'nu')}</div><span class="a-v" data-vv="${id}" style="${em(x, G.valor - 7)}">${TD.txt(id)}</span>`;
-  }).join('');
-  return `<section class="ampn an-${t}" aria-label="${TD.CANAIS[S.canal]} amp">
-    <img class="arte" src="img/amps/amp-${t}.webp" width="732" height="230" alt="" draggable="false">
-    <button class="a-placa" data-a="pop:amp" style="${em(...G.placa)}" aria-label="All amps: ${esc(P.modelo())}" title="All amps"><b>${esc(P.modelo())}</b></button>
-    <button class="a-bt" data-a="nam:-1" style="${em(...G.setaE)}" aria-label="Previous amp" title="Previous amp"></button>
-    <button class="a-bt" data-a="nam:1" style="${em(...G.setaD)}" aria-label="Next amp" title="Next amp"></button>
-    <button class="a-bt" data-a="pop:setup" style="${em(...G.ajustes)}" aria-label="Amp setup" title="Amp setup: input, noise gate and routing"></button>
-    ${G.canais.map(([x, y], i) => `<button class="a-can" data-a="canal:${i}" aria-pressed="${S.canal === i}" aria-label="${TD.CANAIS[i]} channel" title="${TD.CANAIS[i]}" style="${em(x - 23, y - 16, 46, 50)}"></button>`).join('')}
-    ${botoes}</section>`;
-};
+const TIPO = ['clean', 'crunch', 'lead'];
+TD.LAMP = ['#e4e0d5', '#b8936a', '#9aa1a9'];   // a cor de cada canal no Play along e no Stage, a condizer
+const ic = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const amp = () => `<section class="ampn an-${TIPO[S.canal]}" aria-label="${TD.CANAIS[S.canal]} amp">
+  <div class="a-topo"><button class="a-placa" data-a="pop:amp" aria-label="All amps: ${esc(P.modelo())}" title="All amps"><b>${esc(P.modelo())}</b>${ic('M7 10l5 5 5-5')}</button>
+    <button class="a-bt" data-a="nam:-1" aria-label="Previous amp" title="Previous amp">${ic('M14.5 6l-6 6 6 6')}</button>
+    <button class="a-bt" data-a="nam:1" aria-label="Next amp" title="Next amp">${ic('M9.5 6l6 6-6 6')}</button>
+    <button class="a-bt" data-a="pop:setup" aria-label="Amp setup" title="Amp setup: input, noise gate and routing">${ic('M4 8h9M17 8h3M4 16h3M11 16h9M15 6v4M9 14v4')}</button></div>
+  <div class="a-baixo"><div class="a-cans">${TD.CANAIS.map((c, i) => `<button class="a-can" data-a="canal:${i}" aria-pressed="${S.canal === i}" aria-label="${c} channel">${c}</button>`).join('')}</div>
+    <div class="a-ks">${[50, 62, 50, 50, 50, 62].map((d, i) => TD.K(TD.ampId(i), d)).join('')}</div></div></section>`;
 // Escolher um amp ou uma coluna na lista fecha a lista.
 for (const a of ['namPoe', 'cabPoe']) { const f = TD.AC[a]; TD.AC[a] = (...x) => { f(...x); TD.ui.pop = null; }; }
 // A coluna a condizer com o amp do canal, com tantos altifalantes como a IR diz (1, 2 ou 4).
 const coluna = () => {
   const n = /1x12/.test(TD.CABS[S.cab]) ? 1 : /2x12/.test(TD.CABS[S.cab]) ? 2 : 4;
-  return P.coluna().replace(P.movel(), `<div class="coln"><img class="arte" src="img/amps/col-${TIPO[S.canal]}-${n}.webp" width="222" height="228" alt="" draggable="false"></div>`);
+  return P.coluna().replace(P.movel(), `<div class="coln an-${TIPO[S.canal]}"><div class="c-pano n${n}">${'<i></i>'.repeat(n)}</div></div>`);
 };
 const tgAmp = n => `<button class="tg ${S.tg['AMP:' + n] ? 'on' : ''}" data-a="tg:AMP:${n}" aria-pressed="${!!S.tg['AMP:' + n]}">${n}</button>`;
 const pop0 = P.pop;
@@ -216,7 +209,7 @@ TD.BASE = {
     const pal = TD.$('.b-palco', raiz), cx = TD.$('.b-caixa', raiz), amp = TD.$('.b-tras .ampn', raiz), rack = TD.$('.b-rack', raiz), cab = TD.$('svg.b-cabos', raiz);
     if (!pal || !cx || !cab || !amp || !rack) return;
     const k = TD.escala || 1, o = pal.getBoundingClientRect(), x = e => { const r = e.getBoundingClientRect(); return [(r.left - o.left) / k, (r.right - o.left) / k]; };
-    const c = (x(cx)[0] + x(cx)[1]) / 2, a = x(amp)[0] + G.jack[0], rk = (x(rack)[0] + x(rack)[1]) / 2, h = cab.clientHeight + 14;
+    const c = (x(cx)[0] + x(cx)[1]) / 2, a = x(amp)[0] + 40, rk = (x(rack)[0] + x(rack)[1]) / 2, h = cab.clientHeight + 14;
     TD.$('.cb1', cab).setAttribute('d', `M${c - 9} ${h}C${c - 9} ${h * 0.25} ${a} ${h * 0.9} ${a} -6`);
     TD.$('.cb2', cab).setAttribute('d', `M${rk} -6C${rk} ${h * 0.9} ${c + 9} ${h * 0.25} ${c + 9} ${h}`);
   }

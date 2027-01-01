@@ -25,7 +25,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 - **Cabeçalho inteiro**: a barra de cima de ponta a ponta, por cima dos medidores, mais escura, com linha por baixo e zonas separadas por traços em vez de caixas.
 - **Painel de baixo (a gaveta)** mais baixo (168 px em vez de 210) e arrumado: botões juntos por função, com um título pequeno por grupo, encostados à esquerda; a altura que sobra é espaço entre as filas.
 - **Fica como está**: o tamanho dos botões da gaveta (todos iguais), os medidores IN e OUT dos lados, a fila dos patches, e **os knobs atuais** (recusou os de bico).
-- **Por fechar: os amps.** Clean, Crunch e Lead terão cada um o seu. No simulador, por ele ver: castanho e creme, preto e dourado, aço e vermelho.
+- **Por fechar: os amps.** Clean, Crunch e Lead terão cada um o seu (ver a 3.ª versão, em baixo).
 - Não passar nada ao programa antes de ele fechar os amps e dizer para avançar.
 - **Análise crítica e quatro alternativas** (pedido dele, 31/12: «dá-me 4 alternativas… análise crítica do flow, do trabalho, dos pedais»; o simulador
   de antes fica como está): artifact https://claude.ai/artifact/YMLDCqr46EZijSRphEwSu3, com o código e o resumo em `docs/ui/interface-2026-12/`
@@ -38,10 +38,9 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   ajustes sem porta (Input, Tight, noise gate, «Loop before the cabinet», que mexe os pedais do loop na tábua, e «Knobs per channel») e
   «Outboard gear» escrito como as outras filas.
 - **Decidido a 1/1/2027**: patches em fila de pés, com o pé ao centro por baixo do nome («quero manter a fila de pés, mas com o botão ao meio»).
-- **Os três amps redesenhados a 1/1/2027** (ele: «o amp está uma merda, todos os 3»): três amps diferentes, um por canal, com materiais a
-  sério e a mesma geometria (botões, canais e placa do modelo no mesmo sítio): Clean castanho e creme, Crunch preto e ouro, Lead aço e
-  vermelho, com as colunas a condizer (1, 2 ou 4 altifalantes pela IR). Maqueta e script em `docs/ui/interface-2026-12/amps/`; as imagens
-  servem ao programa tal como as dos pedais. **À espera do parecer dele.**
+- **Os três amps, 3.ª versão, minimalistas (1/1/2027).** Recusou a mini head («está uma merda, todos os 3») e os de tolex e metal («experimenta
+  mais minimalista. Não quero vermelho no lead pode ser cinza/preto»). Agora: caixa lisa e mate por canal, Clean em osso, Crunch em tabaco,
+  Lead em preto e cinza, com a coluna a condizer. Não voltar a texturas, ferragens nem vermelho. **À espera do parecer dele.**
 - **Duas escolhas à espera dele** (interruptores no simulador, com «Copiar escolhas»): caras dos pedais lisas (as da B) ou desenhadas; tocar
   com música num separador «Play along» (a música no lugar do amp, a tábua onde estava; separadores Rig · Play along · Stage) ou como hoje.
 - **Os 9 pedais desenhados da v0.49 continuam no programa** (`Source/Pedais/*.jpg`, `PedaisDesenho.h`, `PedalDesenhado.*`, compilado e com
