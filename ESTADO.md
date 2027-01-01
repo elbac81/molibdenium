@@ -6,8 +6,8 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 ## Onde está (1/1/2027)
 
-- **1.27 por lançar** (só quando ele disser; com as correções da volta a fundo, ver a secção a seguir): o Arpejador toca os 46 sons do Synth, com doze arpejos prontos; 38 sons prontos no Octaver, Phaser, Univibe, Chorus, Tremolo e Reverb; Toque e Crescer no Synth. Por ouvir por ele.
-  Pedido dele a 31/12, por esta ordem: Phaser e Univibe, Octaver, Synth, Chorus/Reverb/Tremolo (feitos). O vídeo e as imagens do site da 1.27 estão feitos (`df379f9`), à espera do lançamento.
+- **1.27 lançada** a 1/1/2027 (Windows, Mac e site; com as correções da volta a fundo, ver a secção a seguir): o Arpejador toca os 46 sons do Synth, com doze arpejos prontos; 38 sons prontos no Octaver, Phaser, Univibe, Chorus, Tremolo e Reverb; Toque e Crescer no Synth. Por ouvir por ele.
+  Pedido dele a 31/12, por esta ordem: Phaser e Univibe, Octaver, Synth, Chorus/Reverb/Tremolo (feitos).
 - **1.26 lançada** a 31/12/2026 (Windows, Mac e site): **Synth polifónico** (rede própria, `treino/ouvido`; adapta-se ao processador),
   Volume estável do Auto-wah, Synth nos graves abafados,
   Slicer (seis sons, Filtro, Balanço, Volume estável), Volume estável do Outboard e do Compressor, a Automática desce também com as falhas, aviso de CPU alto, o peso de cada parte no menu do DSP, escolha da Qualidade (Automática a Máxima, nas Opções e no medidor do DSP) e motor NAM sem AVX2 8 a 9 % mais leve.
@@ -15,7 +15,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   do bloco da placa e de saber se há estalos. Dividir por núcleos ficou de fora (docs/dsp/12). O caminho leve para ele: Qualidade Média ou Baixa.
 - Por ouvir por ele: os 46 sons do Synth polifónico (mandados a 30/12; os oito primeiros «não estão mal», pediu mais e melhores); se o Synth antigo se cala nas palhetadas abafadas (sem nota 12 % do tempo, antes 5,5 %).
 
-## Volta a fundo de 31/12/2026 e correções de 1/1/2027 (no `main`, dentro da 1.27; por lançar)
+## Volta a fundo de 31/12/2026 e correções de 1/1/2027 (dentro da 1.27, lançada)
 
 Pedido dele: «dá uma volta a fundo e vê o que pode ser melhorado, tudo do bom e do melhor», e depois «Continua.» (escrito antes de ler a
 lista: tomou-se como ordem para não parar, e corrigiu-se pela ordem proposta, sem lançar). Mediu-se com um teste de esforço (os 394
@@ -45,9 +45,6 @@ mesmo volume entre si (os dedilhados 3 dB acima dos pads, o Baixo de dedos 6).
 
 **O que está de primeira (medido):** atraso de 0,15 ms sem amp e 0,5 ms com amp, nenhum pedal acrescenta; 0 sons inválidos e nada preso em 50
 min de esforço; 6000 estados estragados carregados sem um erro; mexer em qualquer parâmetro a meio de tocar não pesa; nada perde mais de 3 dB em mono.
-
-**Site da 1.27**: o commit `df379f9` (textos, imagens e vídeo) foi desfeito neste ramo para as correções chegarem ao `main` sem publicar o site.
-Repõe-se num pedido à parte (desfazendo `85165ce`), a juntar só depois de os ficheiros da 1.27 estarem em /download/.
 
 ## Interface nova: em conversa num simulador (31/12/2026; nada no programa ainda)
 
