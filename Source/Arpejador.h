@@ -154,7 +154,8 @@ namespace arp
             float tone = 6.0f;       // brilho do som (0..10)
             float synthGain = 0.3f;
             double hostBpm = 0.0;    // > 0: segue o andamento do anfitrião
-            int attacksNeeded = 3;   // quantos ataques ouve antes de começar (2 a 8)
+            int attacksNeeded = 3;   // quantos ataques ouve antes de começar (2 a 8); 1 (v1.27): arranca ao primeiro acorde, com o último
+                                     // andamento (ou 120), e passa ao de quem toca quando ouvir três palhetadas a tempo
             bool comoTocado = false; // (v0.74, o processador põe «Como tocaste» de origem)
             bool seguir = false;     // (v0.75) o andamento segue as palhetadas a tocar (o processador liga-o de origem)
             int oitavas = 1;         // (v0.76) 1 a 4: o padrão corre as notas nestas oitavas
@@ -202,6 +203,7 @@ namespace arp
         void startCapture (juce::int64 when);
         void feedCapture (const float* in, int numSamples, juce::int64 blockStart);
         void onAttack (juce::int64 when);
+        bool aprende (juce::int64 when, bool captura);   // conta a palhetada; true quando elas dão um andamento
         void startStep (int offsetInBlock, juce::MidiBuffer& midiOut, float synthGain);
         void stopNotes (juce::MidiBuffer& midiOut, int offset);
         void onTap (juce::int64 when);
@@ -252,6 +254,9 @@ namespace arp
         // palhetada que acertou o andamento. Cada palhetada perto de um meio tempo da grelha puxa a
         // fase um pouco para ela e o andamento para o intervalo desde a anterior.
         bool seguir = false;
+        // (v1.27) «Ao 1.º acorde»: a tocar com o andamento de arranque, à espera de três palhetadas a tempo.
+        bool aoPrimeiro = false, provisorio = false;
+        double ultimoEncosto = 0.0;   // a última palhetada a que a grelha se encostou
         double ancora = 0.0;
         double ultimaSeguida = -1.0;
         void segue (juce::int64 when);

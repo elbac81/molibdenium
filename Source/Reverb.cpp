@@ -150,6 +150,7 @@ void ReverbAlgoritmico::prepare (double sampleRate, int maxBloco)
     for (size_t m = 0; m < molas.size(); ++m)
     {
         molas[m].viagem = (float) (molaMs[m] * 0.001 * rate);
+        molaK = juce::jlimit (1, Mola::maxK, juce::roundToInt (rate / 48000.0));
         molas[m].linha.prepare ((int) (molas[m].viagem * 1.1f) + 8);
     }
     molaExc = (float) (0.00025 * rate);                                    // ±0,25 ms
@@ -205,39 +206,85 @@ void ReverbAlgoritmico::reset()
 {
     limpa();
     ativo = false;
+    passoDaLimpeza = 0;
+    jaLimpo = true;
+}
+
+bool ReverbAlgoritmico::limpaAosPoucos()
+{
+    if (limpaPasso (passoDaLimpeza))
+        return false;
+    passoDaLimpeza = 0;
+    ativo = false;
+    jaLimpo = true;
+    return true;
 }
 
 void ReverbAlgoritmico::limpa()
 {
-    for (auto& d : difusao)
-        d.linha.reset();
-    for (auto& d : difusaoDir)
-        d.linha.reset();
-    for (size_t m = 0; m < molas.size(); ++m)
+    int passo = 0;
+    while (limpaPasso (passo)) {}
+}
+
+bool ReverbAlgoritmico::limpaPasso (int& passo)
+{
+    // Uma linha (ou um par) de cada vez; o resto, que é pouco, no último passo.
+    const int nDif = (int) difusao.size(), nMolas = (int) molas.size(), nLinhas = (int) linhas.size(), nTanque = (int) tanque.size();
+    int p = passo++;
+    if (p < nDif)
     {
-        molas[m].limpa();
-        molas[m].semente = 12345u + 777u * (juce::uint32) m;
+        difusao[(size_t) p].linha.reset();
+        difusaoDir[(size_t) p].linha.reset();
+        return true;
     }
-    prX.fill (0.0f);
-    prY.fill (0.0f);
-    for (auto& l : linhas)
-        l.reset();
-    for (auto& t : tanque)
+    p -= nDif;
+    if (p < nMolas)
     {
+        molas[(size_t) p].limpa();
+        molas[(size_t) p].semente = 12345u + 777u * (juce::uint32) p;
+        return true;
+    }
+    p -= nMolas;
+    if (p < nLinhas)
+    {
+        linhas[(size_t) p].reset();
+        return true;
+    }
+    p -= nLinhas;
+    if (p < nTanque)
+    {
+        auto& t = tanque[(size_t) p];
         t.ap1.reset(); t.atraso1.reset(); t.ap2.reset(); t.atraso2.reset();
         t.lp = 0.0f;
         t.saida = 0.0f;
         t.grave = 0.0f;
+        return true;
     }
-    shimLinha.reset();
+    p -= nTanque;
+    if (p == 0)
+    {
+        shimLinha.reset();
+        return true;
+    }
+    if (p == 1)
+    {
+        primeiras.reset();
+        return true;
+    }
+    if (p == 2)
+    {
+        nuvem.reset();
+        return true;
+    }
+    prX.fill (0.0f);
+    prY.fill (0.0f);
     shimFase = shimHp = shimLp = 0.0f;
-    primeiras.reset();
-    nuvem.reset();
     lp.fill (0.0f);
     entrada.setCurrentAndTargetValue (0.0f);
     hold.setCurrentAndTargetValue (0.0f);
     t60Atual = -1.0f;
     holdFeito = -1.0f;
+    return false;
 }
 
 void ReverbAlgoritmico::aplicaModo (int modo, bool limpar)
@@ -330,7 +377,7 @@ void ReverbAlgoritmico::coeficientesMola (float t60, float tensao)
     // A dispersão: a de cada passa-tudo de 1.ª ordem (a + z^-1) / (1 + a z^-1); com a < 0 os graves
     // atrasam (1 - a) / (1 + a) amostras e os agudos (1 + a) / (1 - a).
     molaA = -(0.45f + 0.3f * juce::jlimit (0.0f, 1.0f, tensao));
-    const double gdGraves = Mola::numPassaTudo * (1.0 - molaA) / (1.0 + molaA);
+    const double gdGraves = molaK * Mola::numPassaTudo * (1.0 - molaA) / (1.0 + molaA);
     const double voltaMedia = 0.5 * (molas[0].viagem + molas[1].viagem) + gdGraves;   // amostras por volta
     molaG = (float) std::pow (10.0, -3.0 * voltaMedia / rate / t60);
     // O passa-baixo do laço (os agudos morrem mais depressa, a mola não passa dos ~5 kHz).
@@ -374,11 +421,13 @@ void ReverbAlgoritmico::processaBloco (const float* inL, const float* inR, float
                 float v = (m == 0 ? xL : xR) + molaGEf * mo.lp;
                 for (int k = 0; k < Mola::numPassaTudo; ++k)
                 {
-                    const float u = molaA * v + mo.apX[(size_t) k] - molaA * mo.apY[(size_t) k];
-                    mo.apX[(size_t) k] = v;
-                    mo.apY[(size_t) k] = u;
+                    const auto j = (size_t) (k * Mola::maxK + mo.fase);
+                    const float u = molaA * v + mo.apX[j] - molaA * mo.apY[j];
+                    mo.apX[j] = v;
+                    mo.apY[j] = u;
                     v = u;
                 }
+                mo.fase = mo.fase + 1 < molaK ? mo.fase + 1 : 0;
                 mo.linha.escreve (limiteSuave (v, 8.0f, 16.0f));
             }
             // Um pouco da outra mola em cada lado (as molas de um tanque soam juntas).
@@ -555,12 +604,14 @@ void ReverbAlgoritmico::process (const float* inL, const float* inR, float* outL
     }
     if (! ativo)
     {
-        limpa();   // volta a tocar sem restos de quando tocou antes
+        if (! jaLimpo)
+            limpa();   // volta a tocar sem restos de quando tocou antes (v1.27: se já não vem limpo)
         if (juce::jlimit (0, numModos - 1, a.modo) != modoAtual)
             aplicaModo (a.modo, false);
         troca.setCurrentAndTargetValue (1.0f);
         ativo = true;
     }
+    jaLimpo = false;
     entrada.setTargetValue (1.0f);
     hold.setTargetValue (a.hold ? 1.0f : 0.0f);
     // Trocar de modo: a saída desce (50 ms), troca-se com as linhas limpas e volta a subir.

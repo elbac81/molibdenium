@@ -300,7 +300,7 @@ namespace
         { "Colcheias", "Eighth notes" }, { "Semicolcheias", "Sixteenth notes" }, { "Tercinas", "Triplets" },
         { "Semínimas", "Quarter notes" },
         { "2 ataques", "2 attacks" }, { "3 ataques", "3 attacks" }, { "4 ataques", "4 attacks" }, { "5 ataques", "5 attacks" },
-        { "6 ataques", "6 attacks" }, { "7 ataques", "7 attacks" }, { "8 ataques", "8 attacks" },
+        { "6 ataques", "6 attacks" }, { "7 ataques", "7 attacks" }, { "8 ataques", "8 attacks" }, { "Ao 1.º acorde", "First chord" },
         { "Desligado", "Off" }, { "Ligado", "On" }, { "Auto", "Auto" }, { "Volume", "Volume" }, { "Wah", "Wah" }, { "Parâmetro", "Parameter" },
         { "Mistura do sintetizador", "Synth mix" }, { "Filtro do sintetizador", "Synth filter" },
         { "Mistura do reverb", "Reverb mix" }, { "Mistura do delay", "Delay mix" },
@@ -929,7 +929,7 @@ namespace
         { "Arpejo Passo 15", "Arpeggiator Step 15" },
         { "Arpejo Passo 16", "Arpeggiator Step 16" },
         { "Arpejo Duração", "Arpeggiator Length" }, { "Arpejo Som", "Arpeggiator Sound" }, { "Arpejo Som do Synth", "Arpeggiator Synth Sound" },
-        { "Phaser Volume estável", "Phaser Steady volume" }, { "Sintetizador Toque", "Synth Touch" }, { "Sintetizador Crescer", "Synth Bloom" }, { "Univibe Volume estável", "Univibe Steady volume" }, { "Arpejo Tom", "Arpeggiator Tone" },
+        { "Phaser Volume estável", "Phaser Steady volume" }, { "Sintetizador Toque", "Synth Touch" }, { "Sintetizador Nível", "Synth Level" }, { "Sintetizador Crescer", "Synth Bloom" }, { "Univibe Volume estável", "Univibe Steady volume" }, { "Arpejo Tom", "Arpeggiator Tone" },
         // v0.34
         { "Flanger", "Flanger" }, { "Flanger Velocidade", "Flanger Rate" }, { "Flanger Atraso", "Flanger Delay" },
         { "Flanger Profundidade", "Flanger Depth" }, { "Flanger Realimentação", "Flanger Feedback" },
