@@ -94,7 +94,7 @@ juce::String misto (const juce::String& texto)
     // As siglas e as palavras com algarismos ficam como estão; um texto que já traz minúsculas não se mexe.
     if (texto.isEmpty() || texto != upper (texto))
         return texto;
-    static const juce::StringArray siglas { "EQ", "IR", "NAM", "DI", "BPM", "LFO", "CPU", "MIDI", "HP", "LP", "Q", "FX", "VST3", "ASIO", "USB", "LR", "DSP" };
+    static const juce::StringArray siglas { "EQ", "IR", "NAM", "DI", "BPM", "LFO", "CPU", "MIDI", "HP", "LP", "Q", "FX", "VST3", "ASIO", "USB", "LR", "DSP", "DAW" };
     static const char* grandes[] = { "Á", "À", "Â", "Ã", "Ç", "É", "Ê", "Í", "Ó", "Ô", "Õ", "Ú" };
     static const char* pequenas[] = { "á", "à", "â", "ã", "ç", "é", "ê", "í", "ó", "ô", "õ", "ú" };
     juce::StringArray palavras;
@@ -108,7 +108,8 @@ juce::String misto (const juce::String& texto)
         static const juce::StringArray unidades { "HZ", "KHZ", "MS", "DB" }, certas { "Hz", "kHz", "ms", "dB" };
         if (const int u = unidades.indexOf (p); u >= 0)
             p = certas[u];
-        else if (! siglas.contains (p) && ! p.containsAnyOf ("0123456789"))
+        // (v1.27) Uma sigla com pontuação agarrada continua a ser sigla («MIDI:», «(DAW)»): saía «Midi: um botão» e «Tempo da daw».
+        else if (! siglas.contains (p.trimCharactersAtStart ("(\"").trimCharactersAtEnd (":;,.!?)\"")) && ! p.containsAnyOf ("0123456789"))
         {
             auto baixa = p.toLowerCase();
             for (size_t i = 0; i < std::size (grandes); ++i)
@@ -3910,14 +3911,31 @@ void SeletorRotativo::paint (juce::Graphics& g)
     g.setColour (fundo);
     g.fillRoundedRectangle (barra, raio);
     // A letra encolhe se o nome mais comprido não cabe na posição (ou a posição é baixa).
+    // (v1.27) Se nem com a letra mínima cabe (o Phaser com os nomes em português, numa janela estreita, cortava «4 compassos»), os
+    // compassos abreviam-se, como as pontuadas e as tercinas: «4 comp.».
     auto f = fonte();
+    bool curtos = false;
+    auto nomeDe = [this, &curtos] (int i)
+    {
+        const auto s = lingua::N (nomes[i]);
+        return curtos ? s.replace ("compassos", "comp.").replace ("compasso", "comp.") : s;
+    };
     if (! nomes.isEmpty())
     {
         const auto r0 = nomeArea (0);
-        float maior = 0.0f;
-        for (const auto& s : nomes)
-            maior = juce::jmax (maior, juce::GlyphArrangement::getStringWidth (f, lingua::N (s)));
-        const float cabe = juce::jmin ((r0.getWidth() - 8.0f * k) / juce::jmax (1.0f, maior), r0.getHeight() * 0.72f / f.getHeight());
+        auto cabeAgora = [&]
+        {
+            float maior = 0.0f;
+            for (int i = 0; i < nomes.size(); ++i)
+                maior = juce::jmax (maior, juce::GlyphArrangement::getStringWidth (f, nomeDe (i)));
+            return juce::jmin ((r0.getWidth() - 8.0f * k) / juce::jmax (1.0f, maior), r0.getHeight() * 0.72f / f.getHeight());
+        };
+        float cabe = cabeAgora();
+        if (cabe * f.getHeight() < 10.0f * 0.8f)   // (o drawFittedText ainda aperta a letra até 80 %)
+        {
+            curtos = true;
+            cabe = cabeAgora();
+        }
         if (cabe < 1.0f)
             f = f.withHeight (juce::jmax (10.0f, f.getHeight() * cabe));
     }
@@ -3944,7 +3962,7 @@ void SeletorRotativo::paint (juce::Graphics& g)
         }
         g.setColour (este ? inkFor (colours::ac) : tx);
         g.setFont (este ? f.boldened() : f);
-        g.drawFittedText (lingua::N (nomes[i]), r.reduced (4.0f * k, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.8f);
+        g.drawFittedText (nomeDe (i), r.reduced (4.0f * k, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.8f);
     }
 }
 

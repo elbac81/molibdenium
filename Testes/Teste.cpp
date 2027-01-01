@@ -17123,7 +17123,10 @@ int main (int argc, char** argv)
         const bool frases = stage::misto ("LOW CUT") == "Low cut" && stage::misto ("PARAM EQ") == "Param EQ"
                             && stage::misto ("1/8 TRIPLET") == "1/8 triplet" && stage::misto ("Classic Crunch") == "Classic Crunch"
                             && stage::misto (juce::String::fromUTF8 ("REPETIÇÕES")) == juce::String::fromUTF8 ("Repetições")
-                            && stage::misto ("NAM") == "NAM" && stage::misto ({}).isEmpty();
+                            && stage::misto ("NAM") == "NAM" && stage::misto ({}).isEmpty()
+                            // (v1.27) as siglas com pontuação agarrada e a DAW: saía «Midi: um botão» e «Tempo da daw»
+                            && stage::misto (juce::String::fromUTF8 ("MIDI: UM BOTÃO")) == juce::String::fromUTF8 ("MIDI: um botão")
+                            && stage::misto ("TEMPO DA DAW") == "Tempo da DAW" && stage::misto ("DAW TEMPO") == "DAW tempo";
         // A tira vermelha: pontos da cor da tira no fundo do pedal, só com ele ligado.
         auto daTira = [&] (const char* id)
         {
