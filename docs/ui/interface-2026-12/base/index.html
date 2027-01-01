@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tonedraw: a Pedaleira (base da interface)</title>
-<meta name="claude:search" content="Simulador sem som da interface nova do Tonedraw, um modelador de guitarra, no desenho Pedaleira: o amp, a coluna e o rack atrás, e uma tábua com os pedais à frente. Ligam-se e abrem-se pedais, rodam-se botões, trocam-se patches e experimentam-se três escolhas: caras dos pedais lisas ou desenhadas, tocar com música, e patches em fila de pés. Fundo grafite escuro. Também: maquete, protótipo, pedalboard.">
+<meta name="claude:search" content="Simulador sem som da interface nova do Tonedraw, um modelador de guitarra, no desenho Pedaleira: o amp, a coluna e o rack atrás, e uma tábua com os pedais à frente. Ligam-se e abrem-se pedais, rodam-se botões, trocam-se patches e experimentam-se duas escolhas: caras dos pedais lisas ou desenhadas, e tocar com música sem tapar a tábua. Fundo grafite escuro. Também: maquete, protótipo, pedalboard.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Source+Sans+3:wght@400;600;700&display=swap">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/b.css">
@@ -24,7 +24,7 @@
 </div>
 
 <div class="pg pg-esc">
-  <p class="lead">A B ficou como base. Juntei-lhe o que lhe faltava e deixei três escolhas para experimentares aqui; o resto está como viste. Sem som.</p>
+  <p class="lead">A B é a base. Os três amps e as colunas estão redesenhados, e os patches têm o pé ao centro. Ficam duas escolhas para experimentares. Sem som.</p>
   <section class="esc" aria-label="Por decidir">
     <div>
       <h2>Caras dos pedais</h2>
@@ -35,11 +35,6 @@
       <h2>Tocar com música</h2>
       <div class="esc-s"><button data-o="musica:tocar">Play along</button><button data-o="musica:hoje">Como hoje</button></div>
       <p>No separador «Play along», a música fica no lugar do amp e a tábua não sai do sítio.</p>
-    </div>
-    <div>
-      <h2>Patches</h2>
-      <div class="esc-s"><button data-o="patches:pes">Fila de pés</button><button data-o="patches:mosaicos">Mosaicos</button></div>
-      <p>Na primeira ronda tinhas preferido os mosaicos; na B viste a fila de pés.</p>
     </div>
     <div class="esc-c">
       <button id="copiar">Copiar escolhas</button>
@@ -53,18 +48,20 @@
 
 <div class="pg notas">
   <section>
-    <h2>O que juntei à B</h2>
+    <h2>O que mudou na B</h2>
     <ul>
-      <li><b>Ajustes do amp.</b> O botão ao lado da lista de modelos abre o ganho de entrada, o Tight, o noise gate, «Loop before the cabinet» e «Knobs per channel». Hoje não têm porta no ecrã.</li>
+      <li><b>Três amps novos, um por canal:</b> castanho e creme no Clean, preto e ouro no Crunch, aço e vermelho no Lead, com as colunas a condizer. Os botões, os canais e o nome do modelo estão no mesmo sítio nos três.</li>
+      <li><b>O nome do modelo é a placa do amp.</b> Tocar nela abre a lista; as setas ao lado passam ao anterior e ao seguinte.</li>
+      <li><b>Ajustes do amp.</b> O botão redondo à direita abre o ganho de entrada, o Tight, o noise gate, «Loop before the cabinet» e «Knobs per channel». Hoje não têm porta no ecrã.</li>
       <li><b>«Loop before the cabinet» vê-se na tábua.</b> Ao ligá-lo, os pedais do loop passam para «Amp loop». O Delay e o Reverb ficam sempre no fim.</li>
-      <li><b>«Outboard gear»</b> escrito como «In front» e «After», como pediste no primeiro simulador.</li>
-      <li><b>Pedais de origem iguais aos do programa:</b> Compressor, Octaver, Overdrive e NAM Pedal em frente.</li>
+      <li><b>Patches em fila de pés,</b> com o pé ao centro por baixo do nome, como pediste.</li>
+      <li><b>«Outboard gear»</b> escrito como «In front» e «After».</li>
     </ul>
   </section>
   <section>
     <h2>O que continua em aberto</h2>
     <ul>
-      <li><b>Os três amps.</b> Clean, Crunch e Lead têm cada um o seu acabamento, mas ainda não os fechaste.</li>
+      <li><b>Os três amps novos</b> esperam o teu parecer: diz-me o que muda em cada um.</li>
       <li><b>As caras desenhadas estão como o programa as guarda</b>, com cor. A 10/12 tinhas anotado passá-las a alumínio escuro, sem cor nem brilho: diz-me se é isso que queres.</li>
       <li><b>Os oito pedais sem desenho</b> (Auto-wah, NAM Pedal, Param EQ, Phaser, Univibe, Slicer, Synth e Arpeggiator), se escolheres as caras desenhadas.</li>
       <li><b>As memórias.</b> As setas, o Ctrl+S e o Program Change ainda falam com os presets e não com os patches.</li>
@@ -80,6 +77,7 @@
 <script src="js/nucleo.js"></script>
 <script src="js/pecas.js"></script>
 <script src="js/arte.js"></script>
+<script src="js/geo.js"></script>
 <script src="js/pedaleira.js"></script>
 <script src="js/pagina.js"></script>
 </body>

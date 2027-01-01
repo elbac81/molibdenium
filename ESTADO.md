@@ -37,9 +37,13 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   https://claude.ai/artifact/3t8nBHk5BUG2Pu2QopchZi (cópia em `docs/ui/interface-2026-12/base/`). Juntei à B: um botão no amp que abre os
   ajustes sem porta (Input, Tight, noise gate, «Loop before the cabinet», que mexe os pedais do loop na tábua, e «Knobs per channel») e
   «Outboard gear» escrito como as outras filas.
-- **Três escolhas à espera dele** (interruptores no simulador, com «Copiar escolhas»): caras dos pedais lisas (as da B) ou desenhadas; tocar
-  com música num separador «Play along» (a música no lugar do amp, a tábua onde estava; separadores Rig · Play along · Stage) ou como hoje;
-  patches em fila de pés ou em mosaicos. Continuam em aberto os três amps.
+- **Decidido a 1/1/2027**: patches em fila de pés, com o pé ao centro por baixo do nome («quero manter a fila de pés, mas com o botão ao meio»).
+- **Os três amps redesenhados a 1/1/2027** (ele: «o amp está uma merda, todos os 3»): três amps diferentes, um por canal, com materiais a
+  sério e a mesma geometria (botões, canais e placa do modelo no mesmo sítio): Clean castanho e creme, Crunch preto e ouro, Lead aço e
+  vermelho, com as colunas a condizer (1, 2 ou 4 altifalantes pela IR). Maqueta e script em `docs/ui/interface-2026-12/amps/`; as imagens
+  servem ao programa tal como as dos pedais. **À espera do parecer dele.**
+- **Duas escolhas à espera dele** (interruptores no simulador, com «Copiar escolhas»): caras dos pedais lisas (as da B) ou desenhadas; tocar
+  com música num separador «Play along» (a música no lugar do amp, a tábua onde estava; separadores Rig · Play along · Stage) ou como hoje.
 - **Os 9 pedais desenhados da v0.49 continuam no programa** (`Source/Pedais/*.jpg`, `PedaisDesenho.h`, `PedalDesenhado.*`, compilado e com
   testes; fora do ecrã desde a v0.67, `pedalDesenhado.setVisible (false)`). A opção «Desenhadas» do simulador usa essa arte e essas posições.
   A 10/12 ele tinha anotado passá-los a alumínio escuro sem cor: perguntar antes de os pôr no programa. Na análise eu tinha escrito que a B

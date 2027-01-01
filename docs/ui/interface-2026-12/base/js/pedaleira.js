@@ -1,14 +1,14 @@
 // A base escolhida: a Pedaleira (a alternativa B). Atrás, o amp, a coluna e o rack; à frente, a tábua com os pedais.
 // Por cima da B que foi escolhida: uma porta para os ajustes do amp, tocar com música sem tapar a tábua,
-// a etiqueta do outboard como as outras, e três escolhas ainda por fazer (TD.O).
+// a etiqueta do outboard como as outras, os três amps redesenhados e duas escolhas ainda por fazer (TD.O).
 (function (TD) {
 'use strict';
 const { S, P, esc, $$ } = TD;
 
 // ---------------------------------------------------------------- as escolhas por fazer
 // Guardam-se à parte do som: «Repor» não lhes mexe.
-const OPC = TD.OPC = { caras: ['lisas', 'desenhadas'], musica: ['tocar', 'hoje'], patches: ['pes', 'mosaicos'] };
-const O = TD.O = { caras: 'lisas', musica: 'tocar', patches: 'pes' };
+const OPC = TD.OPC = { caras: ['lisas', 'desenhadas'], musica: ['tocar', 'hoje'] };
+const O = TD.O = { caras: 'lisas', musica: 'tocar' };
 const CH_O = 'tonedraw-base-escolhas-1';
 try {
   const g = JSON.parse(localStorage.getItem(CH_O) || '{}');
@@ -40,13 +40,36 @@ TD.zona = z => {
   return z === 'meio' ? (S.eq && S.eqPos === 1 ? ['EQ'] : []).concat(S.pos) : S.fim.concat(S.eq && S.eqPos === 2 ? ['EQ'] : []);
 };
 
-const svg = (d, cls) => `<svg class="${cls || 'ic'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
-const IC_AJUSTES = 'M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1M15 5v4M9 10v4M17 15v4';
 
-// ---------------------------------------------------------------- o amp: a porta para os ajustes sem porta
-// Hoje o ganho de entrada, o Tight, «Loop antes da coluna» e «Botões por canal» não se alcançam no ecrã.
-const head = () => P.head().replace('<button class="b s" data-a="pop:amp"',
-  `<button class="b s" data-a="pop:setup" aria-label="Amp setup" title="Amp setup: input, noise gate and routing">${svg(IC_AJUSTES)}</button><button class="b s" data-a="pop:amp"`);
+// ---------------------------------------------------------------- os três amps e as colunas
+// Três amps diferentes, um por canal (castanho e creme, preto e ouro, aço e vermelho), desenhados na maqueta
+// de ../amps e passados a imagens. Tudo o que não mexe está na imagem; por cima vão os botões (os de hoje),
+// os valores e o nome do modelo. A geometria é a mesma nos três (js/geo.js): ao mudar de canal nada muda de sítio.
+// O botão dos ajustes abre o que hoje não tem porta: ganho de entrada, Tight, noise gate e as duas rotas.
+const G = window.AMP_GEO, TIPO = ['clean', 'crunch', 'lead'];
+const em = (x, y, w, h) => `left:${x}px;top:${y}px;${w ? `width:${w}px;` : ''}${h ? `height:${h}px;` : ''}`;
+const amp = () => {
+  const t = TIPO[S.canal];
+  const botoes = G.botoes.map(([x, y, d], i) => {
+    const id = TD.ampId(i), lado = Math.round(d * 1.28);   // o disco do botão ocupa 78 % do desenho
+    return `<div class="a-k" style="${em(x - lado / 2, y - lado / 2)}">${TD.K(id, lado, 'nu')}</div><span class="a-v" data-vv="${id}" style="${em(x, G.valor - 7)}">${TD.txt(id)}</span>`;
+  }).join('');
+  return `<section class="ampn an-${t}" aria-label="${TD.CANAIS[S.canal]} amp">
+    <img class="arte" src="img/amps/amp-${t}.webp" width="732" height="230" alt="" draggable="false">
+    <button class="a-placa" data-a="pop:amp" style="${em(...G.placa)}" aria-label="All amps: ${esc(P.modelo())}" title="All amps"><b>${esc(P.modelo())}</b></button>
+    <button class="a-bt" data-a="nam:-1" style="${em(...G.setaE)}" aria-label="Previous amp" title="Previous amp"></button>
+    <button class="a-bt" data-a="nam:1" style="${em(...G.setaD)}" aria-label="Next amp" title="Next amp"></button>
+    <button class="a-bt" data-a="pop:setup" style="${em(...G.ajustes)}" aria-label="Amp setup" title="Amp setup: input, noise gate and routing"></button>
+    ${G.canais.map(([x, y], i) => `<button class="a-can" data-a="canal:${i}" aria-pressed="${S.canal === i}" aria-label="${TD.CANAIS[i]} channel" title="${TD.CANAIS[i]}" style="${em(x - 23, y - 16, 46, 50)}"></button>`).join('')}
+    ${botoes}</section>`;
+};
+// Escolher um amp ou uma coluna na lista fecha a lista.
+for (const a of ['namPoe', 'cabPoe']) { const f = TD.AC[a]; TD.AC[a] = (...x) => { f(...x); TD.ui.pop = null; }; }
+// A coluna a condizer com o amp do canal, com tantos altifalantes como a IR diz (1, 2 ou 4).
+const coluna = () => {
+  const n = /1x12/.test(TD.CABS[S.cab]) ? 1 : /2x12/.test(TD.CABS[S.cab]) ? 2 : 4;
+  return P.coluna().replace(P.movel(), `<div class="coln"><img class="arte" src="img/amps/col-${TIPO[S.canal]}-${n}.webp" width="222" height="228" alt="" draggable="false"></div>`);
+};
 const tgAmp = n => `<button class="tg ${S.tg['AMP:' + n] ? 'on' : ''}" data-a="tg:AMP:${n}" aria-pressed="${!!S.tg['AMP:' + n]}">${n}</button>`;
 const pop0 = P.pop;
 P.pop = () => {
@@ -149,7 +172,7 @@ const tabua = () => {
 
 // ---------------------------------------------------------------- atrás: o amp, a coluna e o rack
 // «Outboard gear» escrito como «In front» e «After» (pedido do utilizador no primeiro simulador).
-const tras = () => `<div class="b-tras">${head()}${P.coluna()}<div class="b-rack"><small>Outboard gear</small><div class="b-rk">${P.unidade(0)}${P.unidade(1)}</div></div></div>
+const tras = () => `<div class="b-tras">${amp()}${coluna()}<div class="b-rack"><small>Outboard gear</small><div class="b-rk">${P.unidade(0)}${P.unidade(1)}</div></div></div>
   <svg class="b-cabos" aria-hidden="true"><path class="cb1"/><path class="cb2"/></svg>`;
 
 // ---------------------------------------------------------------- tocar com música (Play along)
@@ -173,9 +196,10 @@ const musica = () => {
 };
 
 // ---------------------------------------------------------------- os patches como uma fila de pés
+// O pé fica ao centro, por baixo do nome (pedido do utilizador); o número vai na etiqueta, à esquerda.
 const pes = () => `<section class="b-pes" aria-label="Patches">${S.pat.map((x, i) => {
   const on = x && S.pa === i;
-  return `<button class="${on ? 'on' : ''} ${x ? '' : 'vazio'}" data-a="pat:${i}" ${on ? 'aria-current="true"' : ''}><span class="tira">${x ? esc(x.n) : 'empty'}${on && S.mod ? ' •' : ''}</span><i class="pe-g"></i><b>${i + 1}</b></button>`;
+  return `<button class="${on ? 'on' : ''} ${x ? '' : 'vazio'}" data-a="pat:${i}" ${on ? 'aria-current="true"' : ''} aria-label="Patch ${i + 1}: ${x ? esc(x.n) : 'empty'}"><span class="tira"><b>${i + 1}</b><span>${x ? esc(x.n) : 'empty'}${on && S.mod ? ' •' : ''}</span></span><i class="pe-g"></i></button>`;
 }).join('')}${S.mod && S.pa >= 0 && S.pat[S.pa] ? `<button class="sv gr" data-a="regrava">Save “${esc(S.pat[S.pa].n)}”</button>` : `<button class="sv" data-a="guarda">+ Save</button>`}</section>`;
 
 // ---------------------------------------------------------------- o ecrã
@@ -186,13 +210,13 @@ TD.BASE = {
     ? [['ecraC:som', 'Rig', !aTocar()], ['ecraC:tocar', 'Play along', aTocar()], ['palco', 'Stage', false]]
     : [['fecha', 'Rig', true], ['comoHoje', 'YouTube', false], ['comoHoje', 'Backing tracks', false]],
   corpo: () => `<div class="b-palco ${aTocar() ? 'a-tocar' : ''}">${aTocar() ? musica() : tras()}${tabua()}</div>
-    ${P.gaveta(S.sel)}${O.patches === 'pes' ? pes() : P.patches()}${P.rodape({ semLive: O.musica === 'tocar' })}`,
+    ${P.gaveta(S.sel)}${pes()}${P.rodape({ semLive: O.musica === 'tocar' })}`,
   // Os dois cabos: da caixa de ligações para a entrada do amp, e do rack de volta à tábua.
   depois: raiz => {
-    const pal = TD.$('.b-palco', raiz), cx = TD.$('.b-caixa', raiz), amp = TD.$('.b-tras .amph', raiz), rack = TD.$('.b-rack', raiz), cab = TD.$('svg.b-cabos', raiz);
+    const pal = TD.$('.b-palco', raiz), cx = TD.$('.b-caixa', raiz), amp = TD.$('.b-tras .ampn', raiz), rack = TD.$('.b-rack', raiz), cab = TD.$('svg.b-cabos', raiz);
     if (!pal || !cx || !cab || !amp || !rack) return;
     const k = TD.escala || 1, o = pal.getBoundingClientRect(), x = e => { const r = e.getBoundingClientRect(); return [(r.left - o.left) / k, (r.right - o.left) / k]; };
-    const c = (x(cx)[0] + x(cx)[1]) / 2, a = x(amp)[0] + 70, rk = (x(rack)[0] + x(rack)[1]) / 2, h = cab.clientHeight + 14;
+    const c = (x(cx)[0] + x(cx)[1]) / 2, a = x(amp)[0] + G.jack[0], rk = (x(rack)[0] + x(rack)[1]) / 2, h = cab.clientHeight + 14;
     TD.$('.cb1', cab).setAttribute('d', `M${c - 9} ${h}C${c - 9} ${h * 0.25} ${a} ${h * 0.9} ${a} -6`);
     TD.$('.cb2', cab).setAttribute('d', `M${rk} -6C${rk} ${h * 0.9} ${c + 9} ${h * 0.25} ${c + 9} ${h}`);
   }

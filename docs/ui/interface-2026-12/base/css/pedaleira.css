@@ -2,7 +2,7 @@
 .pg-cab .pg-bt{margin:0}
 .pg-esc{padding-top:0;padding-bottom:4px}
 .lead{margin:10px 0 0;color:#c9d0d7;font:400 17px/1.45 "Source Sans 3","Segoe UI",system-ui,sans-serif}
-.esc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:10px 26px;margin:10px 0 12px;padding:12px 16px;border-radius:10px;background:#171b1f;border:1px solid #262c33;align-items:start}
+.esc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;gap:10px 26px;margin:10px 0 12px;padding:12px 16px;border-radius:10px;background:#171b1f;border:1px solid #262c33;align-items:start}
 .esc>div:not(.esc-c){display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;align-items:center}
 .esc h2{font-size:17px;line-height:1.2;margin:0;font-weight:700;white-space:nowrap}
 .esc p{grid-column:1/-1;margin:0;color:#aeb7c0;font:400 14.5px/1.35 "Source Sans 3","Segoe UI",system-ui,sans-serif}
@@ -54,7 +54,7 @@
 .m-can b{font-size:18px;line-height:1.1}.m-can span{font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .m-can .on{border:2px solid var(--lz);background:#252b31}
 .m-k{display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:center;width:86px}.m-k .k{width:84px}
-div.b-cabos{height:30px;flex:none}
+div.b-cabos{height:14px;flex:none}
 /* a tocar, o leitor pequeno do rodapé não faz falta: a música está em cima */
 .a-tocar~.rod .leitor{visibility:hidden}
 
@@ -92,3 +92,35 @@ div.b-cabos{height:30px;flex:none}
 .b-tabua .s-ks .k-mini{flex:1 1 0;min-width:0;width:auto}
 .b-tabua .s-ks .k-mini svg{width:100%;max-width:36px;height:auto}
 .b-tabua .s-ks .k-mini b{max-width:100%}
+
+/* ---------- os três amps novos e as colunas: a imagem (o que não mexe) e, por cima, o que mexe ---------- */
+.b-tras{height:228px;padding-bottom:20px}
+/* a sombra dos amps cabe nesses 20 px; os cabos passam por cima dela */
+svg.b-cabos{height:34px;margin-top:-20px;position:relative}
+.b-musica{padding-bottom:0}
+.ampn{position:relative;width:700px;height:206px;flex:none}
+.ampn>*{position:absolute}
+.ampn .arte{left:-16px;top:-2px;width:732px;height:230px;max-width:none;pointer-events:none;user-select:none}
+.a-k .k{display:block}.a-k .k-tr{display:none}.a-k svg{filter:drop-shadow(0 2.5px 2px rgba(0,0,0,.55))}
+.a-v{transform:translateX(-50%);font-size:12.5px;font-weight:600;line-height:14px;white-space:nowrap;pointer-events:none}
+.an-clean .a-v{color:#5a3a22}.an-crunch .a-v{color:#2a2110}.an-lead .a-v{color:#d5d8dc}
+.an-lead .a-k .k-aro{stroke:#8d9299}
+.a-placa{display:grid;align-items:center;padding:0 44px 0 20px;border-radius:3px;text-align:left;min-width:0}
+.a-placa b{font-size:17.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1}
+.an-clean .a-placa{color:#2a1c0c;text-shadow:0 1px 0 rgba(255,235,180,.45)}.an-crunch .a-placa{color:#141414}.an-lead .a-placa{color:#f1f2f4}
+.a-bt{border-radius:50%!important}.a-can{border-radius:4px}
+.a-bt::after{content:"";position:absolute;inset:-5px}
+.a-placa:hover,.a-bt:hover,.a-can:hover{background:rgba(255,255,255,.14)}
+.a-placa:active,.a-bt:active,.a-can:active{background:rgba(0,0,0,.22)}
+.coln{position:relative;width:190px;height:204px;flex:none}
+.coln .arte{position:absolute;left:-16px;top:-2px;width:222px;height:228px;max-width:none;pointer-events:none}
+.cab:not(.on) .coln .arte{filter:grayscale(.6) brightness(.5)}
+.b-tras .cab{gap:14px;align-items:center}
+
+/* ---------- os patches: o pé ao centro, por baixo do nome; o número na etiqueta ---------- */
+.b-pes button{grid-template-columns:1fr;grid-template-rows:auto 1fr;justify-items:center;gap:4px;padding:0 6px}
+.b-pes .tira{position:relative;justify-self:stretch;padding:0 24px}
+.b-pes .tira>span{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.b-pes .tira>b{position:absolute;left:8px;top:0;bottom:0;display:grid;place-items:center;font-size:14px;font-weight:700;color:#7d8791}
+.b-pes .on .tira>b{color:#5a646e}.b-pes .vazio .tira>b{color:#4a535c}
+.b-pes .pe-g{width:38px;height:38px}

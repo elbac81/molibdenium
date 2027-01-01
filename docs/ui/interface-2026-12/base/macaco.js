@@ -1,4 +1,4 @@
-// Carrega em todos os botões do ecrã, em todas as combinações das escolhas, à procura de erros,
+// Carrega em todos os botões do ecrã, em todas as combinações das escolhas e nos três canais, à procura de erros,
 // e abre os 17 pedais com as duas caras a ver se alguma coisa transborda.
 const { chromium } = require('playwright');
 (async () => {
@@ -10,20 +10,20 @@ const { chromium } = require('playwright');
   await p.goto('file://' + __dirname + '/index.html'); await p.waitForTimeout(400);
   let total = 0;
   const clica = a => p.evaluate(a => { const e = [...document.querySelectorAll('#p [data-a]')].find(x => x.dataset.a === a); if (!e) return 0; e.click(); return 1; }, a);
-  const prepara = (o, ecra) => p.evaluate(([o, ecra]) => { for (const c in o) TD.escolhe(c, o[c]); document.querySelector('#repor').click(); if (ecra === 'tocar' && TD.O.musica === 'tocar') TD.S.ecraC = 'tocar'; TD.desenha(); }, [o, ecra]);
+  const prepara = (o, ecra, canal) => p.evaluate(([o, ecra, canal]) => { for (const c in o) TD.escolhe(c, o[c]); document.querySelector('#repor').click(); TD.S.canal = canal || 0; if (ecra === 'tocar' && TD.O.musica === 'tocar') TD.S.ecraC = 'tocar'; TD.desenha(); }, [o, ecra, canal]);
   const fora = () => p.evaluate(() => [...document.querySelectorAll('#p .b-tabua,#p .b-tras,#p .gav,#p .b-pes,#p .pat,#p .rod,#p .meio,#p .b-musica section,#p .rack,#p .pop')].filter(e => e.scrollWidth > e.clientWidth + 3 || e.scrollHeight > e.clientHeight + 3).map(e => e.className.trim() + ' ' + e.scrollWidth + 'x' + e.scrollHeight + '/' + e.clientWidth + 'x' + e.clientHeight));
-  for (const caras of ['lisas', 'desenhadas']) for (const musica of ['tocar', 'hoje']) for (const patches of ['pes', 'mosaicos']) for (const ecra of musica === 'tocar' ? ['som', 'tocar'] : ['som']) {
-    const o = { caras, musica, patches };
-    await prepara(o, ecra);
+  for (const caras of ['lisas', 'desenhadas']) for (const musica of ['tocar', 'hoje']) for (const canal of [0, 1, 2]) for (const ecra of musica === 'tocar' ? ['som', 'tocar'] : ['som']) {
+    const o = { caras, musica };
+    await prepara(o, ecra, canal);
     const acoes = await p.evaluate(() => [...new Set([...document.querySelectorAll('#p [data-a]')].map(e => e.dataset.a))]);
     for (const a of acoes) {
-      await prepara(o, ecra);
+      await prepara(o, ecra, canal);
       total += await clica(a);
-      const f = await fora(); if (f.length) console.log(caras, musica, patches, ecra, a, 'transborda:', f.join('; '));
+      const f = await fora(); if (f.length) console.log(caras, musica, canal, ecra, a, 'transborda:', f.join('; '));
       const dentro = await p.evaluate(() => [...new Set([...document.querySelectorAll('#p .pop [data-a], #p .palco [data-a]')].map(e => e.dataset.a))]);
-      for (const d of dentro.slice(0, 30)) { await prepara(o, ecra); await clica(a); total += await clica(d); }
+      for (const d of dentro.slice(0, 30)) { await prepara(o, ecra, canal); await clica(a); total += await clica(d); }
     }
-    console.log(caras, musica, patches, ecra, '·', acoes.length, 'ações');
+    console.log(caras, musica, 'canal', canal, ecra, '·', acoes.length, 'ações');
   }
   // os 17 pedais, um a um, nas duas caras e na tábua
   const peds = await p.evaluate(() => Object.keys(TD.PED));
