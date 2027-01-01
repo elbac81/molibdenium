@@ -2686,6 +2686,7 @@ void BactoneProcessor::storeNamInfo (int amp, const NamModel* model)
     namInputLevels[(size_t) amp] = model != nullptr ? model->getInputLevel() : std::numeric_limits<double>::quiet_NaN();
     namFases[(size_t) amp] = model != nullptr ? model->getOversampling() : 1;
     namDistorcoes[(size_t) amp] = model != nullptr ? model->getDistorcao() : 0.0;
+    corpoDoNam[(size_t) amp] = model != nullptr ? model->getCorpoDb() : 0.0f;
     namTem[(size_t) amp] = model != nullptr;
     const bool comLite = namA2Lite.load();
     bool a2 = false;
@@ -6018,7 +6019,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     cortesColuna.process (d, loopAntesSoa ? chorusSide.getWritePointer (0) : nullptr, numSamples, rawParam ("cab_lowcut")->load(), rawParam ("cab_highcut")->load());
     // (só com um amp a soar: sem modelo, a guitarra passa como está. O lado é o que passou pela coluna, com a cauda que sai depois do loop mudar de sítio)
     corpoColuna.process (d, lado, numSamples, modelo ? rawParam ("cab_corpo")->load() * 0.01f : 0.0f,
-                         cabineMix[(size_t) amp] > 0.5f ? corpoDaIr[(size_t) amp].load() : 0.0f);
+                         cabineMix[(size_t) amp] > 0.5f ? corpoDaIr[(size_t) amp].load() : corpoDoNam[(size_t) amp].load());
 
     // (v1.19) O outboard: a seguir à coluna e antes do Master (o que se empurra o aparelho não muda com o Master). Aqui o som é
     // mono; com o loop antes da coluna há um lado estéreo, que passa ao lado do outboard (como passa ao lado do amp).

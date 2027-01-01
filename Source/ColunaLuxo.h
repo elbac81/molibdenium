@@ -216,10 +216,10 @@ namespace fx
             }
         }
 
-        // O ganho da curva a 50, sem o acerto de volume (para o VolumeNam).
+        // O ganho da curva a 50, com o acerto de volume (para o VolumeNam).
         static double curva (double f)
         {
-            double r = 1.0;
+            double r = std::pow (10.0, -0.05 * volumeDb (0.5f));
             for (size_t b = 0; b < 3; ++b)
             {
                 const double A = std::pow (10.0, db[b] * 0.5 / 40.0), x = f / hz[b], d = 1.0 - x * x, q = x / larga[b];
@@ -229,14 +229,14 @@ namespace fx
         }
 
     private:
+        static float volumeDb (float v) { return 1.25f * v + 1.86f * v * v; }
         static constexpr float hz[] { 170.0f, 1050.0f, 2600.0f }, db[] { 7.0f, -6.0f, -2.0f }, larga[] { 0.7f, 0.8f, 0.9f };
         void acerta (float v)
         {
             if (v == feito)
                 return;
             feito = v;
-            const float q = 10.0f * v;
-            ganho = std::pow (10.0f, -0.05f * (0.125f * q + 0.0186f * q * q));
+            ganho = std::pow (10.0f, -0.05f * volumeDb (v));
             for (size_t b = 0; b < 3; ++b)
             {
                 const double A = std::pow (10.0, db[b] * v / 40.0), w = juce::MathConstants<double>::twoPi * hz[b] / taxa, a = std::sin (w) / (2.0 * larga[b]), d = 1.0 + a / A;

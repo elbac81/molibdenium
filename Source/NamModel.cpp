@@ -2,6 +2,7 @@
 #include "Lingua.h"
 #include "NamMotor.h"
 #include "VolumeNam.h"
+#include "ColunaLuxo.h"
 
 #include <array>
 #include <cmath>
@@ -14,10 +15,10 @@ namespace
     constexpr double referenceLoudnessDb = -18.0;
     constexpr double volumeDeReferenciaDb = -22.5;
 
-    // As medidas guardadas: uma linha por modelo, «impressão digital, volume, distorção». A 1.ª linha é a versão da
+    // As medidas guardadas: uma linha por modelo, «impressão digital, volume, distorção, corpo». A 1.ª linha é a versão da
     // medida (sobe quando o VolumeNam.h ou o medeDistorcao mudam: as antigas deixam de valer).
-    struct Medida { double volume = 0.0, distorcao = 0.0; };
-    const juce::String versaoDasMedidas = "tonedraw-medidas-1";
+    struct Medida { double volume = 0.0, distorcao = 0.0, corpo = 0.0; };   // corpo (v1.28): ver fx::CorpoColuna
+    const juce::String versaoDasMedidas = "tonedraw-medidas-2";
     std::mutex trincoMedidas;
     std::map<juce::String, Medida> medidas;
     juce::File ficheiroMedidas;
@@ -44,7 +45,7 @@ namespace
 
     void guardaMedida (const juce::String& chave, Medida m)
     {
-        if (chave.isEmpty() || ! std::isfinite (m.volume) || ! std::isfinite (m.distorcao))
+        if (chave.isEmpty() || ! std::isfinite (m.volume) || ! std::isfinite (m.distorcao) || ! std::isfinite (m.corpo))
             return;
         const std::lock_guard<std::mutex> l (trincoMedidas);
         medidas[chave] = m;
@@ -56,7 +57,7 @@ namespace
             return;
         if (s.getPosition() == 0)
             s << versaoDasMedidas << "\n";
-        s << chave << " " << juce::String (m.volume, 3) << " " << juce::String (m.distorcao, 5) << "\n";
+        s << chave << " " << juce::String (m.volume, 3) << " " << juce::String (m.distorcao, 5) << " " << juce::String (m.corpo, 3) << "\n";
     }
 }
 
@@ -82,8 +83,8 @@ void NamModel::guardaMedidasEm (const juce::File& ficheiro, bool recomeca)
     for (int i = 1; i < linhas.size(); ++i)
     {
         const auto p = juce::StringArray::fromTokens (linhas[i], " ", "");
-        const Medida m { p[1].getDoubleValue(), p[2].getDoubleValue() };
-        if (p.size() == 3 && p[0].length() > 16 && m.volume >= -200.0 && m.volume <= 100.0 && m.distorcao >= 0.0 && m.distorcao <= 1.0)
+        const Medida m { p[1].getDoubleValue(), p[2].getDoubleValue(), p[3].getDoubleValue() };
+        if (p.size() == 4 && p[0].length() > 16 && m.volume >= -200.0 && m.volume <= 100.0 && m.distorcao >= 0.0 && m.distorcao <= 1.0 && std::abs (m.corpo) <= 6.0)
             medidas[p[0]] = m;
     }
 }
@@ -123,10 +124,13 @@ std::unique_ptr<NamModel> NamModel::load (const juce::File& file, double sampleR
         auto medida = medidaGuardada (chave);
         if (! medida)
         {
-            medida = Medida { medeVolume (*model->dsp), model->dsp->qualquerTaxa() ? 0.0 : medeDistorcao (*model->dsp) };
+            double corpo = 0.0;
+            const double volume = medeVolume (*model->dsp, corpo);
+            medida = Medida { volume, model->dsp->qualquerTaxa() ? 0.0 : medeDistorcao (*model->dsp), corpo };
             guardaMedida (chave, *medida);
         }
         model->distorcao = medida->distorcao;
+        model->corpoDb = (float) medida->corpo;
         if (medida->volume > -100.0)
             model->outputNormalisation = (float) std::pow (10.0, juce::jlimit (-60.0, 60.0, volumeDeReferenciaDb - medida->volume) / 20.0);
     }
@@ -228,7 +232,7 @@ double NamModel::medeDistorcao (nam_motor::Modelo& m)
 }
 
 // O volume com que o modelo soa a uma guitarra (ver VolumeNam.h), à taxa dele.
-double NamModel::medeVolume (nam_motor::Modelo& m)
+double NamModel::medeVolume (nam_motor::Modelo& m, double& corpo)
 {
     const double taxa = m.taxaEsperada() > 0.0 ? m.taxaEsperada() : 48000.0;
     const int bloco = 512;
@@ -237,7 +241,15 @@ double NamModel::medeVolume (nam_motor::Modelo& m)
     std::vector<float> y (x.size());
     for (int i = 0; i < (int) x.size(); i += bloco)
         m.process (x.data() + i, y.data() + i, juce::jmin (bloco, (int) x.size() - i));
-    return volumenam::mede (y, taxa);
+    const double volume = volumenam::mede (y, taxa);
+    // (v1.28) Quanto volume o Corpo a 50 tira a este modelo. (Menos 0,5 dB: com a gravação do utilizador, em dez modelos com coluna, esta
+    // guitarra de medida pedia em média mais 0,5 do que o preciso.)
+    fx::CorpoColuna c;
+    c.prepare (taxa);
+    c.process (y.data(), nullptr, (int) y.size(), 0.5f);
+    const double com = volumenam::mede (y, taxa);
+    corpo = volume > -100.0 && com > -100.0 ? juce::jlimit (-6.0, 6.0, volume - com - 0.5) : 0.0;
+    return volume;
 }
 
 bool NamModel::usesAvx2() const
