@@ -119,6 +119,18 @@ namespace synth
         void efeitos (const Receita&, const Ajustes&, float& e, float& d);
         static float le (const std::vector<float>& linha, int pos, float atraso);
         float acaso();
+        // (v1.27) As constantes «por amostra» e «por fatia» acertadas à taxa da placa: a 48 kHz são as de sempre; a outra taxa dão o mesmo
+        // corte em Hz e o mesmo tempo. Antes, a 96 kHz as cordas dedilhadas brilhavam +7 a +11 dB nos agudos (e a 44,1 kHz, +3 a +4).
+        float corteDaTaxa (float k) const;   // um passa-baixo de um polo (y += k (x - y)) com a mesma curva em Hz
+        float suaveDaTaxa (float k) const;   // um alisamento com o mesmo tempo
+        float caiDaTaxa (float g) const;     // um decaimento (x *= g) com o mesmo tempo
+        struct DaTaxa
+        {
+            float rotor = 0.09f, ecoSuave = 0.0005f, ecoLp = 0.35f, espacoSuave = 0.0005f, redeLp = 0.42f, redeHp = 0.006f, geral = 0.0015f;
+            float geralCai = 0.99998f, caudaCai = 0.9998f, saltoCai = 0.97f, altura = 0.1f, largura = 0.3f;
+            float ruido = 1.0f;   // o ruído branco tem a mesma força por Hz (a 96 kHz espalhava-se pelo dobro da banda)
+            float mod = 1.0f;     // a taxa a dividir por 48 kHz: a ondulação do espaço com a mesma largura em tempo
+        } daTaxa;
 
         double rate = 48000.0;
         OuvidoCordas ouvido;
@@ -138,6 +150,8 @@ namespace synth
         double lento = 0.0, rapido = 0.0, chorusFase = 0.0, phaserFase = 0.0, rotorFase = 0.0, graveFase = 0.0;
         std::array<float, 12> phaserS {};
         float phaserFbE = 0.0f, phaserFbD = 0.0f, phaserA = 0.0f, rotorLp = 0.0f, ecoLpE = 0.0f, ecoLpD = 0.0f;
+        float phaserDe = -1.0f;                 // (v1.27) o phaserA com que se fizeram os coeficientes
+        std::array<float, 2> phaserC {};
         std::array<std::vector<float>, 8> rede;
         std::array<int, 8> redePos {};
         std::array<float, 8> redeLp {}, redeHp {};

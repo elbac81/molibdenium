@@ -394,6 +394,26 @@ const char* SintePoli::nomeDoSom (int som) { return receitas()[(size_t) juce::jl
 int SintePoli::categoriaDoSom (int som) { return receitas()[(size_t) juce::jlimit (0, numSons() - 1, som)].categoria; }
 const char* SintePoli::nomeDaCategoria (int c) { return categorias[juce::jlimit (0, numCategorias - 1, c)]; }
 
+float SintePoli::corteDaTaxa (float k) const
+{
+    // O que conta numa volta (a corda, o eco, o espaço) é quanto o filtro tira a cada frequência: nos graves e médios isso vai com
+    // (1 - k) / k², vezes o quadrado da taxa. Resolve-se o k que dá o mesmo a esta taxa.
+    if (rate == 48000.0)
+        return k;
+    const double a = (1.0 - (double) k) / ((double) k * (double) k) * (rate / 48000.0) * (rate / 48000.0);
+    return a < 1.0e-9 ? 1.0f : (float) ((std::sqrt (1.0 + 4.0 * a) - 1.0) / (2.0 * a));
+}
+
+float SintePoli::suaveDaTaxa (float k) const
+{
+    return rate == 48000.0 ? k : (float) (1.0 - std::pow (1.0 - (double) k, 48000.0 / rate));
+}
+
+float SintePoli::caiDaTaxa (float g) const
+{
+    return rate == 48000.0 ? g : (float) std::pow ((double) g, 48000.0 / rate);
+}
+
 float SintePoli::acaso()
 {
     sorte = sorte * 1664525u + 1013904223u;
@@ -411,8 +431,24 @@ void SintePoli::prepare (double sampleRate, bool tocadoAMao)
     ecoE.assign ((size_t) (0.7 * sampleRate) + 8, 0.0f);
     ecoD.assign (ecoE.size(), 0.0f);
     const int atrasos[] { 1433, 1777, 2131, 2537, 2939, 3457, 3911, 4519 };
-    for (size_t i = 0; i < rede.size(); ++i)
-        rede[i].assign ((size_t) (atrasos[i] * sampleRate / 48000.0) + 64, 0.0f);
+    daTaxa = {};
+    daTaxa.rotor = corteDaTaxa (0.09f);
+    daTaxa.ecoSuave = suaveDaTaxa (0.0005f);
+    daTaxa.ecoLp = corteDaTaxa (0.35f);
+    daTaxa.espacoSuave = suaveDaTaxa (0.0005f);
+    daTaxa.redeLp = corteDaTaxa (0.42f);
+    daTaxa.redeHp = suaveDaTaxa (0.006f);
+    daTaxa.geral = suaveDaTaxa (0.0015f);
+    daTaxa.geralCai = caiDaTaxa (0.99998f);
+    daTaxa.caudaCai = caiDaTaxa (0.9998f);
+    daTaxa.saltoCai = caiDaTaxa (0.97f);
+    daTaxa.altura = suaveDaTaxa (0.1f);
+    daTaxa.largura = suaveDaTaxa (0.3f);
+    daTaxa.ruido = sampleRate == 48000.0 ? 1.0f : (float) std::sqrt (sampleRate / 48000.0);
+    daTaxa.mod = sampleRate == 48000.0 ? 1.0f : (float) (sampleRate / 48000.0);
+    phaserDe = -1.0f;
+    for (size_t i = 0; i < rede.size(); ++i)   // (com a folga que a ondulação pede a esta taxa)
+        rede[i].assign ((size_t) (atrasos[i] * sampleRate / 48000.0) + (size_t) std::ceil (64.0 * juce::jmax (1.0, sampleRate / 48000.0)), 0.0f);
     const int difusores[] { 211, 331, 557, 797 };
     for (size_t i = 0; i < difusa.size(); ++i)
         difusa[i].assign ((size_t) (difusores[i] * sampleRate / 48000.0), 0.0f);
@@ -481,7 +517,7 @@ void SintePoli::ataca (Voz& v, const Receita& r, bool deNovo, float vel)
             const double hz = v.alvo * std::exp2 (m.semitons / 12.0);
             const int n = juce::jlimit (8, cordaTamanho - 4, (int) (rate / hz));
             c.anel = n + n / 8 + 16 < cordaCurta ? cordaCurta : cordaTamanho;   // (com folga para a nota descer um tom)
-            const float escuro = juce::jlimit (0.03f, 0.95f, m.p1 * m.p1 * (0.55f + 0.45f * v.vel) * juce::jmin (1.0f, 0.45f + (float) hz / 500.0f));
+            const float escuro = corteDaTaxa (juce::jlimit (0.03f, 0.95f, m.p1 * m.p1 * (0.55f + 0.45f * v.vel) * juce::jmin (1.0f, 0.45f + (float) hz / 500.0f)));
             float lp = 0.0f, lp2 = 0.0f, media = 0.0f;
             for (int i = 0; i < n; ++i)
             {
@@ -769,7 +805,7 @@ void SintePoli::acerta (Voz& v, VozCamada& c, const Camada& m, const Ajustes& a)
     }
     if (m.osc == corda)
     {
-        const float fecha = 0.35f + 0.6f * m.p1;   // (o passa-baixo da volta também atrasa: desconta-se, para ficar afinada)
+        const float fecha = corteDaTaxa (0.35f + 0.6f * m.p1);   // (o passa-baixo da volta também atrasa: desconta-se, para ficar afinada)
         c.atraso = juce::jlimit (2.0f, (float) ((c.anel > 0 ? c.anel : cordaCurta) - 2), (float) (rate / base) - (1.0f - fecha) / fecha);   // (nunca mais do que a linha)
         c.perda = std::pow (0.001f, 1.0f / juce::jmax (1.0f, base * juce::jmax (0.05f, m.p2 * std::pow (220.0f / v.hz, 0.35f) * (v.solta ? 0.25f * std::exp2 (0.6f * (a.larga - 5.0f)) : 1.0f))));
     }
@@ -826,7 +862,7 @@ bool SintePoli::tocaCamada (Voz& v, int qual, const Camada& m, const Ajustes& a,
             {
                 // Duas serras desencontradas; a largura anda devagar.
                 const float largura = juce::jlimit (0.05f, 0.95f, m.p1 + m.p2 * seno (0.17 * c.lfo + 0.31 * (double) j + v.pan));
-                c.largura[j] = c.largura[j] <= 0.0f ? largura : c.largura[j] + 0.3f * (largura - c.largura[j]);
+                c.largura[j] = c.largura[j] <= 0.0f ? largura : c.largura[j] + daTaxa.largura * (largura - c.largura[j]);
                 float z[fatia] {};   // (com menos de uma fatia, o resto conta-se a zero em vez de lixo)
                 float outra = c.fase[j] + c.largura[j];
                 serraF (outra - (float) (int) outra, c.dt[j], n, z);
@@ -932,7 +968,7 @@ bool SintePoli::tocaCamada (Voz& v, int qual, const Camada& m, const Ajustes& a,
             const int anel = c.anel > 0 ? c.anel : cordaCurta;   // (um som trocado a meio da nota ainda não dedilhou)
             if (c.escreve >= anel)
                 c.escreve = 0;
-            const float fecha = 0.35f + 0.6f * m.p1;
+            const float fecha = corteDaTaxa (0.35f + 0.6f * m.p1);
             for (int i = 0; i < n; ++i)
             {
                 float p = (float) c.escreve - c.atraso;
@@ -951,7 +987,7 @@ bool SintePoli::tocaCamada (Voz& v, int qual, const Camada& m, const Ajustes& a,
                     c.salto = c.ultimo - sai;
                 }
                 sai += c.salto;
-                c.salto *= 0.97f;
+                c.salto *= daTaxa.saltoCai;
                 y[i] = c.ultimo = sai;
             }
             poe (0);
@@ -972,7 +1008,7 @@ bool SintePoli::tocaCamada (Voz& v, int qual, const Camada& m, const Ajustes& a,
             if (m.ruido > 0.0f)
                 for (int i = 0; i < n; ++i)
                 {
-                    const float s = m.ruido * acaso();
+                    const float s = m.ruido * daTaxa.ruido * acaso();
                     fe[i] += s;
                     fd[i] += s;
                 }
@@ -1002,7 +1038,7 @@ bool SintePoli::tocaCamada (Voz& v, int qual, const Camada& m, const Ajustes& a,
         }
         case sopro:
             for (int i = 0; i < n; ++i)
-                y[i] = 1.2f * acaso();
+                y[i] = 1.2f * daTaxa.ruido * acaso();
             poe (0);
             break;
         case nada:
@@ -1025,7 +1061,7 @@ bool SintePoli::tocaCamada (Voz& v, int qual, const Camada& m, const Ajustes& a,
     if (m.ruido > 0.0f && m.osc != voz)
         for (int i = 0; i < n; ++i)
         {
-            const float s = m.ruido * acaso() / junto;
+            const float s = m.ruido * daTaxa.ruido * acaso() / junto;
             l[i] += s;
             r[i] += s;
         }
@@ -1112,9 +1148,22 @@ void SintePoli::efeitos (const Receita& r, const Ajustes& a, float& e, float& d)
         anda (phaserFase, 0.22 / rate);
         if ((linhaPos & 15) == 0)
             phaserA = 0.5f + 0.5f * seno (phaserFase);
+        if (phaserDe != phaserA)
+        {
+            // (v1.27) Os coeficientes só quando o phaserA muda, e com o corte no mesmo sítio em Hz a qualquer taxa.
+            phaserDe = phaserA;
+            for (int lado = 0; lado < 2; ++lado)
+            {
+                const float t = lado == 0 ? phaserA : 1.0f - phaserA;
+                float w = 0.0262f + 0.23f * t * t;
+                if (rate != 48000.0)
+                    w = (float) std::tan (std::atan ((double) w) * 48000.0 / rate);
+                phaserC[(size_t) lado] = (1.0f - w) / (1.0f + w);
+            }
+        }
         for (int lado = 0; lado < 2; ++lado)
         {
-            const float t = lado == 0 ? phaserA : 1.0f - phaserA, w = 0.0262f + 0.23f * t * t, c = (1.0f - w) / (1.0f + w);
+            const float c = phaserC[(size_t) lado];
             float& x = lado == 0 ? e : d;
             float& fb = lado == 0 ? phaserFbE : phaserFbD;
             float y = x + 0.45f * r.phaser * fb;
@@ -1157,7 +1206,7 @@ void SintePoli::efeitos (const Receita& r, const Ajustes& a, float& e, float& d)
         anda (rotorFase, 6.4 / rate);
         anda (graveFase, 5.6 / rate);
         const float s = seno (rotorFase), sg = seno (graveFase), m = r.rotor;
-        rotorLp += 0.09f * (0.5f * (e + d) - rotorLp);
+        rotorLp += daTaxa.rotor * (0.5f * (e + d) - rotorLp);
         const float hE = le (linha, linhaPos, sr * (0.0022f + 0.00042f * m * s)), hD = le (linha, linhaPos, sr * (0.0022f - 0.00042f * m * s));
         const float grave = rotorLp * (1.0f + 0.18f * m * sg);
         e = (hE - 0.7f * rotorLp) * (1.0f - 0.34f * m * s) + 0.7f * grave;
@@ -1167,12 +1216,12 @@ void SintePoli::efeitos (const Receita& r, const Ajustes& a, float& e, float& d)
 
     // O eco, de um lado para o outro. O Espaço da gaveta leva-o consigo.
     const float espaco = a.espaco * 0.2f;
-    ecoNow += 0.0005f * (juce::jmin (0.6f, r.eco * espaco) - ecoNow);
+    ecoNow += daTaxa.ecoSuave * (juce::jmin (0.6f, r.eco * espaco) - ecoNow);
     if (ecoNow > 1.0e-4f)
     {
         const float atraso = juce::jmin ((float) ecoE.size() - 4.0f, sr * r.ecoS), x = le (ecoE, ecoPos, atraso), y = le (ecoD, ecoPos, atraso);
-        ecoLpE += 0.35f * (x - ecoLpE);
-        ecoLpD += 0.35f * (y - ecoLpD);
+        ecoLpE += daTaxa.ecoLp * (x - ecoLpE);
+        ecoLpD += daTaxa.ecoLp * (y - ecoLpD);
         ecoE[(size_t) ecoPos] = 0.5f * (e + d) + 0.42f * ecoLpD;
         ecoD[(size_t) ecoPos] = 0.9f * ecoLpE;
         e += ecoNow * x;
@@ -1184,7 +1233,7 @@ void SintePoli::efeitos (const Receita& r, const Ajustes& a, float& e, float& d)
 
     // O espaço: difunde-se primeiro (quatro passa-tudo) e depois anda na rede.
     const float quer = juce::jmin (1.2f, r.espaco * espaco + (a.espaco > 5.0f ? 0.05f * (a.espaco - 5.0f) : 0.0f));
-    espacoNow += 0.0005f * (quer - espacoNow);
+    espacoNow += daTaxa.espacoSuave * (quer - espacoNow);
     if (faltaMod-- <= 0)
     {
         faltaMod = 31;
@@ -1210,9 +1259,9 @@ void SintePoli::efeitos (const Receita& r, const Ajustes& a, float& e, float& d)
     for (size_t i = 0; i < 8; ++i)
     {
         const int n = (int) rede[i].size();
-        const float s = i < 4 ? le (rede[i], redePos[i], (float) (n - 40) + redeMod[i]) : rede[i][(size_t) redePos[i]];
-        redeLp[i] += 0.42f * (s - redeLp[i]);
-        redeHp[i] += 0.006f * (redeLp[i] - redeHp[i]);
+        const float s = i < 4 ? le (rede[i], redePos[i], (float) n - 40.0f * daTaxa.mod + redeMod[i] * daTaxa.mod) : rede[i][(size_t) redePos[i]];
+        redeLp[i] += daTaxa.redeLp * (s - redeLp[i]);
+        redeHp[i] += daTaxa.redeHp * (redeLp[i] - redeHp[i]);
         y[i] = redeLp[i] - redeHp[i];
     }
     for (int s = 1; s < 8; s *= 2)
@@ -1267,7 +1316,7 @@ void SintePoli::process (const float* guitarra, float* esquerda, float* direita,
                 if (v.viva)
                 {
                     // A altura segue a corda (ou desliza, nos sons de uma nota só).
-                    v.hz *= std::pow (v.alvo / v.hz, r.desliza > 0.0f ? 1.0f - std::exp (-(float) fatia / (r.desliza * (float) rate)) : 0.1f);
+                    v.hz *= std::pow (v.alvo / v.hz, r.desliza > 0.0f ? 1.0f - std::exp (-(float) fatia / (r.desliza * (float) rate)) : daTaxa.altura);
                     v.idade = juce::jmin (v.idade + 1, 1 << 20);
                     acerta (v, v.c[0], r.a, a);
                     if (r.b.osc != nada)
@@ -1311,14 +1360,14 @@ void SintePoli::process (const float* guitarra, float* esquerda, float* direita,
             }
             else if (somGanho < 1.0f)
                 somGanho = juce::jmin (1.0f, somGanho + passoSom);
-            geral += 0.0015f * (juce::jmax (geralAlvo, geral * (a.sustentacao > 0.5f ? 0.99998f : 0.0f)) - geral);
+            geral += daTaxa.geral * (juce::jmax (geralAlvo, geral * (a.sustentacao > 0.5f ? daTaxa.geralCai : 0.0f)) - geral);
             // (as ondas de pulso têm uma componente contínua: tira-se)
             dcE += kDc * (e[i] - dcE);
             dcD += kDc * (d[i] - dcD);
             const float volume = 0.27f * r.ganho * geral;
             float ee = (e[i] - dcE) * volume, dd = (d[i] - dcD) * volume;
             efeitos (r, a, ee, dd);
-            cauda = juce::jmax (cauda * 0.9998f, std::abs (ee) + std::abs (dd));
+            cauda = juce::jmax (cauda * daTaxa.caudaCai, std::abs (ee) + std::abs (dd));
             esquerda[feito + i] = somGanho * ee;
             direita[feito + i] = somGanho * dd;
         }

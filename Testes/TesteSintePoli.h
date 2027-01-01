@@ -280,5 +280,56 @@ static void testaSintePoli (double sr, int bloco)
             verifica (validos && baixo >= 0 && std::abs (hz / 20.6 - 1.0) < 0.03 && energia / n > 1.0e-5,
                       "synth (v1.27): as cordas dedilhadas nas notas muito graves dão a nota certa (antes liam fora da linha)");
         }
+        // (v1.27) O mesmo som a qualquer taxa da placa. As constantes «por amostra» davam às cordas dedilhadas +4 a +10 dB nos agudos a
+        // 96 kHz. As mesmas notas, tocadas à mão a 48 e a 96 kHz: os agudos (três oitavas, de 1 a 8 kHz) ficam a menos de 3,5 dB.
+        {
+            auto agudos = [] (int som, double taxa)
+            {
+                synth::SintePoli s;
+                s.prepare (taxa, true);
+                synth::SintePoli::Ajustes aj;
+                aj.som = som;
+                aj.espaco = 0.0f;
+                std::array<juce::dsp::IIR::Filter<float>, 6> f;
+                for (size_t b = 0; b < 3; ++b)
+                    f[2 * b].coefficients = f[2 * b + 1].coefficients = juce::dsp::IIR::Coefficients<float>::makeBandPass (taxa, 1414.0f * (float) (1 << b), 1.41f);
+                std::array<double, 3> e {};
+                float l[64], r[64];
+                for (int n = 0; n < 16; ++n)
+                {
+                    s.nota (40 + (n * 7) % 36, 0.8f, (int) (0.4 * taxa));
+                    for (int k = 0; k < (int) (0.5 * taxa / 64.0); ++k)
+                    {
+                        s.process (nullptr, l, r, 64, aj);
+                        for (int i = 0; i < 64; ++i)
+                            for (size_t b = 0; b < 3; ++b)
+                            {
+                                const float y = f[2 * b + 1].processSample (f[2 * b].processSample (0.5f * (l[i] + r[i])));
+                                e[b] += (double) y * y / taxa;
+                            }
+                    }
+                }
+                return e;
+            };
+            double pior = 0.0;
+            juce::String linha;
+            for (const char* nome : { "Harpa", "Pizzicato", "Cravo", "Baixo de dedos" })
+            {
+                int som = 0;
+                for (int i = 0; i < synth::SintePoli::numSons(); ++i)
+                    if (juce::String::fromUTF8 (synth::SintePoli::nomeDoSom (i)) == nome)
+                        som = i;
+                const auto a = agudos (som, 48000.0), b = agudos (som, 96000.0), c = agudos (som, 44100.0);
+                for (size_t k = 0; k < 3; ++k)
+                {
+                    const double d96 = 10.0 * std::log10 (b[k] / a[k]), d44 = 10.0 * std::log10 (c[k] / a[k]);
+                    pior = juce::jmax (pior, std::abs (d96), std::abs (d44));
+                    linha << juce::String (d96, 1) << " ";
+                }
+                linha << " ";
+            }
+            std::printf ("      Synth, cordas dedilhadas a 96 kHz contra 48 kHz (dB, 1-2, 2-4 e 4-8 kHz; Harpa, Pizzicato, Cravo, Baixo de dedos): %s; a maior diferença %.1f dB\n", linha.toRawUTF8(), pior);
+            verifica (pior < 3.5, "synth (v1.27): as cordas dedilhadas soam o mesmo a 44,1, 48 e 96 kHz (eram +4 a +10 dB nos agudos a 96 kHz)");
+        }
     }
 }
