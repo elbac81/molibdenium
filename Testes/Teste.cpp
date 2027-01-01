@@ -11,6 +11,7 @@
 #include "../Source/Lingua.h"
 #include "../Source/Faixa.h"
 #include "../Source/Beta.h"
+#include "../Source/PastaUtilizador.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <algorithm>
 #include <chrono>
@@ -1582,6 +1583,35 @@ int main (int argc, char** argv)
    #endif
     juce::ScopedJuceInitialiser_GUI juce;
     NamModel::custoDeTeste = 0.001;   // (v1.23) os testes não dependem da rapidez desta máquina
+    // (v1.27) Os testes e as medidas correm com uma pasta do utilizador temporária e vazia: não leem nem mexem nos Documentos de quem
+    // os corre (a Qualidade dos modelos, o MIDI aprendido, as medidas dos modelos...). Só as ferramentas que mostram o programa como
+    // ele está nesse PC, ou que trabalham sobre pastas dadas, ficam com a pasta verdadeira.
+    struct PastaDeTeste
+    {
+        juce::File pasta;
+        ~PastaDeTeste()
+        {
+            if (pasta != juce::File())
+            {
+                pastaUtilizadorDeTeste() = juce::File();
+                pasta.deleteRecursively();
+            }
+        }
+    } pastaDeTeste;
+    {
+        static const char* const comAVerdadeira[] { "--captura", "--processa", "--pintura", "--desenho", "--dica", "--biblioteca", "--atualiza-presets",
+                                                    "--le-nam", "--volumes-nam", "--youtube", "--youtube-scripts", "--tamanhos" };
+        bool verdadeira = false;
+        for (const char* f : comAVerdadeira)
+            verdadeira = verdadeira || (argc >= 2 && juce::String (argv[1]) == f);
+        if (! verdadeira)
+        {
+            pastaDeTeste.pasta = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                                     .getChildFile ("BactoneTeste Documentos " + juce::String::toHexString (juce::Random::getSystemRandom().nextInt64()));
+            pastaDeTeste.pasta.createDirectory();
+            pastaUtilizadorDeTeste() = pastaDeTeste.pasta;
+        }
+    }
     // --tamanhos: quanto ocupa cada objeto grande (os testes põem vários processadores na pilha, que no Windows tem 16 MB).
     if (argc >= 2 && juce::String (argv[1]) == "--tamanhos")
     {
