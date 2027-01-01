@@ -1315,6 +1315,7 @@ namespace
 #include "TesteCompEstavel.h"
 #include "TesteSlicerSons.h"
 #include "TesteProntos.h"
+#include "TesteAcordar.h"
 #include "TesteCustoNam.h"
 #include "TesteNamRapido.h"
 #include "TesteCaptura.h"
@@ -1742,6 +1743,12 @@ int main (int argc, char** argv)
     if (argc >= 2 && juce::String (argv[1]) == "--prontos")
     {
         testaProntos (sr, bloco);
+        return falhas == 0 ? 0 : 1;
+    }
+    // BactoneTeste --acordar (v1.27).
+    if (argc >= 2 && juce::String (argv[1]) == "--acordar")
+    {
+        testaAcordar (sr, bloco);
         return falhas == 0 ? 0 : 1;
     }
     // BactoneTeste --wah (v1.26).
@@ -11996,6 +12003,7 @@ int main (int argc, char** argv)
             testaCompEstavel (sr, bloco);
             testaSlicerSons (sr, bloco);
             testaProntos (sr, bloco);
+            testaAcordar (sr, bloco);
         }
 
         {

@@ -137,6 +137,9 @@ namespace fx
 
         void prepare (double sampleRate, int maxBloco);
         void reset();
+        // (v1.27) O mesmo que o reset, uma peça por chamada, para ir limpando enquanto o reverb não soa: ligá-lo deixa de custar um
+        // bloco pesado (limpava tudo de uma vez, 0,1 ms a 48 kHz e 1 ms a 192 kHz). true quando ficou limpo; um reset() a meio recomeça.
+        bool limpaAosPoucos();
         // Só o som do reverb (wet): inR e outR podem ser nullptr (mono).
         void process (const float* inL, const float* inR, float* outL, float* outR, int numSamples, const Ajustes&);
 
@@ -175,6 +178,7 @@ namespace fx
         };
 
         void limpa();
+        bool limpaPasso (int& passo);   // uma peça de cada vez; false quando já não há mais
         void aplicaModo (int modo, bool limpar);
         void coeficientes (float t60);
         void misturaHold (float h);
@@ -222,6 +226,8 @@ namespace fx
 
         double rate = 48000.0;
         bool ativo = false;
+        int passoDaLimpeza = 0;   // (v1.27) onde vai o limpaAosPoucos
+        bool jaLimpo = false;     // (v1.27) nada soou desde a última limpeza: o primeiro bloco não precisa de limpar outra vez
         juce::SmoothedValue<float> entrada, hold;
         float t60Atual = -1.0f;
         float holdFeito = -1.0f;                // o valor do hold com que os coeficientes foram feitos

@@ -1276,6 +1276,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 
     reverbAlg.prepare (sampleRate, samplesPerBlock);
     reverbAlgAtivo = false;
+    reverbLimpo = reverb2Limpo = reverbDelayLimpo = false;   // (limpam-se nos primeiros blocos)
     leitorFaixa.prepare (sampleRate);
     reverbAlg2.prepare (sampleRate, samplesPerBlock);
     reverb2Ativo = false;
@@ -1646,8 +1647,12 @@ void BactoneProcessor::processReverb (juce::AudioBuffer<float>& buffer, int numC
     {
         if (! reverbAlgAtivo)
         {
-            reverbAlg.reset();
-            reverbDelay.reset();
+            // (v1.27) Só limpa aqui o que não se limpou calado (ligar logo a seguir a desligar).
+            if (! reverbLimpo)
+                reverbAlg.reset();
+            if (! reverbDelayLimpo)
+                reverbDelay.reset();
+            reverbLimpo = reverbDelayLimpo = false;
         }
         reverbIn.setSize (2, numSamples, false, false, true);
         for (int ch = 0; ch < numChannels; ++ch)
@@ -1677,7 +1682,9 @@ void BactoneProcessor::processReverb (juce::AudioBuffer<float>& buffer, int numC
             {
                 if (! reverb2Ativo)
                 {
-                    reverbAlg2.reset();
+                    if (! reverb2Limpo)
+                        reverbAlg2.reset();
+                    reverb2Limpo = false;
                     reverb2Bal.setCurrentAndTargetValue (reverb2Bal.getTargetValue());
                 }
                 auto aj2 = reverbAjustes;
@@ -1750,6 +1757,19 @@ void BactoneProcessor::processReverb (juce::AudioBuffer<float>& buffer, int numC
         reverb2Ativo = false;
         reverb2Gain.setCurrentAndTargetValue (0.0f);
     }
+    // (v1.27) Calados: uma peça por bloco, para o ligar seguinte ser de graça.
+    if (! algAtivo)
+    {
+        if (! reverbDelayLimpo)
+        {
+            reverbDelay.reset();
+            reverbDelayLimpo = true;
+        }
+        else if (! reverbLimpo)
+            reverbLimpo = reverbAlg.limpaAosPoucos();
+    }
+    if (! reverb2Ativo && ! reverb2Limpo)
+        reverb2Limpo = reverbAlg2.limpaAosPoucos();
     cortaReverb (numChannels, numSamples);
 
     for (int i = 0; i < numSamples; ++i)
@@ -4790,6 +4810,8 @@ void BactoneProcessor::processDelay (juce::AudioBuffer<float>& buffer, int numCa
         delayCauda.ajusta (ajustesCauda);
         delayCauda.processa (esq, dir, numAmostras);
     }
+    else
+        delayCauda.arruma();   // (v1.27) a dormir, vai limpando a fita: quando voltar a ser o delay, acorda de graça
 }
 
 fx::Delay::Ajustes BactoneProcessor::delayAjustes() const
@@ -4940,6 +4962,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         reverbAlg2.reset();
         reverb2Ativo = false;
         reverbDelay.reset();
+        reverbLimpo = reverb2Limpo = reverbDelayLimpo = false;
         chorus.reset();
         chorusRight.reset();
         chorusLargo.reset();

@@ -1241,6 +1241,8 @@ private:
     fx::ReverbAlgoritmico reverbAlg2;
     juce::SmoothedValue<float> reverb2Gain, reverb2Bal;
     bool reverb2Ativo = false;
+    // (v1.27) Calados, os reverbs vão-se limpando uma peça por bloco: ligá-los já não limpa tudo de uma vez.
+    bool reverbLimpo = false, reverb2Limpo = false, reverbDelayLimpo = false;
     int reverb2Modo = 0;
     fx::ReverbAlgoritmico::Ajustes reverbAjustes;
     juce::SmoothedValue<float> reverbWetGain;

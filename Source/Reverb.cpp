@@ -205,39 +205,85 @@ void ReverbAlgoritmico::reset()
 {
     limpa();
     ativo = false;
+    passoDaLimpeza = 0;
+    jaLimpo = true;
+}
+
+bool ReverbAlgoritmico::limpaAosPoucos()
+{
+    if (limpaPasso (passoDaLimpeza))
+        return false;
+    passoDaLimpeza = 0;
+    ativo = false;
+    jaLimpo = true;
+    return true;
 }
 
 void ReverbAlgoritmico::limpa()
 {
-    for (auto& d : difusao)
-        d.linha.reset();
-    for (auto& d : difusaoDir)
-        d.linha.reset();
-    for (size_t m = 0; m < molas.size(); ++m)
+    int passo = 0;
+    while (limpaPasso (passo)) {}
+}
+
+bool ReverbAlgoritmico::limpaPasso (int& passo)
+{
+    // Uma linha (ou um par) de cada vez; o resto, que é pouco, no último passo.
+    const int nDif = (int) difusao.size(), nMolas = (int) molas.size(), nLinhas = (int) linhas.size(), nTanque = (int) tanque.size();
+    int p = passo++;
+    if (p < nDif)
     {
-        molas[m].limpa();
-        molas[m].semente = 12345u + 777u * (juce::uint32) m;
+        difusao[(size_t) p].linha.reset();
+        difusaoDir[(size_t) p].linha.reset();
+        return true;
     }
-    prX.fill (0.0f);
-    prY.fill (0.0f);
-    for (auto& l : linhas)
-        l.reset();
-    for (auto& t : tanque)
+    p -= nDif;
+    if (p < nMolas)
     {
+        molas[(size_t) p].limpa();
+        molas[(size_t) p].semente = 12345u + 777u * (juce::uint32) p;
+        return true;
+    }
+    p -= nMolas;
+    if (p < nLinhas)
+    {
+        linhas[(size_t) p].reset();
+        return true;
+    }
+    p -= nLinhas;
+    if (p < nTanque)
+    {
+        auto& t = tanque[(size_t) p];
         t.ap1.reset(); t.atraso1.reset(); t.ap2.reset(); t.atraso2.reset();
         t.lp = 0.0f;
         t.saida = 0.0f;
         t.grave = 0.0f;
+        return true;
     }
-    shimLinha.reset();
+    p -= nTanque;
+    if (p == 0)
+    {
+        shimLinha.reset();
+        return true;
+    }
+    if (p == 1)
+    {
+        primeiras.reset();
+        return true;
+    }
+    if (p == 2)
+    {
+        nuvem.reset();
+        return true;
+    }
+    prX.fill (0.0f);
+    prY.fill (0.0f);
     shimFase = shimHp = shimLp = 0.0f;
-    primeiras.reset();
-    nuvem.reset();
     lp.fill (0.0f);
     entrada.setCurrentAndTargetValue (0.0f);
     hold.setCurrentAndTargetValue (0.0f);
     t60Atual = -1.0f;
     holdFeito = -1.0f;
+    return false;
 }
 
 void ReverbAlgoritmico::aplicaModo (int modo, bool limpar)
@@ -555,12 +601,14 @@ void ReverbAlgoritmico::process (const float* inL, const float* inR, float* outL
     }
     if (! ativo)
     {
-        limpa();   // volta a tocar sem restos de quando tocou antes
+        if (! jaLimpo)
+            limpa();   // volta a tocar sem restos de quando tocou antes (v1.27: se já não vem limpo)
         if (juce::jlimit (0, numModos - 1, a.modo) != modoAtual)
             aplicaModo (a.modo, false);
         troca.setCurrentAndTargetValue (1.0f);
         ativo = true;
     }
+    jaLimpo = false;
     entrada.setTargetValue (1.0f);
     hold.setTargetValue (a.hold ? 1.0f : 0.0f);
     // Trocar de modo: a saída desce (50 ms), troca-se com as linhas limpas e volta a subir.

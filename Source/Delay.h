@@ -162,7 +162,15 @@ namespace fx
         bool parado() const { return dormir; }
         // (v0.84) Esquece o que está na fita: fica a dormir e o próximo 'ajusta' com o pedal ligado
         // acorda-o vazio (a troca de preset passa a cauda para outra instância).
-        void adormece() { dormir = true; }
+        void adormece()
+        {
+            if (! dormir)
+                fitaLimpa = false;   // (o que lá estava limpa-se a dormir)
+            dormir = true;
+        }
+        // (v1.27) A dormir: limpa um bocado da fita de cada vez (o 'processa' chama-o; quem não o chama a dormir, chama este). Com a fita
+        // já limpa, acordar deixa de custar um bloco pesado (limpava-a toda de uma vez: 0,2 ms a 48 kHz, 1 ms a 192 kHz).
+        void arruma();
         // O tempo a que o motor vai agora (ms), para os testes e para o ecrã.
         float tempoAgoraMs() const { return velMotor > 0.0f ? 1000.0f / (velMotor * (float) rate) : 0.0f; }
 
@@ -238,6 +246,14 @@ namespace fx
         // Dormir quando a cauda acaba.
         bool dormir = true;
         juce::int64 silencio = 0;
+        bool fitaLimpa = true;      // (v1.27) a fita está a zeros
+        size_t limpaAte = 0;        // até onde o 'arruma' já limpou
+        // (v1.27) A dormir, com a fita limpa, o 'arruma' deixa também feita a tabela das posições para o tempo pedido (o resto do que o
+        // acordar escrevia de uma vez). Vale enquanto o tempo não mudar.
+        juce::uint64 tabelaPasso = 0, passoVisto = 0;
+        juce::uint32 tabelaFeitas = 0;
+        int passoParado = 0;
+        bool tabelaPronta = false;
         // (v1.22) A Modulação, a 2.ª cabeça e o Hold.
         double faseMod = 0.0, wMod = 0.0;
         float modAgora = 0.0f;
@@ -271,6 +287,7 @@ namespace fx
         void ajusta (float tempoMs, float repeticoes, float mistura, float corteAgudos, bool entra);
         void processa (float* esq, float* dir, int numAmostras);
         bool parado() const { return dormir; }
+        void arruma();   // (v1.27) a dormir: limpa um bocado de cada vez, como o Delay
         static constexpr double maxBocado = 2.0;   // s
 
     private:
@@ -282,5 +299,7 @@ namespace fx
         float polo = 1.0f, kSuave = 0.0f;
         bool dormir = true;
         juce::int64 silencio = 0;
+        bool limpo = true;
+        size_t limpaAte = 0;
     };
 }
