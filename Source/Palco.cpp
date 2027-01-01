@@ -94,7 +94,7 @@ juce::String misto (const juce::String& texto)
     // As siglas e as palavras com algarismos ficam como estão; um texto que já traz minúsculas não se mexe.
     if (texto.isEmpty() || texto != upper (texto))
         return texto;
-    static const juce::StringArray siglas { "EQ", "IR", "NAM", "DI", "BPM", "LFO", "CPU", "MIDI", "HP", "LP", "Q", "FX", "VST3", "ASIO", "USB", "LR", "DSP" };
+    static const juce::StringArray siglas { "EQ", "IR", "NAM", "DI", "BPM", "LFO", "CPU", "MIDI", "HP", "LP", "Q", "FX", "VST3", "ASIO", "USB", "LR", "DSP", "DAW" };
     static const char* grandes[] = { "Á", "À", "Â", "Ã", "Ç", "É", "Ê", "Í", "Ó", "Ô", "Õ", "Ú" };
     static const char* pequenas[] = { "á", "à", "â", "ã", "ç", "é", "ê", "í", "ó", "ô", "õ", "ú" };
     juce::StringArray palavras;
@@ -108,7 +108,8 @@ juce::String misto (const juce::String& texto)
         static const juce::StringArray unidades { "HZ", "KHZ", "MS", "DB" }, certas { "Hz", "kHz", "ms", "dB" };
         if (const int u = unidades.indexOf (p); u >= 0)
             p = certas[u];
-        else if (! siglas.contains (p) && ! p.containsAnyOf ("0123456789"))
+        // (v1.27) Uma sigla com pontuação agarrada continua a ser sigla («MIDI:», «(DAW)»): saía «Midi: um botão» e «Tempo da daw».
+        else if (! siglas.contains (p.trimCharactersAtStart ("(\"").trimCharactersAtEnd (":;,.!?)\"")) && ! p.containsAnyOf ("0123456789"))
         {
             auto baixa = p.toLowerCase();
             for (size_t i = 0; i < std::size (grandes); ++i)
@@ -3910,14 +3911,31 @@ void SeletorRotativo::paint (juce::Graphics& g)
     g.setColour (fundo);
     g.fillRoundedRectangle (barra, raio);
     // A letra encolhe se o nome mais comprido não cabe na posição (ou a posição é baixa).
+    // (v1.27) Se nem com a letra mínima cabe (o Phaser com os nomes em português, numa janela estreita, cortava «4 compassos»), os
+    // compassos abreviam-se, como as pontuadas e as tercinas: «4 comp.».
     auto f = fonte();
+    bool curtos = false;
+    auto nomeDe = [this, &curtos] (int i)
+    {
+        const auto s = lingua::N (nomes[i]);
+        return curtos ? s.replace ("compassos", "comp.").replace ("compasso", "comp.") : s;
+    };
     if (! nomes.isEmpty())
     {
         const auto r0 = nomeArea (0);
-        float maior = 0.0f;
-        for (const auto& s : nomes)
-            maior = juce::jmax (maior, juce::GlyphArrangement::getStringWidth (f, lingua::N (s)));
-        const float cabe = juce::jmin ((r0.getWidth() - 8.0f * k) / juce::jmax (1.0f, maior), r0.getHeight() * 0.72f / f.getHeight());
+        auto cabeAgora = [&]
+        {
+            float maior = 0.0f;
+            for (int i = 0; i < nomes.size(); ++i)
+                maior = juce::jmax (maior, juce::GlyphArrangement::getStringWidth (f, nomeDe (i)));
+            return juce::jmin ((r0.getWidth() - 8.0f * k) / juce::jmax (1.0f, maior), r0.getHeight() * 0.72f / f.getHeight());
+        };
+        float cabe = cabeAgora();
+        if (cabe * f.getHeight() < 10.0f * 0.8f)   // (o drawFittedText ainda aperta a letra até 80 %)
+        {
+            curtos = true;
+            cabe = cabeAgora();
+        }
         if (cabe < 1.0f)
             f = f.withHeight (juce::jmax (10.0f, f.getHeight() * cabe));
     }
@@ -3944,7 +3962,7 @@ void SeletorRotativo::paint (juce::Graphics& g)
         }
         g.setColour (este ? inkFor (colours::ac) : tx);
         g.setFont (este ? f.boldened() : f);
-        g.drawFittedText (lingua::N (nomes[i]), r.reduced (4.0f * k, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.8f);
+        g.drawFittedText (nomeDe (i), r.reduced (4.0f * k, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.8f);
     }
 }
 
@@ -6291,6 +6309,7 @@ namespace
                                                                         { "synth_filter", "Filtro" }, { "synth_env", "Envelope" }, { "synth_sustain", "Sustentação" },
                                                                         { "synth_wave", "Onda" }, { "synth_pos", "Posição" }, { "synth_reso", "Ressonância" },
                                                                         { "synth_attack", "Ataque" }, { "synth_larga", "Largada" }, { "synth_oitava", "Oitava" }, { "synth_toque", "Toque" }, { "synth_cresce", "Crescer" },
+                                                                        { "synth_nivel", "Nível" },
                                                                         { "synth_queda", "Queda" }, { "synth_sub", "Sub" },
                                                                         { "synth_detune", "Desafinação" }, { "synth_polos", "24 dB" }, { "synth_novo", "Polifónico" } } };
     else if (key == "ARPEJO")       e = { "arp_on", { { "arp_division", "Divisão" }, { "arp_oitavas", "Oitavas" },   // (v1.25: a 1.ª página são os quatro primeiros)
@@ -6699,6 +6718,7 @@ void PainelPropriedades::mostra (const juce::String& novo)
                 if (pid == "synth_novo" && proc.somPoliAgora() < 0)   // (v1.26) entra já com um som pronto
                 {
                     proc.aplicaSomPoli ((int) proc.params.getRawParameterValue ("synth_som")->load());
+                    proc.synthNovoAoNivel();   // (v1.27) e ao volume da guitarra
                     return;
                 }
                 if (auto* q = proc.params.getParameter (pid))
@@ -7298,7 +7318,7 @@ std::vector<AmpKnob*> PainelPropriedades::getKnobs() const
 bool PainelPropriedades::synthMostra (const juce::String& pid) const
 {
     // Os botões que cada motor do Synth usa.
-    static const juce::StringArray soDoNovo { "synth_brilho", "synth_espaco", "synth_larga", "synth_oitava", "synth_toque", "synth_cresce" },
+    static const juce::StringArray soDoNovo { "synth_brilho", "synth_espaco", "synth_larga", "synth_oitava", "synth_toque", "synth_cresce", "synth_nivel" },
                                    soDoAntigo { "synth_filter", "synth_env", "synth_wave", "synth_reso", "synth_queda", "synth_sub", "synth_detune", "synth_polos" };
     return ! (proc.params.getRawParameterValue ("synth_novo")->load() > 0.5f ? soDoAntigo : soDoNovo).contains (pid);
 }
@@ -10844,7 +10864,10 @@ bool StageView::poePedal (const juce::String& id)
     if (id == "ARPEJO" && proc.arpDeOrigem())
         proc.aplicaSomArp (0);
     if (id == "SINTETIZADOR" && proc.synthDeOrigem())
+    {
         proc.aplicaSomPoli (0);   // (v1.26) entra no polifónico, no Vapor
+        proc.synthNovoAoNivel();  // (v1.27) ao volume da guitarra pelo amp
+    }
     if (id == "SLICER" && proc.slicerDeOrigem())
         proc.aplicaSomSlicer (0);
     if (id != "REVERB" && proc.pedalDeOrigem (id))   // (v1.27)

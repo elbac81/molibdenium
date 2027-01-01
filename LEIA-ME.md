@@ -11,6 +11,29 @@ histórico do git. Ficam no programa de testes as opções que ele usava (`--map
 
 ## Novidades da v1.27 (por lançar)
 
+- **Volta a fundo** (pedido do utilizador, 31/12: «dá uma volta a fundo e vê o que pode ser melhorado, tudo do bom e do melhor»). O programa todo medido e
+  revisto: um teste de esforço (os parâmetros todos ao acaso, blocos de 1 a 512, 22 a 192 kHz) com os verificadores de memória, estados guardados estragados, cada
+  pedal a 44,1, 48 e 96 kHz e as gravações do utilizador. O que se achou e se corrigiu:
+  - **Synth: erro de memória, já na 1.26.** A linha de cada corda dedilhada chegava só aos 30 Hz; o «Baixo de dedos» na oitava de baixo vai aos 18 Hz e a leitura
+    saía dela (notas abaixo do Si2). A 44,1/48 kHz essas notas soavam erradas; a 192 kHz o programa foi abaixo no esforço. A linha chega agora aos 15 Hz; as notas que
+    já cabiam soam iguais ao bit.
+  - **Arpejador: arranca ao primeiro acorde.** Precisava de três palhetadas a tempo com menos de 2 s entre elas: com acordes soltos nunca tocava (0 notas em 21 s
+    na gravação de acordes). Opção nova nos Ataques, «Ao 1.º acorde» (`arp_attacks`, a última, para os sons guardados não mudarem): arranca com o último andamento (ou
+    120), encosta a grelha a cada palhetada e passa ao andamento de quem toca às três a tempo. É a de origem e a dos doze arpejos prontos.
+  - **Synth: Nível** (`synth_nivel`). Sozinho ficava 8 a 11 dB abaixo da guitarra pelo amp. De origem -6 dB (o volume da 1.26: os sons guardados ficam iguais ao
+    bit); um Synth novo entra a 0 dB (`synthNovoAoNivel`) e fica a 2 a 4 dB da guitarra nos pads e leads.
+  - **O mesmo som a qualquer taxa.** As constantes «por amostra» do `SintePoli` (`corteDaTaxa`, `suaveDaTaxa`, `caiDaTaxa`) e os passa-tudo da Mola do Reverb
+    (`molaK`) passam a contar com a taxa. A 96 kHz a Harpa tinha +4 a +10 dB nos agudos (agora ±0,6) e a Mola metade da dispersão. A 48 kHz nada muda.
+  - **Delay e Reverb acordam de graça.** Limpavam tudo de uma vez ao ligar (211 e 101 µs num bloco de 64 a 48 kHz; ~1 ms a 192 kHz): limpam-se agora calados, aos
+    poucos (`arruma`, `limpaAosPoucos`). Ligar custa 28 e 26 µs, com o som igual ao bit.
+  - **Arpejador**: a tabela dos acordes faz-se no `prepare` (eram 55 reservas de memória na thread de áudio, uma vez por sessão).
+  - **Ecrã**: «DAW» e «MIDI:» em maiúsculas («Tempo da daw», «Midi: um botão»); «4 compassos» cabe na grelha do Phaser com os nomes em português («4 comp.»).
+  - **Os testes já não mexem nos Documentos de quem os corre** (`pastaUtilizadorDeTeste`): vários mudavam a Qualidade dos modelos sem desviar o ficheiro, e quem
+    corria a bateria no seu PC ficava com o programa em «Baixa». As ferramentas (`--captura`, `--processa`...) continuam com a pasta verdadeira.
+  - **Testes novos**: `--esforco` e `--estados` (`Testes/TesteEsforco.h`, também na bateria de todos os dias), `--acordar` (`Testes/TesteAcordar.h`), e mais casos
+    no `--arp` e no `--synth-poli`.
+  - Ficou por decidir pelo utilizador: os painéis de ecrã inteiro (ajustes do amp, opções do afinador, MIDI para fora) com o aspeto antigo, e o pedal de expressão
+    dentro das opções do afinador. Para ser do melhor: o Synth a responder mais depressa (31 ms nos acordes, 46 a 57 nas notas soltas) e o aliasing da voz Metal.
 - **O Arpejador toca os sons do Synth** (pedido do utilizador, 31/12). `arp_som`: um dos 46 do `SintePoli`, que passou a tocar-se também à mão (`nota`, `larga`, sem o ouvido),
   ou «Clássico» (de origem: os sons guardados não mudam). O ataque nunca passa de 30 % da nota, para um pad entrar a tempo; os acentos são mais fortes e mais abertos; a mesma
   nota outra vez usa a mesma voz. Volumes igualados ao Pluck (`ganhoPoli`, medido). Gasta 1 a 4 % de um núcleo na máquina da sessão, e segue a Qualidade como o Synth.

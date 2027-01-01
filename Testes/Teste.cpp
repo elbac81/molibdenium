@@ -11,6 +11,7 @@
 #include "../Source/Lingua.h"
 #include "../Source/Faixa.h"
 #include "../Source/Beta.h"
+#include "../Source/PastaUtilizador.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <algorithm>
 #include <chrono>
@@ -19,6 +20,7 @@
 #include <cstdio>
 #include <map>
 #include <numeric>
+#include <random>
 #include <thread>
 #if defined (_MSC_VER)
  #include <crtdbg.h>
@@ -1315,6 +1317,8 @@ namespace
 #include "TesteCompEstavel.h"
 #include "TesteSlicerSons.h"
 #include "TesteProntos.h"
+#include "TesteAcordar.h"
+#include "TesteEsforco.h"
 #include "TesteCustoNam.h"
 #include "TesteNamRapido.h"
 #include "TesteCaptura.h"
@@ -1581,6 +1585,35 @@ int main (int argc, char** argv)
    #endif
     juce::ScopedJuceInitialiser_GUI juce;
     NamModel::custoDeTeste = 0.001;   // (v1.23) os testes não dependem da rapidez desta máquina
+    // (v1.27) Os testes e as medidas correm com uma pasta do utilizador temporária e vazia: não leem nem mexem nos Documentos de quem
+    // os corre (a Qualidade dos modelos, o MIDI aprendido, as medidas dos modelos...). Só as ferramentas que mostram o programa como
+    // ele está nesse PC, ou que trabalham sobre pastas dadas, ficam com a pasta verdadeira.
+    struct PastaDeTeste
+    {
+        juce::File pasta;
+        ~PastaDeTeste()
+        {
+            if (pasta != juce::File())
+            {
+                pastaUtilizadorDeTeste() = juce::File();
+                pasta.deleteRecursively();
+            }
+        }
+    } pastaDeTeste;
+    {
+        static const char* const comAVerdadeira[] { "--captura", "--processa", "--pintura", "--desenho", "--dica", "--biblioteca", "--atualiza-presets",
+                                                    "--le-nam", "--volumes-nam", "--youtube", "--youtube-scripts", "--tamanhos" };
+        bool verdadeira = false;
+        for (const char* f : comAVerdadeira)
+            verdadeira = verdadeira || (argc >= 2 && juce::String (argv[1]) == f);
+        if (! verdadeira)
+        {
+            pastaDeTeste.pasta = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                                     .getChildFile ("BactoneTeste Documentos " + juce::String::toHexString (juce::Random::getSystemRandom().nextInt64()));
+            pastaDeTeste.pasta.createDirectory();
+            pastaUtilizadorDeTeste() = pastaDeTeste.pasta;
+        }
+    }
     // --tamanhos: quanto ocupa cada objeto grande (os testes põem vários processadores na pilha, que no Windows tem 16 MB).
     if (argc >= 2 && juce::String (argv[1]) == "--tamanhos")
     {
@@ -1742,6 +1775,27 @@ int main (int argc, char** argv)
     if (argc >= 2 && juce::String (argv[1]) == "--prontos")
     {
         testaProntos (sr, bloco);
+        return falhas == 0 ? 0 : 1;
+    }
+    // BactoneTeste --esforco [semente segundos taxa [nam]]: o teste de esforço (v1.27); sem mais nada, o da bateria de todos os dias.
+    if (argc >= 2 && juce::String (argv[1]) == "--esforco")
+    {
+        if (argc >= 5)
+            testeEsforco::corre ((unsigned) juce::String (argv[2]).getIntValue(), juce::String (argv[3]).getDoubleValue(), juce::String (argv[4]).getDoubleValue(), argc >= 6);
+        else
+            testeEsforco::testes();
+        return falhas == 0 ? 0 : 1;
+    }
+    // BactoneTeste --estados [semente quantos]: os estados guardados estragados (v1.27).
+    if (argc >= 2 && juce::String (argv[1]) == "--estados")
+    {
+        testeEsforco::estados (argc >= 3 ? (unsigned) juce::String (argv[2]).getIntValue() : 1u, argc >= 4 ? juce::String (argv[3]).getIntValue() : 1000);
+        return falhas == 0 ? 0 : 1;
+    }
+    // BactoneTeste --acordar (v1.27).
+    if (argc >= 2 && juce::String (argv[1]) == "--acordar")
+    {
+        testaAcordar (sr, bloco);
         return falhas == 0 ? 0 : 1;
     }
     // BactoneTeste --wah (v1.26).
@@ -6127,6 +6181,7 @@ int main (int argc, char** argv)
         liga (p, "arp_on", 1.0f);
         liga (p, "arp_voz", 1.0f);
         liga (p, "arp_seguir", 0.0f);   // (v0.75: com o andamento fixo; «Seguir» tem teste próprio)
+        liga (p, "arp_attacks", 1.0f);  // (v1.27: «3 ataques», que era o de origem; «Ao 1.º acorde» tem teste próprio)
         p.prepareToPlay (sr, bloco);
 
         const int total = (int) (sr * 7.0);
@@ -6964,6 +7019,7 @@ int main (int argc, char** argv)
             liga (p, "arp_on", 1.0f);
             liga (p, "arp_mix", mistura);
             liga (p, "gate_on", 0.0f);
+            liga (p, "arp_attacks", 1.0f);   // (v1.27: «3 ataques»: aqui o arpejo não chega a começar; de origem arrancava ao 1.º acorde)
             p.prepareToPlay (sr, bloco);
             juce::AudioBuffer<float> buf (2, bloco);
             juce::MidiBuffer midi;
@@ -11994,6 +12050,8 @@ int main (int argc, char** argv)
             testaCompEstavel (sr, bloco);
             testaSlicerSons (sr, bloco);
             testaProntos (sr, bloco);
+            testaAcordar (sr, bloco);
+            testeEsforco::testes();
         }
 
         {
@@ -17121,7 +17179,10 @@ int main (int argc, char** argv)
         const bool frases = stage::misto ("LOW CUT") == "Low cut" && stage::misto ("PARAM EQ") == "Param EQ"
                             && stage::misto ("1/8 TRIPLET") == "1/8 triplet" && stage::misto ("Classic Crunch") == "Classic Crunch"
                             && stage::misto (juce::String::fromUTF8 ("REPETIÇÕES")) == juce::String::fromUTF8 ("Repetições")
-                            && stage::misto ("NAM") == "NAM" && stage::misto ({}).isEmpty();
+                            && stage::misto ("NAM") == "NAM" && stage::misto ({}).isEmpty()
+                            // (v1.27) as siglas com pontuação agarrada e a DAW: saía «Midi: um botão» e «Tempo da daw»
+                            && stage::misto (juce::String::fromUTF8 ("MIDI: UM BOTÃO")) == juce::String::fromUTF8 ("MIDI: um botão")
+                            && stage::misto ("TEMPO DA DAW") == "Tempo da DAW" && stage::misto ("DAW TEMPO") == "DAW tempo";
         // A tira vermelha: pontos da cor da tira no fundo do pedal, só com ele ligado.
         auto daTira = [&] (const char* id)
         {

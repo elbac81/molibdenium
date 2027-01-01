@@ -64,6 +64,8 @@ void Delay::prepare (double sampleRate)
         p.som.assign ((size_t) tamanho, 0.0f);
         p.pos.assign ((size_t) tamanho, 0);
     }
+    fitaLimpa = true;
+    limpaAte = 0;
     difusores[0].prepare (rate, 0);
     difusores[1].prepare (rate, 1);
     kSuave = constanteDeTempo (0.02, rate);
@@ -106,15 +108,18 @@ void Delay::reset()
     // A fita começa vazia, como se tivesse andado sempre a esta velocidade.
     const double v = velMotor > 0.0f ? (double) velMotor : 1.0 / (tempoReferencia * rate);
     const auto passo = (juce::uint64) (v * (double) umaFita + 0.5);
+    const bool tabelaFeita = tabelaPronta && tabelaPasso == passo;   // (v1.27) o 'arruma' já a deixou escrita, a dormir
     for (auto& p : pistas)
     {
-        std::fill (p.som.begin(), p.som.end(), 0.0f);
+        if (! fitaLimpa)
+            std::fill (p.som.begin(), p.som.end(), 0.0f);
         p.posAgora = 0;
         p.resto = 0.0;
         // (só o bocado de fita entre as cabeças e uma folga: a leitura nunca anda para trás)
         const juce::uint32 volta = (juce::uint32) std::ceil (1.0 / v);
-        for (juce::uint32 k = 0; k <= juce::jmin (mascara, volta + 64u); ++k)
-            p.pos[(size_t) ((escreve - 1u - k) & mascara)] = (juce::uint64) 0 - (juce::uint64) k * passo;
+        if (! tabelaFeita)
+            for (juce::uint32 k = 0; k <= juce::jmin (mascara, volta + 64u); ++k)
+                p.pos[(size_t) ((escreve - 1u - k) & mascara)] = (juce::uint64) 0 - (juce::uint64) k * passo;
         p.idx = p.idx2 = escreve - volta - 3u;   // atrás do sítio certo: a leitura acha-o
         p.passo = passo;
         p.tom = p.tom2 = {};
@@ -134,6 +139,11 @@ void Delay::reset()
     silencio = 0;
     faseMod = 0.0;
     faseRelogio = 0.0;
+    fitaLimpa = true;
+    limpaAte = 0;
+    tabelaPronta = false;   // (a fita vai andar: a tabela feita a dormir deixa de valer)
+    tabelaFeitas = 0;
+    tabelaPasso = 0;
 }
 
 void Delay::ajusta (const Ajustes& a)
@@ -429,10 +439,64 @@ float Delay::ganhoDucking (float seco)
     return 1.0f - duckAgora * juce::jlimit (0.0f, 1.0f, (envolvente - 0.002f) * (1.0f / 0.018f));
 }
 
+void Delay::arruma()
+{
+    if (! dormir)
+        return;
+    if (! fitaLimpa)
+    {
+        const size_t tamanho = pistas[0].som.size(), n = juce::jmin (tamanho - limpaAte, (size_t) 16384);
+        for (auto& p : pistas)
+            std::fill_n (p.som.begin() + (std::ptrdiff_t) limpaAte, n, 0.0f);
+        limpaAte += n;
+        if (limpaAte >= tamanho)
+        {
+            fitaLimpa = true;
+            limpaAte = 0;
+        }
+        return;
+    }
+    // A tabela das posições, como o 'reset' a escreve, para o tempo que está pedido (o 'assenta' põe o motor nele ao acordar). Só
+    // depois de o tempo estar parado uns blocos: com o andamento a mexer, recomeçava sempre.
+    const double v = velAlvo > 0.0f ? (double) velAlvo : 1.0 / (tempoReferencia * rate);
+    const auto passo = (juce::uint64) (v * (double) umaFita + 0.5);
+    if (passo != passoVisto)
+    {
+        passoVisto = passo;
+        passoParado = 0;
+        return;
+    }
+    if (passoParado < 8)
+    {
+        ++passoParado;
+        return;
+    }
+    if (passo != tabelaPasso)
+    {
+        tabelaPasso = passo;
+        tabelaFeitas = 0;
+        tabelaPronta = false;
+    }
+    if (tabelaPronta)
+        return;
+    const juce::uint32 volta = (juce::uint32) std::ceil (1.0 / v), total = juce::jmin (mascara, volta + 64u) + 1u, ate = juce::jmin (total, tabelaFeitas + 8192u);
+    for (auto& p : pistas)
+        for (juce::uint32 k = tabelaFeitas; k < ate; ++k)
+            p.pos[(size_t) ((escreve - 1u - k) & mascara)] = (juce::uint64) 0 - (juce::uint64) k * passo;
+    tabelaFeitas = ate;
+    tabelaPronta = ate >= total;
+}
+
 void Delay::processa (float* esq, float* dir, int numAmostras)
 {
     if (dormir)
+    {
+        arruma();
         return;
+    }
+    fitaLimpa = false;
+    limpaAte = 0;
+    tabelaPronta = false;
     const bool estereo = dir != nullptr;
     const bool segura = aj.hold && aj.entra;
     const float entraAlvo = aj.entra && ! segura ? 1.0f : 0.0f;
@@ -586,7 +650,7 @@ void Delay::processa (float* esq, float* dir, int numAmostras)
         else
             silencio = 0;
     }
-    // A cauda acabou (silêncio durante mais do que o tempo mais longo): fica a dormir.
+    // A cauda acabou (silêncio durante mais do que o tempo mais longo): fica a dormir (e a fita limpa-se aos poucos).
     if (silencio > (juce::int64) (rate * (maxSegundos + 0.5)))
         dormir = true;
 }
@@ -602,15 +666,35 @@ void DelayReverso::prepare (double sampleRate)
     mascara = tamanho - 1;
     for (auto& b : som)
         b.assign ((size_t) tamanho, 0.0f);
+    limpo = true;
+    limpaAte = 0;
     kSuave = (float) (1.0 - std::exp (-1.0 / (0.02 * rate)));
     nAgora = nAlvo = (float) (0.38 * rate);
     reset();
 }
 
+void DelayReverso::arruma()
+{
+    if (! dormir || limpo)
+        return;
+    const size_t tamanho = som[0].size(), n = juce::jmin (tamanho - limpaAte, (size_t) 16384);
+    for (auto& b : som)
+        std::fill_n (b.begin() + (std::ptrdiff_t) limpaAte, n, 0.0f);
+    limpaAte += n;
+    if (limpaAte >= tamanho)
+    {
+        limpo = true;
+        limpaAte = 0;
+    }
+}
+
 void DelayReverso::reset()
 {
-    for (auto& b : som)
-        std::fill (b.begin(), b.end(), 0.0f);
+    if (! limpo)
+        for (auto& b : som)
+            std::fill (b.begin(), b.end(), 0.0f);
+    limpo = true;
+    limpaAte = 0;
     lp.fill (0.0f);
     fase = 0.0;
     escreve = 0;
@@ -643,7 +727,12 @@ void DelayReverso::ajusta (float tempoMs, float repeticoes, float mistura, float
 void DelayReverso::processa (float* esq, float* dir, int numAmostras)
 {
     if (dormir)
+    {
+        arruma();
         return;
+    }
+    limpo = false;
+    limpaAte = 0;
     const int canais = dir != nullptr ? 2 : 1;
     float* io[2] { esq, dir };
     for (int i = 0; i < numAmostras; ++i)

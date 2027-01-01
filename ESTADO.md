@@ -4,16 +4,50 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
-## Onde está (31/12/2026)
+## Onde está (1/1/2027)
 
-- **1.27 por lançar** (só quando ele disser): o Arpejador toca os 46 sons do Synth, com doze arpejos prontos; 38 sons prontos no Octaver, Phaser, Univibe, Chorus, Tremolo e Reverb; Toque e Crescer no Synth. Por ouvir por ele.
-  Pedido dele a 31/12, por esta ordem: Phaser e Univibe, Octaver, Synth, Chorus/Reverb/Tremolo (feitos); falta o vídeo e as imagens do site.
+- **1.27 por lançar** (só quando ele disser; com as correções da volta a fundo, ver a secção a seguir): o Arpejador toca os 46 sons do Synth, com doze arpejos prontos; 38 sons prontos no Octaver, Phaser, Univibe, Chorus, Tremolo e Reverb; Toque e Crescer no Synth. Por ouvir por ele.
+  Pedido dele a 31/12, por esta ordem: Phaser e Univibe, Octaver, Synth, Chorus/Reverb/Tremolo (feitos). O vídeo e as imagens do site da 1.27 estão feitos (`df379f9`), à espera do lançamento.
 - **1.26 lançada** a 31/12/2026 (Windows, Mac e site): **Synth polifónico** (rede própria, `treino/ouvido`; adapta-se ao processador),
   Volume estável do Auto-wah, Synth nos graves abafados,
   Slicer (seis sons, Filtro, Balanço, Volume estável), Volume estável do Outboard e do Compressor, a Automática desce também com as falhas, aviso de CPU alto, o peso de cada parte no menu do DSP, escolha da Qualidade (Automática a Máxima, nas Opções e no medidor do DSP) e motor NAM sem AVX2 8 a 9 % mais leve.
 - **HS1 (sem AVX2)**: com a 1.24 marcava 76 % de DSP, já em poupança (NAM no amp e no outboard, Octaver, EQ, Delay). À espera do número com a 1.26 (o menu do DSP mostra cada parte),
   do bloco da placa e de saber se há estalos. Dividir por núcleos ficou de fora (docs/dsp/12). O caminho leve para ele: Qualidade Média ou Baixa.
 - Por ouvir por ele: os 46 sons do Synth polifónico (mandados a 30/12; os oito primeiros «não estão mal», pediu mais e melhores); se o Synth antigo se cala nas palhetadas abafadas (sem nota 12 % do tempo, antes 5,5 %).
+
+## Volta a fundo de 31/12/2026 e correções de 1/1/2027 (no `main`, dentro da 1.27; por lançar)
+
+Pedido dele: «dá uma volta a fundo e vê o que pode ser melhorado, tudo do bom e do melhor», e depois «Continua.» (escrito antes de ler a
+lista: tomou-se como ordem para não parar, e corrigiu-se pela ordem proposta, sem lançar). Mediu-se com um teste de esforço (os 394
+parâmetros ao acaso, blocos de 1 a 512, 22 a 192 kHz, com ASan e UBSan), estados guardados estragados, cada pedal a 44,1/48/96 kHz e as
+gravações dele. O pormenor está no LEIA-ME («Novidades da v1.27»).
+
+**Corrigido** (cada um com teste):
+1. Synth: a corda dedilhada lia fora da memória nas notas abaixo de 30 Hz («Baixo de dedos» na oitava de baixo). **Estava na 1.26 lançada.**
+2. Arpejador: arranca ao primeiro acorde («Ataques» › «Ao 1.º acorde», de origem e nos arpejos prontos; os sons guardados com «3 ataques» ficam).
+3. Synth: botão Nível; um Synth novo entra 6 dB acima, os guardados ficam a -6 dB (iguais ao bit). **Por ouvir por ele**: se 0 dB é o sítio certo
+   com os amps dele (medido com os dois modelos de exemplo: pads e leads a 2 a 4 dB da guitarra, dedilhados ao volume dela, o Baixo de dedos 2 dB acima).
+4. O mesmo som a qualquer taxa: cordas dedilhadas do Synth e Mola do Reverb (a 48 kHz nada muda; a 44,1 kHz a Mola fica como estava).
+5. Delay e Reverb limpam-se calados: ligar custa 28 e 26 µs (eram 211 e 101).
+6. Arpejador sem reservas de memória no áudio.
+7. Ecrã: «DAW» e «MIDI:» em maiúsculas; «4 comp.» no Phaser em português.
+8. **Os testes já não mexem nos Documentos de quem os corre** (achado pelo caminho): a bateria deixava a Qualidade dos modelos em «Baixa» no
+   PC onde corria. Se o programa dele estiver em «Baixa» sem ele ter escolhido, foi disto: pôr em Automática nas Opções.
+
+**Por decidir por ele** (são de gosto, não se mexeu): os painéis de ecrã inteiro (ajustes do amp, opções do afinador, MIDI para fora) têm o
+aspeto antigo, e o pedal de expressão está dentro das opções do afinador. (Decidir junto com a interface nova, ver a secção a seguir.)
+
+**Para ser do melhor** (não são defeitos): o Synth responde em 31 ms nos acordes e 46 a 57 ms nas notas soltas (90 %: até 82 ms; alvo ~25 ms:
+janela mais curta na rede, ou arrancar a nota com o detetor de uma nota e a rede confirmar); aliasing do Overdrive (nota pura de 1245 Hz,
+Drive no máximo): Leve -36 dB; Normal -60 (Metal), -68 (Laranja) e -79 ou melhor nas outras; Alta -71 (Metal), -92 ou melhor nas outras;
+Máxima -93 ou melhor; Auto-wah ligado de origem sobe 7 dB (o Volume estável só vem nos sons prontos); os sons do Synth não estão todos ao
+mesmo volume entre si (os dedilhados 3 dB acima dos pads, o Baixo de dedos 6).
+
+**O que está de primeira (medido):** atraso de 0,15 ms sem amp e 0,5 ms com amp, nenhum pedal acrescenta; 0 sons inválidos e nada preso em 50
+min de esforço; 6000 estados estragados carregados sem um erro; mexer em qualquer parâmetro a meio de tocar não pesa; nada perde mais de 3 dB em mono.
+
+**Site da 1.27**: o commit `df379f9` (textos, imagens e vídeo) foi desfeito neste ramo para as correções chegarem ao `main` sem publicar o site.
+Repõe-se num pedido à parte (desfazendo `85165ce`), a juntar só depois de os ficheiros da 1.27 estarem em /download/.
 
 ## Interface nova: em conversa num simulador (31/12/2026; nada no programa ainda)
 

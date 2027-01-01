@@ -137,6 +137,9 @@ namespace fx
 
         void prepare (double sampleRate, int maxBloco);
         void reset();
+        // (v1.27) O mesmo que o reset, uma peça por chamada, para ir limpando enquanto o reverb não soa: ligá-lo deixa de custar um
+        // bloco pesado (limpava tudo de uma vez, 0,1 ms a 48 kHz e 1 ms a 192 kHz). true quando ficou limpo; um reset() a meio recomeça.
+        bool limpaAosPoucos();
         // Só o som do reverb (wet): inR e outR podem ser nullptr (mono).
         void process (const float* inL, const float* inR, float* outL, float* outR, int numSamples, const Ajustes&);
 
@@ -175,6 +178,7 @@ namespace fx
         };
 
         void limpa();
+        bool limpaPasso (int& passo);   // uma peça de cada vez; false quando já não há mais
         void aplicaModo (int modo, bool limpar);
         void coeficientes (float t60);
         void misturaHold (float h);
@@ -209,19 +213,26 @@ namespace fx
         struct Mola
         {
             static constexpr int numPassaTudo = 64;
+            // (v1.27) Cada passa-tudo atrasa 'molaK' amostras (1 até 48 kHz, 2 a 88/96, 4 a 176/192): a dispersão fica a mesma em Hz.
+            // Com uma só amostra, a 96 kHz a mola tinha metade da dispersão, uma oitava acima.
+            static constexpr int maxK = 4;
             LinhaReverb linha;
-            std::array<float, numPassaTudo> apX {}, apY {};
+            std::array<float, numPassaTudo * maxK> apX {}, apY {};
+            int fase = 0;
             float viagem = 1000.0f;      // amostras
             float lp = 0.0f, ruido = 0.0f;
             juce::uint32 semente = 1;
-            void limpa() { linha.reset(); apX.fill (0.0f); apY.fill (0.0f); lp = 0.0f; ruido = 0.0f; }
+            void limpa() { linha.reset(); apX.fill (0.0f); apY.fill (0.0f); fase = 0; lp = 0.0f; ruido = 0.0f; }
         };
         std::array<Mola, 2> molas;
         float molaA = -0.6f, molaG = 0.9f, molaB = 0.3f, molaGEf = 0.9f, molaBEf = 0.3f, molaExc = 1.0f, molaKRuido = 0.0f;
+        int molaK = 1;
         float tensaoFeita = -1.0f, molaT60 = -1.0f;
 
         double rate = 48000.0;
         bool ativo = false;
+        int passoDaLimpeza = 0;   // (v1.27) onde vai o limpaAosPoucos
+        bool jaLimpo = false;     // (v1.27) nada soou desde a última limpeza: o primeiro bloco não precisa de limpar outra vez
         juce::SmoothedValue<float> entrada, hold;
         float t60Atual = -1.0f;
         float holdFeito = -1.0f;                // o valor do hold com que os coeficientes foram feitos

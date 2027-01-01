@@ -238,4 +238,66 @@ static void testaArp (double sr, int bloco)
         const bool classico = p.somDoArpejo() == -1 && (int) p.params.getRawParameterValue ("arp_wave")->load() == 3 && painel.getKnobIds().contains ("arp_wave");
         verifica (deOrigem && kalimba && semOnda && classico, "arpeggiator (v1.27): o som escolhe-se num menu por famílias, com os clássicos à parte");
     }
+    // 6. (v1.27) «Ao 1.º acorde»: a tempo livre o arpejo ficava calado, à espera de três palhetadas a tempo. Arranca ao primeiro acorde, a
+    // 120, encosta-se a cada palhetada e passa ao andamento de quem toca quando ouve três a tempo. Com «3 ataques» fica como era.
+    {
+        struct Fim { int notas = 0; double primeira = -1.0, bpm = 0.0; };
+        auto toca = [&] (const std::vector<double>& rasgados, int ataques, double dura)
+        {
+            // (cada rasgado abafa o anterior e morre depressa, como na guitarra a marcar o tempo: as cordas não se somam)
+            std::vector<float> x ((size_t) (dura * sr), 0.0f);
+            for (size_t r = 0; r < rasgados.size(); ++r)
+            {
+                std::vector<float> y (x.size(), 0.0f);
+                for (int k = 0; k < 5; ++k)
+                    corda (y, rasgados[r] + 0.004 * k, midi (std::array<int, 5> { 45, 52, 57, 60, 64 }[(size_t) k]), 0.1);
+                const size_t fim = r + 1 < rasgados.size() ? (size_t) (rasgados[r + 1] * sr) : x.size();
+                for (size_t i = 0; i < x.size(); ++i)
+                    if (i < fim && (double) i >= rasgados[r] * sr)
+                        x[i] += y[i] * juce::jmin (1.0f, (float) (fim - i) / (float) (0.01 * sr)) * (float) std::exp (-3.0 * ((double) i / sr - rasgados[r]));
+            }
+            A a;
+            a.prepare (sr, 64);
+            A::Settings s;
+            s.enabled = true;
+            s.comoTocado = true;
+            s.seguir = true;
+            s.attacksNeeded = ataques;
+            std::vector<float> y (64);
+            Fim f;
+            for (size_t i = 0; i + 64 <= x.size(); i += 64)
+            {
+                juce::MidiBuffer m;
+                std::fill (y.begin(), y.end(), 0.0f);
+                a.process (x.data() + i, y.data(), 64, m, s);
+                for (const auto meta : m)
+                    if (meta.getMessage().isNoteOn())
+                    {
+                        if (f.notas++ == 0)
+                            f.primeira = (double) ((int) i + meta.samplePosition) / sr;
+                    }
+            }
+            f.bpm = a.getStatus().bpm;
+            return f;
+        };
+        const auto um = toca ({ 0.2 }, 1, 3.0), umAntigo = toca ({ 0.2 }, 3, 3.0);
+        const auto soltos = toca ({ 0.2, 2.6, 5.0, 7.4 }, 1, 9.5), soltosAntigo = toca ({ 0.2, 2.6, 5.0, 7.4 }, 3, 9.5);
+        const auto a90 = toca ({ 0.2, 0.2 + 2.0 / 3.0, 0.2 + 4.0 / 3.0, 2.2, 2.2 + 2.0 / 3.0 }, 1, 4.5);
+        std::vector<double> juntas;
+        for (int k = 0; k < 20; ++k)
+            juntas.push_back (0.2 + 0.2 * k);
+        const auto depressa = toca (juntas, 1, 4.5);
+        std::printf ("      Arpeggiator ao 1.º acorde: um rasgado dá %d notas (a 1.ª %.0f ms depois; com «3 ataques» %d); acordes soltos %d notas a %.0f BPM (com «3 ataques» %d);\n"
+                     "      três rasgados a 90 BPM: fica a %.1f; palhetadas de 0,2 em 0,2 s: %d notas\n",
+                     um.notas, 1000.0 * (um.primeira - 0.2), umAntigo.notas, soltos.notas, soltos.bpm, soltosAntigo.notas, a90.bpm, depressa.notas);
+        verifica (um.notas >= 4 && um.primeira - 0.2 < 0.7 && soltos.notas >= 25 && std::abs (soltos.bpm - 120.0) < 1.0, "arpeggiator (v1.27): ao 1.º acorde, arranca logo e toca a tempo livre");
+        verifica (umAntigo.notas == 0 && soltosAntigo.notas == 0, "arpeggiator (v1.27): com «3 ataques» continua a esperar pelas palhetadas a tempo (os sons guardados ficam como eram)");
+        verifica (std::abs (a90.bpm - 90.0) < 4.0 && depressa.notas >= 8, "arpeggiator (v1.27): três palhetadas a tempo dão o andamento de quem toca, e a tocar depressa o arpejo não se cala");
+        BactoneProcessor p;
+        const bool deOrigem = (int) p.params.getRawParameterValue ("arp_attacks")->load() == 7;
+        p.params.getParameter ("arp_attacks")->setValueNotifyingHost (p.params.getParameter ("arp_attacks")->convertTo0to1 (1.0f));
+        p.aplicaSomArp (0);
+        verifica (deOrigem && (int) p.params.getRawParameterValue ("arp_attacks")->load() == 7 && p.somArpAgora() == 0,
+                  "arpeggiator (v1.27): de origem e nos arpejos prontos arranca ao 1.º acorde");
+    }
 }
