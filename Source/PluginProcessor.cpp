@@ -1085,6 +1085,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (knob ("synth_espaco", juce::String::fromUTF8 ("Sintetizador Espaço").toRawUTF8(), 5.0f));
     layout.add (knob ("synth_toque", "Sintetizador Toque", 5.0f));     // v1.27
     layout.add (knob ("synth_cresce", "Sintetizador Crescer", 0.0f));
+    // (v1.27) O Nível do polifónico. Medido com as gravações do utilizador e um amp: sozinho ficava 8 a 11 dB abaixo da guitarra (5 a 6
+    // nos dedilhados). A 0 dB soa 6 dB acima da 1.26; de origem fica a -6, que é o volume da 1.26, para os sons guardados não mudarem.
+    // Um Synth novo entra a 0 (synthNovoAoNivel).
+    layout.add (ranged ("synth_nivel", juce::String::fromUTF8 ("Sintetizador Nível").toRawUTF8(), { -12.0f, 12.0f, 0.1f }, -6.0f, "dB"));
     layout.add (choice ("synth_oitava", "Sintetizador Oitava", synthOitavaNames, 1));
     layout.add (toggle ("synth_polos", "Sintetizador 24 dB", false));
     // v1.25: a Sustentação, o Sub e a Queda do filtro (a zero, o som de sempre).
@@ -1384,6 +1388,8 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     arpSeco.setCurrentAndTargetValue (1.0f);
     arpMolhado.setCurrentAndTargetValue (1.0f);
     synthMix.reset (sampleRate, 0.05);
+    synthNivel.reset (sampleRate, 0.05);
+    synthNivel.setCurrentAndTargetValue (1.0f);
     synthTroca.reset (sampleRate, 0.01);
     synthTroca.setCurrentAndTargetValue (1.0f);
     synthPosSoa = odPilhaSoa = -1;
@@ -4432,6 +4438,15 @@ void BactoneProcessor::aplicaSomPoli (int indice)
     for (const auto& [id, v] : botoesDoPoli)
         poe (id, v);
 }
+void BactoneProcessor::synthNovoAoNivel()
+{
+    if (auto* p = params.getParameter ("synth_nivel"))
+    {
+        p->beginChangeGesture();
+        p->setValueNotifyingHost (p->convertTo0to1 (0.0f));
+        p->endChangeGesture();
+    }
+}
 int BactoneProcessor::somPoliAgora() const
 {
     // (o som escolhido fica à vista mesmo com os botões mexidos: são dele)
@@ -5082,7 +5097,10 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     if (std::exchange (synthEraNovo, synthNovo) != synthNovo || ! synthWasActive)
     {
         if (synthActive && synthNovo)
+        {
             synthPoli.reset();
+            synthNivel.setCurrentAndTargetValue (dbGain (rawParam ("synth_nivel")->load() + 6.0f));
+        }
         else if (synthActive)
             guitarSynth.reset();
     }
@@ -5104,10 +5122,11 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         float* e = synthOut.getWritePointer (0);
         float* d = synthOut.getWritePointer (1);
         synthPoli.process (arpInput.getReadPointer (0), e, d, numSamples, s);
+        synthNivel.setTargetValue (dbGain (rawParam ("synth_nivel")->load() + 6.0f));   // (-6 dB, o de origem, dá 1: o volume da 1.26)
         for (int i = 0; i < numSamples; ++i)
         {
-            const float meio = 0.5f * (e[i] + d[i]);
-            d[i] = 0.5f * (e[i] - d[i]);
+            const float g = synthNivel.getNextValue(), meio = 0.5f * (e[i] + d[i]) * g;
+            d[i] = 0.5f * (e[i] - d[i]) * g;
             e[i] = meio;
         }
         synthMix.setTargetValue (juce::jlimit (0.0f, 1.0f, pSynthMix->load() * 0.01f));

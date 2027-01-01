@@ -6309,6 +6309,7 @@ namespace
                                                                         { "synth_filter", "Filtro" }, { "synth_env", "Envelope" }, { "synth_sustain", "Sustentação" },
                                                                         { "synth_wave", "Onda" }, { "synth_pos", "Posição" }, { "synth_reso", "Ressonância" },
                                                                         { "synth_attack", "Ataque" }, { "synth_larga", "Largada" }, { "synth_oitava", "Oitava" }, { "synth_toque", "Toque" }, { "synth_cresce", "Crescer" },
+                                                                        { "synth_nivel", "Nível" },
                                                                         { "synth_queda", "Queda" }, { "synth_sub", "Sub" },
                                                                         { "synth_detune", "Desafinação" }, { "synth_polos", "24 dB" }, { "synth_novo", "Polifónico" } } };
     else if (key == "ARPEJO")       e = { "arp_on", { { "arp_division", "Divisão" }, { "arp_oitavas", "Oitavas" },   // (v1.25: a 1.ª página são os quatro primeiros)
@@ -6717,6 +6718,7 @@ void PainelPropriedades::mostra (const juce::String& novo)
                 if (pid == "synth_novo" && proc.somPoliAgora() < 0)   // (v1.26) entra já com um som pronto
                 {
                     proc.aplicaSomPoli ((int) proc.params.getRawParameterValue ("synth_som")->load());
+                    proc.synthNovoAoNivel();   // (v1.27) e ao volume da guitarra
                     return;
                 }
                 if (auto* q = proc.params.getParameter (pid))
@@ -7316,7 +7318,7 @@ std::vector<AmpKnob*> PainelPropriedades::getKnobs() const
 bool PainelPropriedades::synthMostra (const juce::String& pid) const
 {
     // Os botões que cada motor do Synth usa.
-    static const juce::StringArray soDoNovo { "synth_brilho", "synth_espaco", "synth_larga", "synth_oitava", "synth_toque", "synth_cresce" },
+    static const juce::StringArray soDoNovo { "synth_brilho", "synth_espaco", "synth_larga", "synth_oitava", "synth_toque", "synth_cresce", "synth_nivel" },
                                    soDoAntigo { "synth_filter", "synth_env", "synth_wave", "synth_reso", "synth_queda", "synth_sub", "synth_detune", "synth_polos" };
     return ! (proc.params.getRawParameterValue ("synth_novo")->load() > 0.5f ? soDoAntigo : soDoNovo).contains (pid);
 }
@@ -10862,7 +10864,10 @@ bool StageView::poePedal (const juce::String& id)
     if (id == "ARPEJO" && proc.arpDeOrigem())
         proc.aplicaSomArp (0);
     if (id == "SINTETIZADOR" && proc.synthDeOrigem())
+    {
         proc.aplicaSomPoli (0);   // (v1.26) entra no polifónico, no Vapor
+        proc.synthNovoAoNivel();  // (v1.27) ao volume da guitarra pelo amp
+    }
     if (id == "SLICER" && proc.slicerDeOrigem())
         proc.aplicaSomSlicer (0);
     if (id != "REVERB" && proc.pedalDeOrigem (id))   // (v1.27)

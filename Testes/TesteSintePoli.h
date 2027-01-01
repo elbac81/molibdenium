@@ -81,6 +81,7 @@ static void testaSintePoli (double sr, int bloco)
         for (int a = 0; a < 3; ++a)
             for (int c = 0; c < 4; ++c)
                 corda (x, notas[a][c], 0.1 + 1.2 * a + 0.01 * c, 1.15);
+        float nivelDoTeste = -100.0f;   // (v1.27) o Nível, quando o teste o põe
         auto corre = [&] (int som, float mistura, int b)
         {
             BactoneProcessor p;
@@ -89,6 +90,8 @@ static void testaSintePoli (double sr, int bloco)
             if (som >= 0)
             {
                 p.aplicaSomPoli (som);
+                if (nivelDoTeste > -99.0f)
+                    liga (p, "synth_nivel", nivelDoTeste);
                 liga (p, "synth_mix", mistura);
                 liga (p, "synth_on", 1.0f);
             }
@@ -279,6 +282,83 @@ static void testaSintePoli (double sr, int bloco)
                          hz, 10.0 * std::log10 (energia / n + 1.0e-12), (int) validos);
             verifica (validos && baixo >= 0 && std::abs (hz / 20.6 - 1.0) < 0.03 && energia / n > 1.0e-5,
                       "synth (v1.27): as cordas dedilhadas nas notas muito graves dão a nota certa (antes liam fora da linha)");
+        }
+        // (v1.27) O Nível. De origem (-6 dB) o polifónico soa como na 1.26, amostra a amostra; a 0 dB, 6 dB acima. Um Synth novo (posto
+        // na fila, ou o «Polifónico» ligado na gaveta) entra a 0 dB; um estado guardado sem o Nível (os da 1.26) fica a -6.
+        {
+            const auto deOrigem = corre (0, 100.0f, bloco);
+            nivelDoTeste = -6.0f;
+            const auto menos6 = corre (0, 100.0f, bloco);
+            nivelDoTeste = 0.0f;
+            const auto zero = corre (0, 100.0f, bloco);
+            nivelDoTeste = -12.0f;   // (abaixo do limitador do fim da cadeia, os 6 dB medem-se certos)
+            const auto menos12 = corre (0, 100.0f, bloco);
+            nivelDoTeste = -100.0f;
+            bool igual = true;
+            for (int i = 0; i < deOrigem.getNumSamples(); ++i)
+                igual = igual && deOrigem.getSample (0, i) == menos6.getSample (0, i) && deOrigem.getSample (1, i) == menos6.getSample (1, i);
+            const double sobe = sintetica::volumeK (zero, 0, sr) - sintetica::volumeK (menos6, 0, sr);
+            const double seis = sintetica::volumeK (menos6, 0, sr) - sintetica::volumeK (menos12, 0, sr);
+            auto nivel = [] (BactoneProcessor& q) { return q.params.getRawParameterValue ("synth_nivel")->load(); };
+            auto novo = [] (BactoneProcessor& q) { return q.params.getRawParameterValue ("synth_novo")->load() > 0.5f; };
+            BactoneProcessor p;
+            p.prepareToPlay (sr, bloco);
+            const bool origem = std::abs (nivel (p) + 6.0f) < 0.01f;
+            auto editor = abreEditor (p);
+            auto* palco = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+            for (const auto& outro : p.getNaFila (p.filaDe ("SINTETIZADOR")))
+                if (p.estaNaFila (outro))
+                    palco->removePedal (outro);
+            const bool entrou = palco->poePedal ("SINTETIZADOR") && novo (p) && std::abs (nivel (p)) < 0.01f;
+            // o antigo, e o «Polifónico» ligado na gaveta
+            liga (p, "synth_novo", 0.0f);
+            liga (p, "synth_nivel", -6.0f);
+            palco->abrePropriedades ("SINTETIZADOR");
+            auto& painel = palco->getPainelPropriedades();
+            painel.refresh ({}, {});
+            bool pilula = false;
+            for (auto* c : painel.getChildren())
+                if (auto* b = dynamic_cast<stage::PilulaTexto*> (c); b != nullptr && b->getComponentID() == "synth_novo" && b->onClick != nullptr)
+                {
+                    b->onClick();
+                    pilula = novo (p) && std::abs (nivel (p)) < 0.01f;
+                    break;
+                }
+            // um estado como os da 1.26: sem o Nível
+            liga (p, "synth_nivel", 3.0f);
+            juce::MemoryBlock estado;
+            p.getStateInformation (estado);
+            auto xml = juce::AudioProcessor::getXmlFromBinary (estado.getData(), (int) estado.getSize());
+            int tirados = 0;
+            std::function<void (juce::XmlElement&)> tira = [&] (juce::XmlElement& e)
+            {
+                for (auto* f = e.getFirstChildElement(); f != nullptr;)
+                {
+                    auto* seguinte = f->getNextElement();
+                    if (f->getStringAttribute ("id") == "synth_nivel")
+                    {
+                        e.removeChildElement (f, true);
+                        ++tirados;
+                    }
+                    else
+                        tira (*f);
+                    f = seguinte;
+                }
+            };
+            bool antigo = false;
+            if (xml != nullptr)
+            {
+                tira (*xml);
+                juce::MemoryBlock semNivel;
+                juce::AudioProcessor::copyXmlToBinary (*xml, semNivel);
+                BactoneProcessor q;
+                q.setStateInformation (semNivel.getData(), (int) semNivel.getSize());
+                antigo = tirados == 1 && novo (q) && std::abs (nivel (q) + 6.0f) < 0.01f;
+            }
+            std::printf ("      Synth, Nível: de origem igual ao bit %d; de -12 para -6 dB sobe %.2f dB e de -6 para 0 dB %.2f (o limitador segura os picos); Synth novo a 0 dB %d, pela pílula %d; estado sem o Nível fica a -6 dB %d\n",
+                         (int) igual, seis, sobe, (int) entrou, (int) pilula, (int) antigo);
+            verifica (origem && igual && std::abs (seis - 6.0) < 0.1 && sobe > 5.0 && sobe < 6.1, "synth (v1.27): o Nível a -6 dB (de origem) é o volume da 1.26, e a 0 dB fica 6 dB acima");
+            verifica (entrou && pilula && antigo, "synth (v1.27): um Synth novo entra a 0 dB e um som guardado sem o Nível fica como era");
         }
         // (v1.27) O mesmo som a qualquer taxa da placa. As constantes «por amostra» davam às cordas dedilhadas +4 a +10 dB nos agudos a
         // 96 kHz. As mesmas notas, tocadas à mão a 48 e a 96 kHz: os agudos (três oitavas, de 1 a 8 kHz) ficam a menos de 3,5 dB.

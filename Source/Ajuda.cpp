@@ -491,6 +491,7 @@ namespace
             { "synth_novo", { "O sintetizador polifónico: ouve cada corda e toca acordes inteiros. Desligado, o de antes, de uma nota só.",
                               "The polyphonic synth: it hears every string and plays full chords. Off, the earlier one-note synth." } },
             { "synth_toque", { "Quanto a força da palhetada muda o som. A meio, o do som escolhido; a 0, sempre igual; a 10, um toque leve fica escuro e um forte abre-se todo.", "How much your picking strength changes the sound. In the middle, as the sound was made; at 0, always the same; at 10, soft picks stay dark and hard ones open right up." } },
+            { "synth_nivel", { "O volume do Synth polifónico. A 0 dB fica ao volume da guitarra pelo amp. Os sons guardados antes da 1.27 ficam a -6 dB, que era como soavam: sobe-o se quiseres o Synth mais à frente.", "The volume of the polyphonic Synth. At 0 dB it sits at the level of the guitar through the amp. Sounds saved before 1.27 stay at -6 dB, which is how they sounded: turn it up if you want the Synth further forward." } },
             { "synth_cresce", { "O som abre-se e ganha vibrato enquanto a nota dura. A 0, fica como começou.", "The sound opens up and gains vibrato while the note lasts. At 0, it stays as it started." } },
             { "synth_som", { "O som do sintetizador polifónico.", "The polyphonic synth's sound." } },
             { "synth_brilho", { "Abre ou fecha o filtro do som. A 5, como ele vem.", "Opens or closes the sound's filter. At 5, as it comes." } },

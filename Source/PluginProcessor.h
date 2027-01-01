@@ -234,6 +234,9 @@ public:
     // (v1.26) Os do Synth polifónico (SintePoli.h).
     static const juce::StringArray sonsPoliNomes, synthOitavaNames;
     void aplicaSomPoli (int indice);
+    // (v1.27) Um Synth polifónico novo (posto na fila, ou o «Polifónico» ligado à mão) entra ao volume da guitarra pelo amp: o Nível a 0 dB.
+    // Os sons guardados ficam no Nível com que foram feitos (-6 dB, o de origem: o volume da 1.26).
+    void synthNovoAoNivel();
     int somPoliAgora() const;
     // (v1.25) Os do Synth.
     static const std::vector<SomWah>& sonsSynth();
@@ -854,6 +857,7 @@ private:
     fx::Bypass synthBypass;
     juce::AudioBuffer<float> synthOut;
     juce::SmoothedValue<float> synthMix;
+    juce::SmoothedValue<float> synthNivel;   // (v1.27) o Nível do Synth polifónico (1 = o volume da 1.26)
     // (v1.03) As trocas que se faziam de um salto: o synth sai antes de mudar de sítio, a mistura do chorus
     // desliza, a coluna de cada canal entra e sai em 20 ms (-1 = ainda não soou: começa onde estiver), e o segundo
     // andar do Overdrive entra com o salto do atraso tapado.

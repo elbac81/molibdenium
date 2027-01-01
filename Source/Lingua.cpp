@@ -929,7 +929,7 @@ namespace
         { "Arpejo Passo 15", "Arpeggiator Step 15" },
         { "Arpejo Passo 16", "Arpeggiator Step 16" },
         { "Arpejo Duração", "Arpeggiator Length" }, { "Arpejo Som", "Arpeggiator Sound" }, { "Arpejo Som do Synth", "Arpeggiator Synth Sound" },
-        { "Phaser Volume estável", "Phaser Steady volume" }, { "Sintetizador Toque", "Synth Touch" }, { "Sintetizador Crescer", "Synth Bloom" }, { "Univibe Volume estável", "Univibe Steady volume" }, { "Arpejo Tom", "Arpeggiator Tone" },
+        { "Phaser Volume estável", "Phaser Steady volume" }, { "Sintetizador Toque", "Synth Touch" }, { "Sintetizador Nível", "Synth Level" }, { "Sintetizador Crescer", "Synth Bloom" }, { "Univibe Volume estável", "Univibe Steady volume" }, { "Arpejo Tom", "Arpeggiator Tone" },
         // v0.34
         { "Flanger", "Flanger" }, { "Flanger Velocidade", "Flanger Rate" }, { "Flanger Atraso", "Flanger Delay" },
         { "Flanger Profundidade", "Flanger Depth" }, { "Flanger Realimentação", "Flanger Feedback" },
