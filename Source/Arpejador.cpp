@@ -483,6 +483,7 @@ Chord ChordDetector::nomeia()
 
 void Arpeggiator::prepare (double sampleRate, int)
 {
+    chordTypes();   // (a tabela dos acordes fica feita antes de haver som: da primeira vez reserva memória, 55 vezes)
     rate = sampleRate;
     onsets.prepare (sampleRate);
     detector.prepare (sampleRate);
