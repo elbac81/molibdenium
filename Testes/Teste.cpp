@@ -1319,6 +1319,7 @@ namespace
 #include "TesteProntos.h"
 #include "TesteAcordar.h"
 #include "TesteEsforco.h"
+#include "TesteMelhorias.h"
 #include "TesteCustoNam.h"
 #include "TesteNamRapido.h"
 #include "TesteCaptura.h"
@@ -1790,6 +1791,12 @@ int main (int argc, char** argv)
     if (argc >= 2 && juce::String (argv[1]) == "--estados")
     {
         testeEsforco::estados (argc >= 3 ? (unsigned) juce::String (argv[2]).getIntValue() : 1u, argc >= 4 ? juce::String (argv[3]).getIntValue() : 1000);
+        return falhas == 0 ? 0 : 1;
+    }
+    // BactoneTeste --melhorias (v1.28).
+    if (argc >= 2 && juce::String (argv[1]) == "--melhorias")
+    {
+        testaMelhorias (sr, bloco);
         return falhas == 0 ? 0 : 1;
     }
     // BactoneTeste --acordar (v1.27).
@@ -12052,6 +12059,7 @@ int main (int argc, char** argv)
             testaProntos (sr, bloco);
             testaAcordar (sr, bloco);
             testeEsforco::testes();
+            testaMelhorias (sr, bloco);
         }
 
         {
