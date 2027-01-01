@@ -31,7 +31,19 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   de antes fica como está): artifact https://claude.ai/artifact/YMLDCqr46EZijSRphEwSu3, com o código e o resumo em `docs/ui/interface-2026-12/`
   (cópias dos dois artifacts, para a outra conta). 18 achados com provas (código da 1.27 e capturas do `BactoneTeste`) e A Foco, B Pedaleira,
   C Três ecrãs, D Rack. Recomendei: primeiro o que é comum às quatro (a mesma arrumação em todas as gavetas, cada pedal onde soa, botões à vista
-  para o que hoje é segurar, palco novo), a C como estrutura e a A dentro do ecrã Sound. **À espera da escolha dele.**
+  para o que hoje é segurar, palco novo), a C como estrutura e a A dentro do ecrã Sound.
+- **Base escolhida por ele a 31/12: a B · Pedaleira** («Gosto da b, vamos usar como base»): atrás o amp, a coluna e o rack; à frente uma
+  tábua com os pedais, cada um com três botões na cara e o pé para ligar; os patches numa fila de pés. O simulador de trabalho passa a ser
+  https://claude.ai/artifact/3t8nBHk5BUG2Pu2QopchZi (cópia em `docs/ui/interface-2026-12/base/`). Juntei à B: um botão no amp que abre os
+  ajustes sem porta (Input, Tight, noise gate, «Loop before the cabinet», que mexe os pedais do loop na tábua, e «Knobs per channel») e
+  «Outboard gear» escrito como as outras filas.
+- **Três escolhas à espera dele** (interruptores no simulador, com «Copiar escolhas»): caras dos pedais lisas (as da B) ou desenhadas; tocar
+  com música num separador «Play along» (a música no lugar do amp, a tábua onde estava; separadores Rig · Play along · Stage) ou como hoje;
+  patches em fila de pés ou em mosaicos. Continuam em aberto os três amps.
+- **Os 9 pedais desenhados da v0.49 continuam no programa** (`Source/Pedais/*.jpg`, `PedaisDesenho.h`, `PedalDesenhado.*`, compilado e com
+  testes; fora do ecrã desde a v0.67, `pedalDesenhado.setVisible (false)`). A opção «Desenhadas» do simulador usa essa arte e essas posições.
+  A 10/12 ele tinha anotado passá-los a alumínio escuro sem cor: perguntar antes de os pôr no programa. Na análise eu tinha escrito que a B
+  pedia «um desenho por pedal»: corrigido (faltam 8).
 - **Achados no código que não dependem do desenho** (por decidir com ele; nada mexido): o painel que tinha o ganho de entrada, o Tight, «Loop antes
   da coluna» e «Botões por canal» ficou sem entrada no ecrã desde a v0.81; as setas ← →, o Ctrl+S e o Program Change ainda falam com os presets
   e não com os patches; o Looper diz «at the end of the chain» e «after the amp» na mesma gaveta; a letra do atalho de cada pedal (`keyHint`)

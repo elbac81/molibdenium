@@ -151,7 +151,7 @@ TD.analise = el => {
   <header class="an-topo"><div>
     <h2>O ecrã funciona. O que atrapalha é o que ele não mostra.</h2>
     <p class="lead">Li o código da versão 1.27, tirei capturas verdadeiras a todas as gavetas e comparei com mais de vinte modeladores. Há três problemas maiores: a ordem do som no ecrã não é a verdadeira, cada gaveta de pedal arruma-se à sua maneira, e há seis funções que só aparecem a carregar e esperar.</p></div>
-    <div><p class="pede"><b>O que te peço:</b> abre as quatro alternativas, mexe nelas e diz-me qual serve de base. Dá para misturar; no fim digo o que eu juntava. O <a href="https://claude.ai/artifact/SUmQLNYinphtHPprQ3FwvV">teu simulador de antes</a> continua como estava.</p>
+    <div><p class="pede"><b>Base escolhida a 31/12: a B · Pedaleira.</b> O trabalho continua no <a href="https://claude.ai/artifact/3t8nBHk5BUG2Pu2QopchZi">simulador da base</a>; esta página fica como registo da comparação. O <a href="https://claude.ai/artifact/SUmQLNYinphtHPprQ3FwvV">teu simulador de antes</a> continua como estava.</p>
     <nav class="an-ir"><a href="#a"><b>A</b> Foco</a><a href="#b"><b>B</b> Pedaleira</a><a href="#c"><b>C</b> Três ecrãs</a><a href="#d"><b>D</b> Rack</a></nav></div>
   </header>
 
@@ -171,14 +171,15 @@ TD.analise = el => {
   <section class="an-g"><h2><span>Comparar</span>As quatro alternativas e o teu simulador, lado a lado</h2>
     <div class="scroll"><table class="grelha"><thead><tr><th></th><th>O teu<br>simulador</th><th><a href="#a">A<br>Foco</a></th><th><a href="#b">B<br>Pedaleira</a></th><th><a href="#c">C<br>Três ecrãs</a></th><th><a href="#d">D<br>Rack</a></th></tr></thead><tbody>
     ${GRELHA.map(([t, v]) => `<tr><td class="name">${t}</td>${v.map(x => `<td><i class="m m${x}" title="${['Não', 'Em parte', 'Sim'][x]}"></i><span class="so-leitor">${['Não', 'Em parte', 'Sim'][x]}</span></td>`).join('')}</tr>`).join('')}</tbody></table></div>
-    <p class="leg"><i class="m m2"></i>sim <i class="m m1"></i>em parte <i class="m m0"></i>não. O trabalho de passar ao programa é uma estimativa minha, sem medir. O palco novo e os botões à vista para o que hoje é segurar estão nas quatro.</p></section>
+    <p class="leg"><i class="m m2"></i>sim <i class="m m1"></i>em parte <i class="m m0"></i>não. O trabalho de passar ao programa é uma estimativa minha, sem medir. O palco novo e os botões à vista para o que hoje é segurar estão nas quatro.</p>
+    <p class="leg"><b>Correção de 31/12:</b> o programa já guarda nove dos 17 pedais desenhados e o código dos botões vivos (v0.49, fora do ecrã desde a v0.67). A B dá menos trabalho do que esta tabela diz.</p></section>
 
   <section class="an-g an-rec"><h2><span>A minha escolha</span>A C como estrutura; dentro dela, a A para montar o som</h2>
     <ol>
       <li><b>Primeiro, o que serve a qualquer desenho.</b> A mesma arrumação em todas as gavetas (achados 11 a 14), cada pedal onde soa (1), botões à vista para o que hoje é segurar (4) e o palco novo (9). É onde está a maior parte da confusão, e nada disto depende do resto.</li>
       <li><b>A estrutura da C.</b> Três ecrãs pelo que estás a fazer. Resolve o palco e o tocar por cima de uma música, que são os dois sítios onde o ecrã de hoje mais falha, sem te obrigar a largar o desenho que escolheste.</li>
       <li><b>Dentro do ecrã Sound, a A.</b> É o desenho mais usado lá fora e o único em que o Delay e o Arpeggiator cabem à vontade. O Drive e o Master ficam na linha, sempre à mão. O preço é deixares de ver o amp inteiro enquanto mexes num pedal. Se isso te custar, fica o Sound da C tal como está.</li>
-      <li><b>A B fica para depois.</b> É a mais bonita e a que dá mais trabalho: um desenho por pedal. A ideia dos três botões na cara pode entrar mais tarde em qualquer das outras.</li>
+      <li><b>A B fica para depois.</b> É a mais bonita e a que dá mais trabalho: um desenho por pedal (correção de 31/12: nove dos 17 já estão desenhados no programa). A ideia dos três botões na cara pode entrar mais tarde em qualquer das outras.</li>
       <li><b>A D não a punha no ecrã principal.</b> Serve bem a janela pequena do plugin dentro de um programa de gravação, onde se trabalha de rato.</li>
     </ol></section>
 

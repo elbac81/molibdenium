@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tonedraw: a Pedaleira (base da interface)</title>
+<meta name="claude:search" content="Simulador sem som da interface nova do Tonedraw, um modelador de guitarra, no desenho Pedaleira: o amp, a coluna e o rack atrás, e uma tábua com os pedais à frente. Ligam-se e abrem-se pedais, rodam-se botões, trocam-se patches e experimentam-se três escolhas: caras dos pedais lisas ou desenhadas, tocar com música, e patches em fila de pés. Fundo grafite escuro. Também: maquete, protótipo, pedalboard.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Source+Sans+3:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/b.css">
+<link rel="stylesheet" href="css/pedaleira.css">
+</head>
+<body>
+<div class="pg pg-cab">
+  <div class="pg-topo">
+    <h1>Tonedraw · a Pedaleira</h1>
+    <div class="pg-bt">
+      <button id="toca" aria-pressed="false">Simular a tocar</button>
+      <button id="real" aria-pressed="false">Tamanho real</button>
+      <button id="ecra">Ecrã inteiro</button>
+      <button id="repor">Repor</button>
+    </div>
+  </div>
+</div>
+
+<div class="pg pg-esc">
+  <p class="lead">A B ficou como base. Juntei-lhe o que lhe faltava e deixei três escolhas para experimentares aqui; o resto está como viste. Sem som.</p>
+  <section class="esc" aria-label="Por decidir">
+    <div>
+      <h2>Caras dos pedais</h2>
+      <div class="esc-s"><button data-o="caras:lisas">Lisas</button><button data-o="caras:desenhadas">Desenhadas</button></div>
+      <p>As desenhadas são os 9 pedais que o programa ainda guarda desde a v0.49.</p>
+    </div>
+    <div>
+      <h2>Tocar com música</h2>
+      <div class="esc-s"><button data-o="musica:tocar">Play along</button><button data-o="musica:hoje">Como hoje</button></div>
+      <p>No separador «Play along», a música fica no lugar do amp e a tábua não sai do sítio.</p>
+    </div>
+    <div>
+      <h2>Patches</h2>
+      <div class="esc-s"><button data-o="patches:pes">Fila de pés</button><button data-o="patches:mosaicos">Mosaicos</button></div>
+      <p>Na primeira ronda tinhas preferido os mosaicos; na B viste a fila de pés.</p>
+    </div>
+    <div class="esc-c">
+      <button id="copiar">Copiar escolhas</button>
+      <span id="copiado" role="status"></span>
+    </div>
+    <textarea id="texto" hidden readonly rows="4" aria-label="As tuas escolhas"></textarea>
+  </section>
+</div>
+
+<div id="caixa"><div id="escala"><div id="p"></div></div></div>
+
+<div class="pg notas">
+  <section>
+    <h2>O que juntei à B</h2>
+    <ul>
+      <li><b>Ajustes do amp.</b> O botão ao lado da lista de modelos abre o ganho de entrada, o Tight, o noise gate, «Loop before the cabinet» e «Knobs per channel». Hoje não têm porta no ecrã.</li>
+      <li><b>«Loop before the cabinet» vê-se na tábua.</b> Ao ligá-lo, os pedais do loop passam para «Amp loop». O Delay e o Reverb ficam sempre no fim.</li>
+      <li><b>«Outboard gear»</b> escrito como «In front» e «After», como pediste no primeiro simulador.</li>
+      <li><b>Pedais de origem iguais aos do programa:</b> Compressor, Octaver, Overdrive e NAM Pedal em frente.</li>
+    </ul>
+  </section>
+  <section>
+    <h2>O que continua em aberto</h2>
+    <ul>
+      <li><b>Os três amps.</b> Clean, Crunch e Lead têm cada um o seu acabamento, mas ainda não os fechaste.</li>
+      <li><b>As caras desenhadas estão como o programa as guarda</b>, com cor. A 10/12 tinhas anotado passá-las a alumínio escuro, sem cor nem brilho: diz-me se é isso que queres.</li>
+      <li><b>Os oito pedais sem desenho</b> (Auto-wah, NAM Pedal, Param EQ, Phaser, Univibe, Slicer, Synth e Arpeggiator), se escolheres as caras desenhadas.</li>
+      <li><b>As memórias.</b> As setas, o Ctrl+S e o Program Change ainda falam com os presets e não com os patches.</li>
+      <li><b>Os atalhos do teclado</b> continuam sem letra à vista.</li>
+    </ul>
+  </section>
+  <p class="liga">De onde isto vem: <a href="https://claude.ai/artifact/YMLDCqr46EZijSRphEwSu3">a análise e as quatro alternativas</a> e <a href="https://claude.ai/artifact/SUmQLNYinphtHPprQ3FwvV">o primeiro simulador</a>.</p>
+</div>
+
+<script src="js/dados.js"></script>
+<script>window.TD.CHAVE = 'tonedraw-base-1';</script>
+<script src="js/logo.js"></script>
+<script src="js/nucleo.js"></script>
+<script src="js/pecas.js"></script>
+<script src="js/arte.js"></script>
+<script src="js/pedaleira.js"></script>
+<script src="js/pagina.js"></script>
+</body>
+</html>

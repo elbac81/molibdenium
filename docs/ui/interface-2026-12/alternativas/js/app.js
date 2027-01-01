@@ -10,7 +10,7 @@ TD.VISTAS = {
     custa: ['Com um pedal aberto, do amp só ficam à mão o Drive e o Master.', 'A linha aperta com mais de nove pedais.', 'É a que mais mexe nos teus hábitos.'] },
   b: { n: 'Pedaleira', ideia: 'O rig desenhado como num palco: cada pedal com os seus três botões principais na cara.',
     ganha: ['Mexes no essencial de qualquer pedal sem abrir nada.', 'Ligar é no pé do pedal; tocar no corpo abre o resto.', 'Amp, coluna, rack e pedais com o mesmo ar; os patches são uma fila de pés.'],
-    custa: ['Cada pedal passa a precisar de desenho próprio.', 'Os botões da cara são pequenos (36 px).', 'Com tudo ligado há mais cor e mais ruído do que hoje.'] },
+    custa: ['Oito dos 17 pedais ainda precisam de desenho; nove já o têm no programa, desde a v0.49.', 'Os botões da cara são pequenos (36 px).', 'Com tudo ligado há mais cor e mais ruído do que hoje.'] },
   c: { n: 'Três ecrãs', ideia: 'O desenho que escolheste, arrumado pelo que estás a fazer: Sound para montar o som, Play along para tocar por cima de uma música, Stage para o palco.',
     ganha: ['Tocas por cima de uma música sem perder os patches, o canal e os pedais de vista.', 'O palco só tem o que se usa a tocar, com o nome do patch a 74 px.', 'O ecrã de som fica como o teu, com o EQ no sítio certo e um canto para abrir cada pedal.'],
     custa: ['Três ecrãs para aprender em vez de um.', 'A gaveta continua baixa: os pedais com muitos botões ficam cheios.', 'O botão «Live mode» do rodapé passa a separador.'] },
