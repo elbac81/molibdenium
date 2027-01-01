@@ -35,7 +35,7 @@ gravações dele. O pormenor está no LEIA-ME («Novidades da v1.27»).
    PC onde corria. Se o programa dele estiver em «Baixa» sem ele ter escolhido, foi disto: pôr em Automática nas Opções.
 
 **Por decidir por ele** (são de gosto, não se mexeu): os painéis de ecrã inteiro (ajustes do amp, opções do afinador, MIDI para fora) têm o
-aspeto antigo, e o pedal de expressão está dentro das opções do afinador. (Decidir junto com a interface nova, ver a secção a seguir.)
+aspeto antigo, e o pedal de expressão está dentro das opções do afinador. (A interface nova foi abandonada, ver a secção a seguir.)
 
 **Para ser do melhor** (não são defeitos): o Synth responde em 31 ms nos acordes e 46 a 57 ms nas notas soltas (90 %: até 82 ms; alvo ~25 ms:
 janela mais curta na rede, ou arrancar a nota com o detetor de uma nota e a rede confirmar); aliasing do Overdrive (nota pura de 1245 Hz,
@@ -49,7 +49,10 @@ min de esforço; 6000 estados estragados carregados sem um erro; mexer em qualqu
 **Site da 1.27**: o commit `df379f9` (textos, imagens e vídeo) foi desfeito neste ramo para as correções chegarem ao `main` sem publicar o site.
 Repõe-se num pedido à parte (desfazendo `85165ce`), a juntar só depois de os ficheiros da 1.27 estarem em /download/.
 
-## Interface nova: em conversa num simulador (31/12/2026; nada no programa ainda)
+## Interface nova: ABANDONADA a 1/1/2027, o ecrã fica como está
+
+**O utilizador desistiu** («esquece esta merda toda, vai ficar como está»). O ecrã do programa fica o da 1.27: não retomar nem voltar a propor.
+Nada disto chegou ao programa. O que está em baixo e em `docs/ui/interface-2026-12/` é só registo; nada espera resposta dele.
 
 - Pedido dele: decidir primeiro o ecrã num simulador sem som e só depois passar ao programa. Artifact privado (tem o código todo):
   https://claude.ai/artifact/SUmQLNYinphtHPprQ3FwvV
@@ -59,7 +62,7 @@ Repõe-se num pedido à parte (desfazendo `85165ce`), a juntar só depois de os 
 - **Cabeçalho inteiro**: a barra de cima de ponta a ponta, por cima dos medidores, mais escura, com linha por baixo e zonas separadas por traços em vez de caixas.
 - **Painel de baixo (a gaveta)** mais baixo (168 px em vez de 210) e arrumado: botões juntos por função, com um título pequeno por grupo, encostados à esquerda; a altura que sobra é espaço entre as filas.
 - **Fica como está**: o tamanho dos botões da gaveta (todos iguais), os medidores IN e OUT dos lados, a fila dos patches, e **os knobs atuais** (recusou os de bico).
-- **Por fechar: os amps.** Clean, Crunch e Lead terão cada um o seu. No simulador, por ele ver: castanho e creme, preto e dourado, aço e vermelho.
+- **Por fechar: os amps.** Clean, Crunch e Lead terão cada um o seu (ver a 3.ª versão, em baixo).
 - Não passar nada ao programa antes de ele fechar os amps e dizer para avançar.
 - **Análise crítica e quatro alternativas** (pedido dele, 31/12: «dá-me 4 alternativas… análise crítica do flow, do trabalho, dos pedais»; o simulador
   de antes fica como está): artifact https://claude.ai/artifact/YMLDCqr46EZijSRphEwSu3, com o código e o resumo em `docs/ui/interface-2026-12/`
@@ -72,12 +75,12 @@ Repõe-se num pedido à parte (desfazendo `85165ce`), a juntar só depois de os 
   ajustes sem porta (Input, Tight, noise gate, «Loop before the cabinet», que mexe os pedais do loop na tábua, e «Knobs per channel») e
   «Outboard gear» escrito como as outras filas.
 - **Decidido a 1/1/2027**: patches em fila de pés, com o pé ao centro por baixo do nome («quero manter a fila de pés, mas com o botão ao meio»).
-- **Os três amps redesenhados a 1/1/2027** (ele: «o amp está uma merda, todos os 3»): três amps diferentes, um por canal, com materiais a
-  sério e a mesma geometria (botões, canais e placa do modelo no mesmo sítio): Clean castanho e creme, Crunch preto e ouro, Lead aço e
-  vermelho, com as colunas a condizer (1, 2 ou 4 altifalantes pela IR). Maqueta e script em `docs/ui/interface-2026-12/amps/`; as imagens
-  servem ao programa tal como as dos pedais. **À espera do parecer dele.**
-- **Duas escolhas à espera dele** (interruptores no simulador, com «Copiar escolhas»): caras dos pedais lisas (as da B) ou desenhadas; tocar
-  com música num separador «Play along» (a música no lugar do amp, a tábua onde estava; separadores Rig · Play along · Stage) ou como hoje.
+- **Os três amps, 3.ª versão, minimalistas (1/1/2027).** Recusou a mini head («está uma merda, todos os 3») e os de tolex e metal («experimenta
+  mais minimalista. Não quero vermelho no lead pode ser cinza/preto»). Agora: caixa lisa e mate por canal, Clean em osso, Crunch em tabaco,
+  Lead em preto e cinza, com a coluna a condizer. Não voltar a texturas, ferragens nem vermelho. **À espera do parecer dele.**
+- **Decidido a 1/1/2027**: pedais com as caras desenhadas (falta desenhar 8) e a música como hoje (YouTube e Backing tracks por cima do rig).
+- **Amp por fechar** (ele: «ainda não convence mas está melhor»): o simulador compara quatro acabamentos minimalistas, escovado (o metal dos
+  pedais; recomendado), painel, escuro e liso.
 - **Os 9 pedais desenhados da v0.49 continuam no programa** (`Source/Pedais/*.jpg`, `PedaisDesenho.h`, `PedalDesenhado.*`, compilado e com
   testes; fora do ecrã desde a v0.67, `pedalDesenhado.setVisible (false)`). A opção «Desenhadas» do simulador usa essa arte e essas posições.
   A 10/12 ele tinha anotado passá-los a alumínio escuro sem cor: perguntar antes de os pôr no programa. Na análise eu tinha escrito que a B
