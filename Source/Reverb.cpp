@@ -150,6 +150,7 @@ void ReverbAlgoritmico::prepare (double sampleRate, int maxBloco)
     for (size_t m = 0; m < molas.size(); ++m)
     {
         molas[m].viagem = (float) (molaMs[m] * 0.001 * rate);
+        molaK = juce::jlimit (1, Mola::maxK, juce::roundToInt (rate / 48000.0));
         molas[m].linha.prepare ((int) (molas[m].viagem * 1.1f) + 8);
     }
     molaExc = (float) (0.00025 * rate);                                    // ±0,25 ms
@@ -376,7 +377,7 @@ void ReverbAlgoritmico::coeficientesMola (float t60, float tensao)
     // A dispersão: a de cada passa-tudo de 1.ª ordem (a + z^-1) / (1 + a z^-1); com a < 0 os graves
     // atrasam (1 - a) / (1 + a) amostras e os agudos (1 + a) / (1 - a).
     molaA = -(0.45f + 0.3f * juce::jlimit (0.0f, 1.0f, tensao));
-    const double gdGraves = Mola::numPassaTudo * (1.0 - molaA) / (1.0 + molaA);
+    const double gdGraves = molaK * Mola::numPassaTudo * (1.0 - molaA) / (1.0 + molaA);
     const double voltaMedia = 0.5 * (molas[0].viagem + molas[1].viagem) + gdGraves;   // amostras por volta
     molaG = (float) std::pow (10.0, -3.0 * voltaMedia / rate / t60);
     // O passa-baixo do laço (os agudos morrem mais depressa, a mola não passa dos ~5 kHz).
@@ -420,11 +421,13 @@ void ReverbAlgoritmico::processaBloco (const float* inL, const float* inR, float
                 float v = (m == 0 ? xL : xR) + molaGEf * mo.lp;
                 for (int k = 0; k < Mola::numPassaTudo; ++k)
                 {
-                    const float u = molaA * v + mo.apX[(size_t) k] - molaA * mo.apY[(size_t) k];
-                    mo.apX[(size_t) k] = v;
-                    mo.apY[(size_t) k] = u;
+                    const auto j = (size_t) (k * Mola::maxK + mo.fase);
+                    const float u = molaA * v + mo.apX[j] - molaA * mo.apY[j];
+                    mo.apX[j] = v;
+                    mo.apY[j] = u;
                     v = u;
                 }
+                mo.fase = mo.fase + 1 < molaK ? mo.fase + 1 : 0;
                 mo.linha.escreve (limiteSuave (v, 8.0f, 16.0f));
             }
             // Um pouco da outra mola em cada lado (as molas de um tanque soam juntas).

@@ -158,4 +158,42 @@ static void testaAcordar (double sr, int bloco)
         std::printf ("      Delay e Reverb ligados outra vez em silêncio: sai %.2e e %.2e\n", r1, r2);
         verifica (r1 < 1.0e-5f && r2 < 1.0e-5f, "delay e reverb (v1.27): voltar a ligar depois de calados não traz restos do que soou antes");
     }
+    // (v1.27) A Mola a qualquer taxa: os passa-tudo da dispersão atrasavam sempre uma amostra, e a 96 kHz a mola tinha metade da
+    // dispersão, uma oitava acima (o eco mais forte de cada banda chegava 1,6 a 2,7 ms mais cedo do que a 48 kHz). Um estalo, a 48 e a
+    // 96 kHz: na banda dos 600 Hz e na dos 1200, o eco mais forte chega ao mesmo tempo (a menos de 0,8 ms).
+    {
+        auto chegada = [] (double taxa, float banda)
+        {
+            fx::ReverbAlgoritmico r;
+            r.prepare (taxa, 64);
+            fx::ReverbAlgoritmico::Ajustes a;
+            a.modo = fx::ReverbAlgoritmico::modoMola;
+            juce::dsp::IIR::Filter<float> f1, f2;
+            f1.coefficients = f2.coefficients = juce::dsp::IIR::Coefficients<float>::makeBandPass (taxa, banda, 2.0f);
+            std::vector<float> x (64, 0.0f), l (64), d (64);
+            double maior = 0.0, quando = 0.0, env = 0.0;
+            const double k = 1.0 - std::exp (-1.0 / (0.002 * taxa));
+            for (int b = 0; b < (int) (0.35 * taxa / 64.0); ++b)
+            {
+                std::fill (x.begin(), x.end(), 0.0f);
+                if (b == 4)
+                    x[0] = 0.5f;
+                r.process (x.data(), x.data(), l.data(), d.data(), 64, a);
+                for (int i = 0; i < 64; ++i)
+                {
+                    const float y = f2.processSample (f1.processSample (l[(size_t) i]));
+                    env += k * (std::abs ((double) y) - env);
+                    if (env > maior)
+                    {
+                        maior = env;
+                        quando = (double) ((b - 4) * 64 + i) / taxa;
+                    }
+                }
+            }
+            return quando * 1000.0;
+        };
+        const double a6 = chegada (48000.0, 600.0f), b6 = chegada (96000.0, 600.0f), a12 = chegada (48000.0, 1200.0f), b12 = chegada (96000.0, 1200.0f);
+        std::printf ("      Mola: o eco mais forte chega aos %.1f / %.1f ms (600 Hz, a 48 e a 96 kHz) e aos %.1f / %.1f ms (1200 Hz)\n", a6, b6, a12, b12);
+        verifica (std::abs (a6 - b6) < 0.8 && std::abs (a12 - b12) < 0.8, "reverb (v1.27): a Mola tem a mesma dispersão a 48 e a 96 kHz");
+    }
 }
