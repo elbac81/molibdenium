@@ -6,7 +6,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 ## Onde está (1/1/2027)
 
-- **1.28 por lançar** (só quando ele disser; «Avança com tudo o que propuseste», 1/1/2027): o Synth responde mais depressa (rede nova), os sons dele mais perto em volume,
+- **1.28 lançada** a 1/1/2027 (Windows, Mac e site; «Avança com tudo o que propuseste», 1/1/2027): o Synth responde mais depressa (rede nova), os sons dele mais perto em volume,
   Metal e Laranja mais limpos na Normal; e o **Corpo** (correção geral, ele achou o som «fino, um bocadinho anasalado» só com o NAM): de origem a 50 em todos os sons. **Por ouvir por ele**: se 50 é o ponto certo. **Por ouvir por ele**: se o Synth acerta nas notas dele e se o atraso já não se sente. Pormenor no LEIA-ME.
 - **1.27 lançada** a 1/1/2027 (Windows, Mac e site; com as correções da volta a fundo, ver a secção a seguir): o Arpejador toca os 46 sons do Synth, com doze arpejos prontos; 38 sons prontos no Octaver, Phaser, Univibe, Chorus, Tremolo e Reverb; Toque e Crescer no Synth. Por ouvir por ele.
   Pedido dele a 31/12, por esta ordem: Phaser e Univibe, Octaver, Synth, Chorus/Reverb/Tremolo (feitos).

@@ -9,7 +9,7 @@ mandou tirar primeiro o som («Não quero lá isso») e depois a página toda (�
 `distribuir/site/try/`, o botão e a ligação da página inicial, a entrada do sitemap e o gerador `distribuir/try/gerar.py`. Está tudo no
 histórico do git. Ficam no programa de testes as opções que ele usava (`--mapa`, `--faixas`, `--beta`). **Não voltar a propor.**
 
-## Novidades da v1.28 (por lançar)
+## Novidades da v1.28 (lançada a 1/1/2027)
 
 - **Corpo** (`cab_corpo`, `fx::CorpoColuna`; pedido do utilizador: «o som geral parece-me um pouco fino, anasalado», mesmo só com o NAM). Uma correção geral depois da
   coluna, só com um amp a soar: três sinos largos (170 Hz, 1050 Hz e 2,6 kHz), com o volume que se ouve acertado numa gravação dele. De origem a 50 (+3 dB nos 125 a 250 Hz
