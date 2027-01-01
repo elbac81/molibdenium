@@ -30,6 +30,7 @@ namespace synth
             int oitava = 0;             // -1, 0, 1
             float toque = 5.0f;         // 0..10: quanto a força da palhetada muda o som (5: o do som; 0: sempre igual)
             float cresce = 0.0f;        // 0..10: o som abre-se e ganha vibrato enquanto a nota dura
+            bool igual = false;         // (v1.28) os sons todos ao mesmo volume; falso: o de cada um até à v1.27 (os sons guardados)
             int leve = 0;               // 0 tudo; 1 e 2 poupam o processador (menos osciladores por nota e menos vozes), só nas notas que começam
         };
         static int numSons();
