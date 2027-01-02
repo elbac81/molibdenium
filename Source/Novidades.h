@@ -21,7 +21,9 @@ namespace novidades
         static const std::vector<Versao> l {
             { "1.29", {
                 { "Parâmetros simples ou completos: cada pedal tem no canto da gaveta um botão «Completo». Apagado, só se vê o que se mexe a tocar; aceso, vê-se tudo. Em Opções escolhes para todos de uma vez. O som não muda.",
-                  "Simple or full parameters: each pedal has a Full button in the corner of its drawer. Off, you only see what you reach for while playing; on, you see everything. Options sets them all at once. The sound doesn't change." } } },
+                  "Simple or full parameters: each pedal has a Full button in the corner of its drawer. Off, you only see what you reach for while playing; on, you see everything. Options sets them all at once. The sound doesn't change." },
+                { "Coluna com dois microfones: um já não tira os graves ao outro. O som fica tão cheio como o dos dois.",
+                  "Cabinet with two mics: one no longer takes the lows out of the other. The sound stays as full as the two of them." } } },
             { "1.28", {
                 { "Som do amp com mais corpo e menos anasalado, em todos os teus sons e sem mudar o volume. No botão Corpo, na página «Som» da coluna, dás mais ou menos; a 0 fica como era.",
                   "A fuller, less nasal amp sound, in all your sounds and at the same volume. The Body knob, on the cabinet's Sound page, gives you more or less of it; at 0 it is as it was." },

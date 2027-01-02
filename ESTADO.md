@@ -6,7 +6,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 ## Onde está (1/1/2027)
 
-- **1.29 por lançar** (só quando ele disser): parâmetros simples ou completos, um interruptor em cada gaveta e o universal nas Opções (confiou a divisão ao Claude: «aplica da melhor
+- **1.29 por lançar** (mandou lançar e carregou em Stop a 2/1; o lançamento foi cancelado, só quando ele disser outra vez): dois microfones sem perder graves; parâmetros simples ou completos, um interruptor em cada gaveta e o universal nas Opções (confiou a divisão ao Claude: «aplica da melhor
   maneira após uma análise cuidada»). **Por ver por ele**: se falta ou sobra algum botão nos simples. A lista está em `simplesDoPedal` (Palco.cpp).
 - **1.28 lançada** a 1/1/2027 (Windows, Mac e site; «Avança com tudo o que propuseste», 1/1/2027): o Synth responde mais depressa (rede nova), os sons dele mais perto em volume,
   Metal e Laranja mais limpos na Normal; e o **Corpo** (correção geral, ele achou o som «fino, um bocadinho anasalado» só com o NAM): de origem a 50 em todos os sons. **Por ouvir por ele**: se 50 é o ponto certo. **Por ouvir por ele**: se o Synth acerta nas notas dele e se o atraso já não se sente. Pormenor no LEIA-ME.
