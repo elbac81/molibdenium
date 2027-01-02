@@ -2897,6 +2897,9 @@ int main (int argc, char** argv)
                 p.looper.press();
                 toca (0.5);
             }
+            // (v1.30) --param id=valor: um parâmetro à escolha.
+            if (juce::String (argv[a]) == "--param" && a + 1 < argc)
+                liga (p, juce::String (argv[a + 1]).upToFirstOccurrenceOf ("=", false, false).toRawUTF8(), juce::String (argv[a + 1]).fromFirstOccurrenceOf ("=", false, false).getFloatValue());
             if (juce::String (argv[a]) == "--ligados")
             {
                 liga (p, "amp", 1);

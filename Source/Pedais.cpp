@@ -1394,15 +1394,13 @@ void Overdrive::process (float* d, int n, bool on, float drive, float tone, floa
         // O som direto, atrasado como o do pedal.
         std::copy (d + pos, d + pos + k, seco.begin());
         direto (seco.data(), k, voice == captura, quality);
-        dentroNaLeve = quality == 0 && modoNovo (voice);
+        dentroNaLeve = quality == 0 && voice != captura;
         if (voice == captura)
             stageCaptura (d + pos, k, ex.captura);
         else if (circ)
             stageCircuito (d + pos, k, voice, quality);
-        else if (quality > 0)
-            stageQuality (d + pos, k, voice, quality);
         else
-            stageNormal (d + pos, k, voice);
+            stageQuality (d + pos, k, voice, quality);
         if (lastTipoTom != tomDoModo)
             tomAParte (k);
         agudos (k);
@@ -1454,79 +1452,14 @@ void Overdrive::stageCaptura (const float* d, int n, FonteCaptura* c)
     }
 }
 
-// O que o pedal faz (sem a mistura com o som de entrada), à taxa normal (a Qualidade Leve), para "molhado".
-void Overdrive::stageNormal (const float* d, int n, int voice)
-{
-    float* w = molhado.data();
-    const float r = folgaNow;   // a folga da Alimentação nas vozes de curva (1 a 9 V)
-    if (voice == suave)
-    {
-        for (int i = 0; i < n; ++i)
-        {
-            const float x = d[i];
-            hp = hpCoef * (hp + x - hpPrev);   // menos graves antes do corte: o médio à frente
-            hpPrev = x;
-            const float y = curve.process ((double) ((hp + bassNow.getNextValue() * x) * gain.getNextValue() / r), shapeD, shapeAntiderivative) * r;
-            toneState += toneCoef.getNextValue() * (y - toneState);
-            w[i] = toneState * outGain.getNextValue();
-        }
-        return;
-    }
-
-    if (voice == corteDuro)
-    {
-        for (int i = 0; i < n; ++i)
-        {
-            const float x = d[i];
-            hp = hpCoef * (hp + x - hpPrev);
-            hpPrev = x;
-            tight = tightCoef * (tight + x - tightPrev);
-            tightPrev = x;
-            const float u = (hp + bassNow.getNextValue() * x) * gain.getNextValue();
-            lpu += lpCoefNow.getNextValue() * (u - lpu);   // o amplificador
-            float y = diodos.process ((double) lpu);
-            dc = dcCoef * (dc + y - dcPrev);
-            dcPrev = y;
-            saidaLp += saidaCoef * (dc - saidaLp);
-            toneState += toneCoef.getNextValue() * (saidaLp - toneState);
-            w[i] = toneState * outGain.getNextValue();
-        }
-        return;
-    }
-
-    const bool comBossa = voice == medios;
-    for (int i = 0; i < n; ++i)
-    {
-        const float x = d[i];
-        hp = hpCoef * (hp + x - hpPrev);
-        hpPrev = x;
-        tight = tightCoef * (tight + x - tightPrev);   // os graves apertados (só a voz Médios os usa)
-        tightPrev = x;
-        const float cheio = comBossa ? tight : x;
-        float y = curve.process ((double) ((hp + bassNow.getNextValue() * cheio) * gain.getNextValue() / r), asymD, asymAntiderivative) * r;
-        dc = dcCoef * (dc + y - dcPrev);   // sem a parte contínua do corte assimétrico
-        dcPrev = y;
-        y = dc;
-        if (comBossa)
-        {
-            const float o = midB0 * y + midZ1;
-            midZ1 = midB1 * y - midA1 * o + midZ2;
-            midZ2 = midB2 * y - midA2 * o;
-            y = o;
-        }
-        toneState += toneCoef.getNextValue() * (y - toneState);
-        w[i] = toneState * outGain.getNextValue();
-    }
-}
-
-// Com sobreamostragem (2x a 16x; a Normal, a de origem desde a v0.40, é 4x): o mesmo que o
-// stageNormal, em três passos. Os filtros de antes da curva à taxa normal; a curva à taxa
+// Com sobreamostragem (2x a 16x; a Normal, a de origem desde a v0.40, é 4x; a Leve, desde a v1.30, 2x sem
+// latência, com a duplicação de dentro): em três passos. Os filtros de antes da curva à taxa normal; a curva à taxa
 // sobreamostrada; e os de depois à taxa normal, com o som direto atrasado o mesmo que a
 // sobreamostragem atrasa o saturado. (Os modos de circuito têm o seu: stageCircuito.)
 void Overdrive::stageQuality (float* d, int n, int voice, int quality)
 {
     const bool comBossa = voice == medios, diodosOn = voice == corteDuro;
-    auto& os = osDe (quality);
+    auto& os = quality > 0 ? osDe (quality) : osDentro;   // (v1.30: a Leve era a 1x)
 
     float* p = pre.data();
     for (int i = 0; i < n; ++i)
@@ -1600,7 +1533,7 @@ void Overdrive::stageCircuito (float* d, int n, int voice, int quality)
     // v0.91: as distorções, com sobreamostragem, calculam-se ao dobro dessa taxa (a Normal a 8x): o
     // ganho delas faz do amp. op. uma onda quase quadrada, e a 4x sobrava ruído inarmónico.
     // (v1.30: também na Leve, sem a de fora: a 1x ficava a -36 dB de aliasing e com os agudos ásperos)
-    const bool dentro = modoNovo (voice);
+    const bool dentro = modoNovo (voice) || fatorFora == 1;
     const int fator = dentro ? 2 * fatorFora : fatorFora;
     const double T = 1.0 / (rate * (double) fator);
     const float volts = voltsNow;

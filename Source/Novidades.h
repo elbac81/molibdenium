@@ -20,8 +20,10 @@ namespace novidades
     {
         static const std::vector<Versao> l {
             { "1.30", {
-                { "Overdrive na qualidade Leve (a que o programa usa quando poupa processador): as nove distorções ficam muito mais limpas e com os agudos menos ásperos.",
-                  "Overdrive in Light quality (the one used when saving CPU): the nine distortion voices are much cleaner, with less harsh highs." } } },
+                { "Overdrive na qualidade Leve (a que o programa usa quando poupa processador): todas as vozes ficam muito mais limpas, as distorções com os agudos menos ásperos e as outras com o brilho de volta.",
+                  "Overdrive in Light quality (the one used when saving CPU): every voice is much cleaner: the distortions have less harsh highs and the others get their sparkle back." },
+                { "Auto-wah: se um som antigo sobe de volume ao ligá-lo, o botão diz «Steady the volume» (Estabilizar volume). Um toque resolve.",
+                  "Auto-wah: if an older sound jumps in volume when you turn it on, the button says Steady the volume. One tap fixes it." } } },
             { "1.29", {
                 { "Parâmetros simples ou completos: cada pedal tem no canto da gaveta um botão «Completo». Apagado, só se vê o que se mexe a tocar; aceso, vê-se tudo. Em Opções escolhes para todos de uma vez. O som não muda.",
                   "Simple or full parameters: each pedal has a Full button in the corner of its drawer. Off, you only see what you reach for while playing; on, you see everything. Options sets them all at once. The sound doesn't change." },

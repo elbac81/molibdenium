@@ -612,7 +612,7 @@ static void testaOverdrive (double sr, int bloco)
                 db[k] = pior;
             }
             txt << BactoneProcessor::odVoiceNames[voz] << " " << juce::String (db[0], 1) << " -> " << juce::String (db[1], 1) << "  ";
-            baixa = baixa && db[1] < db[0] - 15.0;
+            baixa = baixa && db[1] < db[0] - 10.0 && db[0] < -24.0;   // (v1.30: a Leve passou de 1x a 2x; aqui é o pior caso, Drive a 10 e notas de 3 e 4,5 kHz)
             piorNormal = juce::jmax (piorNormal, db[1]);
 
             cpu << BactoneProcessor::odVoiceNames[voz];
@@ -644,7 +644,7 @@ static void testaOverdrive (double sr, int bloco)
         }
         std::printf ("      Overdrive, aliasing com o Drive a 10, Leve -> Normal (dB): %s\n", txt.toRawUTF8());
         std::printf ("      Overdrive, CPU por bloco de 256 (us), Leve / Normal / Alta / Máxima: %s\n", cpu.toRawUTF8());
-        verifica (baixa && piorNormal < -50.0, "qualidade: a Normal (4x) tem pelo menos 15 dB menos aliasing do que a Leve em todas as vozes, e fica abaixo de -50 dB");
+        verifica (baixa && piorNormal < -50.0, "qualidade: a Normal (4x) tem menos aliasing do que a Leve em todas as vozes e fica abaixo de -50 dB, e a Leve (v1.30: 2x) abaixo de -24 no pior caso");
         verificaTempo (piorCpu < 300.0, "qualidade: a Normal (4x) gasta pouco (menos de 300 us por bloco de 256 em todas as vozes)");
         // v0.91: os modos novos calculam-se a 8x na Normal (ver stageCircuito). O limite é relativo aos
         // modos antigos (o mais caro deles), porque as máquinas do GitHub são mais lentas do que um PC:
