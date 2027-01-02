@@ -1250,6 +1250,7 @@ namespace stage
         bool simplesUniversal = false;
         juce::StringArray simplesExcecoes, escondidos;
         std::unique_ptr<PilulaTexto> completo;
+        juce::String textoEstavel;
         bool escondeNoSimples (const juce::String& pid) const { return modoSimples() && ! parametroSimples (id, pid); }
         // Os botões que só mexem num modo do reverb: a Tensão (Mola) e o Shimmer.
         bool seletoresEmpilhados() const { return seletor2 != nullptr && knobs.size() >= 8 && id != "SINTETIZADOR"; }   // (v1.12) o Delay: Sincronia por cima do Tipo

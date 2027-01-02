@@ -6636,7 +6636,7 @@ static const juce::StringArray* simplesDoPedal (const juce::String& pedal)
         { "OVERDRIVE", { "od_voice", "od_drive", "od_tone", "od_level" } },
         { "PHASER", { "phaser_sync", "phaser_rate", "phaser_depth", "phaser_fb" } },
         { "UNIVIBE", { "univibe_mode", "univibe_sync", "univibe_rate", "univibe_depth", "univibe_level" } },
-        { "AUTO-WAH", { "awah_sens", "awah_freq", "awah_q", "awah_level" } },
+        { "AUTO-WAH", { "awah_sens", "awah_freq", "awah_q", "awah_level", "awah_estavel" } },
         { "SLICER", { "slicer_div", "slicer_depth", "slicer_filtro", "slicer_balanco" } },
         { "PARAM EQ", { "peq_low_gain", "peq_mid_gain", "peq_mid2_gain", "peq_high_gain", "peq_level" } },
         { "TREMOLO", { "trem_wave", "trem_sync", "trem_rate", "trem_depth" } },
@@ -6690,6 +6690,7 @@ void PainelPropriedades::mostra (const juce::String& novo)
 {
     id = novo;
     escondidos.clear();
+    textoEstavel = {};
     completo.reset();
     eqModo = proc.eqModo();
     auto e = especDoPainel (id, eqModo);
@@ -7454,6 +7455,22 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
         mostra (id);   // a Cor é só do Largo
         return;
     }
+    // (v1.30) Um Auto-wah ligado sem o Volume estável (os guardados antes da 1.26) sobe uns 7 dB: o botão dele diz o que fazer.
+    if (id == "AUTO-WAH")
+        for (auto& b : acoes)
+            if (b != nullptr && b->getComponentID() == "awah_estavel")
+            {
+                if (textoEstavel.isEmpty())
+                    textoEstavel = b->texto;
+                const bool sugere = proc.params.getRawParameterValue ("awah_on")->load() > 0.5f && proc.params.getRawParameterValue ("awah_estavel")->load() < 0.5f;
+                const auto texto = sugere ? N ("Estabilizar volume") : textoEstavel;
+                if (b->texto != texto)
+                {
+                    b->texto = texto;
+                    resized();
+                    b->repaint();
+                }
+            }
     if (completo != nullptr)
     {
         // Nos simples, quantos dos escondidos estão mexidos: «COMPLETO · 3».

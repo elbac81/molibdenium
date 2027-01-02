@@ -111,6 +111,28 @@ inline void testaSimples (double sr, int bloco)
     painel.refresh ({}, {});
     verifica (painel.escondidosMexidos() == 2 && painel.getCompleto()->texto.endsWith ("2"), "simples (v1.29): o interruptor diz quantos dos escondidos estão mexidos");
 
+    // (v1.30) O Auto-wah ligado sem o Volume estável sugere-o, também nos simples; com ele ligado, volta ao nome.
+    {
+        palco->abrePropriedades ("AUTO-WAH");
+        auto texto = [&painel]
+        {
+            painel.refresh ({}, {});
+            for (int i = 0; i < painel.getNumAcoes(); ++i)
+                if (painel.getAcao (i)->getComponentID() == "awah_estavel" && painel.getAcao (i)->isVisible())
+                    return painel.getAcao (i)->texto;
+            return juce::String();
+        };
+        liga (p, "awah_estavel", 0.0f);
+        liga (p, "awah_on", 0.0f);
+        const auto parado = texto();
+        liga (p, "awah_on", 1.0f);
+        const auto sugere = texto();
+        liga (p, "awah_estavel", 1.0f);
+        const auto feito = texto();
+        liga (p, "awah_on", 0.0f);
+        verifica (parado.isNotEmpty() && sugere != parado && feito == parado, "auto-wah (v1.30): ligado sem o Volume estável, o botão sugere-o");
+    }
+
     // A coluna: o Corpo e os cortes.
     auto& col = palco->getPainelColuna();
     palco->abreColuna (true);
