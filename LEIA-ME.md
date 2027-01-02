@@ -9,7 +9,7 @@ mandou tirar primeiro o som («Não quero lá isso») e depois a página toda (�
 `distribuir/site/try/`, o botão e a ligação da página inicial, a entrada do sitemap e o gerador `distribuir/try/gerar.py`. Está tudo no
 histórico do git. Ficam no programa de testes as opções que ele usava (`--mapa`, `--faixas`, `--beta`). **Não voltar a propor.**
 
-## Novidades da v1.29 (por lançar)
+## Novidades da v1.29 (lançada a 2/1/2027)
 
 - **Parâmetros simples ou completos** (pedido do utilizador: «que botões poderiam ficar escondidos… simple parameters, full parameters»; «switch em cada pedal, mas também universal»).
   Dos cerca de 210 controlos das gavetas ficam à vista uns 80: a lista está em `simplesDoPedal` (Palco.cpp). Cada gaveta tem «Completo» no canto (com a conta dos
