@@ -1320,6 +1320,7 @@ namespace
 #include "TesteAcordar.h"
 #include "TesteEsforco.h"
 #include "TesteMelhorias.h"
+#include "TesteSimples.h"
 #include "TesteCustoNam.h"
 #include "TesteNamRapido.h"
 #include "TesteCaptura.h"
@@ -1585,6 +1586,7 @@ int main (int argc, char** argv)
     }
    #endif
     juce::ScopedJuceInitialiser_GUI juce;
+    stage::StageView::novosEmSimples = false;   // (v1.29) os testes veem todos os parâmetros; o TesteSimples.h trata dos simples
     NamModel::custoDeTeste = 0.001;   // (v1.23) os testes não dependem da rapidez desta máquina
     // (v1.27) Os testes e as medidas correm com uma pasta do utilizador temporária e vazia: não leem nem mexem nos Documentos de quem
     // os corre (a Qualidade dos modelos, o MIDI aprendido, as medidas dos modelos...). Só as ferramentas que mostram o programa como
@@ -1791,6 +1793,12 @@ int main (int argc, char** argv)
     if (argc >= 2 && juce::String (argv[1]) == "--estados")
     {
         testeEsforco::estados (argc >= 3 ? (unsigned) juce::String (argv[2]).getIntValue() : 1u, argc >= 4 ? juce::String (argv[3]).getIntValue() : 1000);
+        return falhas == 0 ? 0 : 1;
+    }
+    // BactoneTeste --simples (v1.29).
+    if (argc >= 2 && juce::String (argv[1]) == "--simples")
+    {
+        testaSimples (sr, bloco);
         return falhas == 0 ? 0 : 1;
     }
     // BactoneTeste --melhorias (v1.28).
@@ -3039,6 +3047,9 @@ int main (int argc, char** argv)
                 // --placa 1|2: o aviso da placa de som que se desligou (1) ou que voltou (2).
                 if (juce::String (argv[a]) == "--placa" && a + 1 < argc)
                     e->getStageView()->mostraPlaca (juce::String (argv[a + 1]).getIntValue(), "Scarlett 2i2 USB");
+                // --simples (v1.29): com os parâmetros simples.
+                if (juce::String (argv[a]) == "--simples")
+                    e->getStageView()->setSimples (true);
                 if (juce::String (argv[a]) == "--abre" && a + 1 < argc)
                 {
                     // (--abre COLUNA: o painel da coluna, v0.53)
@@ -12060,6 +12071,7 @@ int main (int argc, char** argv)
             testaAcordar (sr, bloco);
             testeEsforco::testes();
             testaMelhorias (sr, bloco);
+            testaSimples (sr, bloco);
         }
 
         {

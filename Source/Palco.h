@@ -354,6 +354,7 @@ namespace stage
         float diametroMax = 80.0f;            // o disco, no máximo (o resto é o nome e o valor)
         float letraNome = 15.0f, letraValor = 11.0f;   // px
         juce::String getParamId() const { return param.getParameterID(); }
+        float getValor() const { return param.getValue(); }   // 0 a 1
         juce::RangedAudioParameter& getParam() const { return param; }
         const juce::String& getName() const { return name; }
         void refresh();                       // repinta se o valor mudou
@@ -693,6 +694,10 @@ namespace stage
         bool locked = false;   // o Live mode: só o LIGADO responde
         // (v1.23) A 2.ª página da gaveta, «Som»: o segundo microfone do canal escolhido e os seis botões da coluna.
         void criaBotoes (juce::AudioProcessorValueTreeState&);
+        // (v1.29) Só o Corpo e os cortes, ou também o 2.º microfone, o Altifalante, a Sala e a Dobra.
+        void setSimples (bool s);
+        std::function<void (bool simples)> onSimples;
+        PilulaTexto& getCompleto() { return completo; }
         void setSegunda (const juce::String& nome, bool tem);
         void refreshBotoes();
         void mostraPagina (int);
@@ -727,6 +732,8 @@ namespace stage
     private:
         std::vector<std::unique_ptr<AmpKnob>> botoes;
         std::array<PilulaTexto, 2> abas;
+        PilulaTexto completo;
+        bool simples = false;
         std::array<PilulaTexto, 4> segundaBotoes;
         juce::Rectangle<float> segundaArea, segundaTexto;
         juce::String segundaNome;
@@ -1178,6 +1185,14 @@ namespace stage
         juce::StringArray getKnobIds() const;
         std::vector<AmpKnob*> getKnobs() const;
         int getNumFaders() const { return (int) faders.size(); }
+        // (v1.29) Os parâmetros simples ou todos: um interruptor em cada gaveta, e o universal nas Opções (o Palco guarda-os).
+        void setSimples (bool universal, const juce::StringArray& excecoes);
+        std::function<void (const juce::String& pedal, bool simples)> onSimples;
+        static bool temSimples (const juce::String& pedal);                       // há que esconder neste pedal
+        static bool parametroSimples (const juce::String& pedal, const juce::String& pid);
+        bool modoSimples() const { return temSimples (id) && simplesUniversal != simplesExcecoes.contains (id); }
+        PilulaTexto* getCompleto() const { return completo.get(); }
+        int escondidosMexidos() const;       // quantos dos escondidos não estão no valor de origem
         FaderEq* getFader (int i) const { return faders[(size_t) i].get(); }
         PilulaTexto& getTirar() { return tirar; }
         SeletorRotativo* getSeletor() const { return seletor.get(); }
@@ -1232,6 +1247,10 @@ namespace stage
         juce::Rectangle<int> reducaoArea;
         juce::String ruido;                     // (v1.06) «Ruído +4 dB», ao lado do ON do Overdrive
         bool mostraNoPedalNam (const juce::String& paramId) const;
+        bool simplesUniversal = false;
+        juce::StringArray simplesExcecoes, escondidos;
+        std::unique_ptr<PilulaTexto> completo;
+        bool escondeNoSimples (const juce::String& pid) const { return modoSimples() && ! parametroSimples (id, pid); }
         // Os botões que só mexem num modo do reverb: a Tensão (Mola) e o Shimmer.
         bool seletoresEmpilhados() const { return seletor2 != nullptr && knobs.size() >= 8 && id != "SINTETIZADOR"; }   // (v1.12) o Delay: Sincronia por cima do Tipo
         bool semColuna = false;   // (v1.13) muitos botões: o nome por cima e os botões a toda a largura
@@ -2286,6 +2305,15 @@ namespace stage
         // (v1.16) As dicas ao parar o rato num botão: ligadas de origem; desligam-se nas Opções (fica no Palco.json).
         void setDicas (bool on);
         bool getDicas() const { return layout.dicas; }
+        // (v1.29) Os parâmetros simples ou todos. O universal põe todos os pedais iguais; cada gaveta tem o seu.
+        static constexpr int idDosSimples = 9630;
+        void setSimples (bool universal);
+        void aplicaSimples();
+        void setSimplesDoPedal (const juce::String& pedal, bool simples);
+        bool getSimples() const { return layout.simples; }
+        bool simplesNoPedal (const juce::String& pedal) const { return layout.simples != layout.simplesExcecoes.contains (pedal); }
+        // Uma instalação nova começa nos simples (os testes desligam-no).
+        static inline bool novosEmSimples = true;
         static constexpr int idDoBotao = 9700;    // no styleMenu: +0 o botão de aparelho, +1 o anel com o número
         // O estilo dos potenciómetros do amp (doAmp) ou dos pedais: "classico", "arco", "led"...
         void setEstiloPot (bool doAmp, const juce::String& id);
