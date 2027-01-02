@@ -62,8 +62,8 @@ inline void testaMelhorias (double sr, int bloco)
         const BactoneProcessor p;
         verifica (std::abs (p.params.getRawParameterValue ("cab_corpo")->load() - 50.0f) < 0.01f, "coluna (v1.28): o Corpo vem ligado de origem");
     }
-    // (v1.29) Dois microfones que se tiram os graves (o 2.º com a fase virada à volta dos 200 Hz, que nenhum alinhamento resolve): a mistura fica
-    // com a média das energias dos dois em cada banda, e não mais fina do que os dois.
+    // (v1.29) Dois microfones que nenhum alinhamento junta (o 2.º com a fase virada à volta dos 200 Hz: ou se perdem os graves ou a presença): a
+    // mistura fica com a média das energias dos dois em cada banda.
     {
         juce::AudioBuffer<float> a (1, 4096), b (1, 4096);
         float l1 = 0.0f, l2 = 0.0f, x1 = 0.0f, y1 = 0.0f, x2 = 0.0f, y2 = 0.0f;
@@ -106,7 +106,7 @@ inline void testaMelhorias (double sr, int bloco)
             auto db = [&] (double de, double ate) { return 10.0 * std::log10 (banda (r, de, ate) / (0.5 * banda (a, de, ate) + 0.5 * banda (b, de, ate))); };
             return db (120.0, 330.0) - db (1400.0, 4000.0);
         };
-        std::printf ("      Dois microfones com os graves virados: a mistura só alinhada perde %.1f dB de graves, agora %.1f\n", fino (cru), fino (junto));
-        verifica (fino (cru) < -1.5 && std::abs (fino (junto)) < 0.5, "coluna (v1.29): dois microfones já não deixam o som fino, mesmo quando um tira os graves ao outro");
+        std::printf ("      Dois microfones com os graves virados, graves contra presença: só alinhados %+.1f dB, agora %+.1f\n", fino (cru), fino (junto));
+        verifica (std::abs (fino (cru)) > 1.5 && std::abs (fino (junto)) < 0.5, "coluna (v1.29): dois microfones já não se tiram nada um ao outro (o som não fica mais fino)");
     }
 }
