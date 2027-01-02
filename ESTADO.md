@@ -6,6 +6,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 ## Onde está (1/1/2027)
 
+- **1.30 por lançar** (só quando ele disser): as distorções do Overdrive mais limpas na Leve (a do PC de palco). **Por ouvir por ele** no HS1, e quanto marca o DSP.
 - **1.29 lançada** a 2/1/2027 (Windows, Mac e site): dois microfones sem perder graves; parâmetros simples ou completos, um interruptor em cada gaveta e o universal nas Opções (confiou a divisão ao Claude: «aplica da melhor
   maneira após uma análise cuidada»). **Por ver por ele**: se falta ou sobra algum botão nos simples. A lista está em `simplesDoPedal` (Palco.cpp).
 - **1.28 lançada** a 1/1/2027 (Windows, Mac e site; «Avança com tudo o que propuseste», 1/1/2027): o Synth responde mais depressa (rede nova), os sons dele mais perto em volume,

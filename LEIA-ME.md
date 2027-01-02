@@ -9,6 +9,14 @@ mandou tirar primeiro o som («Não quero lá isso») e depois a página toda (�
 `distribuir/site/try/`, o botão e a ligação da página inicial, a entrada do sitemap e o gerador `distribuir/try/gerar.py`. Está tudo no
 histórico do git. Ficam no programa de testes as opções que ele usava (`--mapa`, `--faixas`, `--beta`). **Não voltar a propor.**
 
+## Novidades da v1.30 (por lançar)
+
+- **Overdrive na Leve** (a da poupança de processador, a do PC de palco): as nove vozes de circuito novas (Rato a Metal) corriam a 1x, com -36 dB de aliasing e, no Rato e no Metal, os
+  agudos 3 dB acima do certo. Passam a ter também a duplicação de dentro (`osDentro`), como nas outras qualidades: 8 a 25 dB mais limpas na maioria e o timbre a menos de
+  2,2 dB da Máxima. Custa ~0,85 % de um núcleo (Xeon da sessão). Os sons guardados com estas vozes na Leve mudam (para melhor); as outras qualidades não mudam. A Mistura e os Graves
+  limpos atrasam o som direto 2 amostras, como a duplicação. Teste em `--melhorias`.
+- O motor NAM sem AVX2 já está afinado (docs/dsp/12): não há lá mais nada que valha a pena.
+
 ## Novidades da v1.29 (lançada a 2/1/2027)
 
 - **Parâmetros simples ou completos** (pedido do utilizador: «que botões poderiam ficar escondidos… simple parameters, full parameters»; «switch em cada pedal, mas também universal»).
