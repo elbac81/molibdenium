@@ -713,7 +713,6 @@ namespace fx
         void agudos (int numSamples);
         // A Qualidade: 2x e 4x, só na curva.
         void stageQuality (float* d, int numSamples, int voice, int quality);
-        void stageNormal (const float* d, int numSamples, int voice);
         void stageFinal (float* d, int numSamples);
         // F5: a captura (o Drive é o nível que entra no modelo) e o som direto atrasado como ela.
         void stageCaptura (const float* d, int numSamples, FonteCaptura* c);

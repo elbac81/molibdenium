@@ -113,7 +113,7 @@ inline void testaMelhorias (double sr, int bloco)
     {
         double pior = -200.0;
         juce::String txt;
-        for (int voz = fx::Overdrive::rato; voz <= fx::Overdrive::metal; ++voz)
+        for (int voz = 0; voz <= fx::Overdrive::metal; ++voz)
         {
             const double a = aliasingDb ([voz] (BactoneProcessor& p)
                                          {
@@ -126,7 +126,7 @@ inline void testaMelhorias (double sr, int bloco)
             pior = juce::jmax (pior, a);
             txt << juce::String (a, 0) << " ";
         }
-        std::printf ("      Distorções na Leve, Drive a 7, aliasing a 1245 Hz: %s\n", txt.toRawUTF8());
-        verifica (pior < -42.0, "overdrive (v1.30): na Leve, as distorções ficam abaixo de -42 dB de aliasing (eram -35)");
+        std::printf ("      Overdrive na Leve, Drive a 7, aliasing a 1245 Hz: %s\n", txt.toRawUTF8());
+        verifica (pior < -42.0, "overdrive (v1.30): na Leve, todas as vozes ficam abaixo de -42 dB de aliasing (eram -35)");
     }
 }

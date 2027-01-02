@@ -15,6 +15,10 @@ histórico do git. Ficam no programa de testes as opções que ele usava (`--map
   agudos 3 dB acima do certo. Passam a ter também a duplicação de dentro (`osDentro`), como nas outras qualidades: 8 a 25 dB mais limpas na maioria e o timbre a menos de
   2,2 dB da Máxima. Custa ~0,85 % de um núcleo (Xeon da sessão). Os sons guardados com estas vozes na Leve mudam (para melhor); as outras qualidades não mudam. A Mistura e os Graves
   limpos atrasam o som direto 2 amostras, como a duplicação. Teste em `--melhorias`.
+  As outras seis vozes também (Suave, Médios, Transparente, Clássico, Corte duro, Apertado): 20 a 30 dB mais limpas a 1245 Hz, e o Transparente, o Clássico e o Apertado recuperam 4 a 6 dB
+  de brilho acima dos 11 kHz. O `stageNormal` (1x) saiu.
+- **Auto-wah**: ligado sem o Volume estável, o botão passa a «Estabilizar volume» (os sons de antes da 1.26 sobem uns 7 dB); está também nos simples.
+- Volume dos arpejos: visto e já estava certo (os doze prontos a menos de 3 dB uns dos outros).
 - O motor NAM sem AVX2 já está afinado (docs/dsp/12): não há lá mais nada que valha a pena.
 
 ## Novidades da v1.29 (lançada a 2/1/2027)
