@@ -62,4 +62,51 @@ inline void testaMelhorias (double sr, int bloco)
         const BactoneProcessor p;
         verifica (std::abs (p.params.getRawParameterValue ("cab_corpo")->load() - 50.0f) < 0.01f, "coluna (v1.28): o Corpo vem ligado de origem");
     }
+    // (v1.29) Dois microfones que nenhum alinhamento junta (o 2.º com a fase virada à volta dos 200 Hz: ou se perdem os graves ou a presença): a
+    // mistura fica com a média das energias dos dois em cada banda.
+    {
+        juce::AudioBuffer<float> a (1, 4096), b (1, 4096);
+        float l1 = 0.0f, l2 = 0.0f, x1 = 0.0f, y1 = 0.0f, x2 = 0.0f, y2 = 0.0f;
+        const float g = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * 4000.0f / (float) sr), t = std::tan (juce::MathConstants<float>::pi * 200.0f / (float) sr), k = (t - 1.0f) / (t + 1.0f);
+        for (int i = 0; i < 4096; ++i)
+        {
+            l1 += g * ((i == 0 ? 1.0f : 0.0f) - l1);
+            l2 += g * (l1 - l2);
+            const float p = k * l2 + x1 - k * y1, q = k * p + x2 - k * y2;   // (dois passa-tudo)
+            x1 = l2;
+            y1 = p;
+            x2 = p;
+            y2 = q;
+            a.setSample (0, i, l2);
+            b.setSample (0, i, q);
+        }
+        auto banda = [sr] (const juce::AudioBuffer<float>& r, double de, double ate)
+        {
+            double e = 0.0;
+            for (double hz = de; hz < ate; hz *= 1.02)
+            {
+                double c = 0.0, s2 = 0.0;
+                for (int i = 0; i < r.getNumSamples(); ++i)
+                {
+                    const double w = juce::MathConstants<double>::twoPi * hz * i / sr;
+                    c += r.getSample (0, i) * std::cos (w);
+                    s2 += r.getSample (0, i) * std::sin (w);
+                }
+                e += (c * c + s2 * s2) * hz;
+            }
+            return e;
+        };
+        const auto ac = fx::DoisMicrofones::alinha (a, b, sr);
+        juce::AudioBuffer<float> cru (1, 4096);
+        for (int i = 0; i < 4096; ++i)
+            cru.setSample (0, i, 0.5f * a.getSample (0, i) + (i + ac.avanco >= 0 && i + ac.avanco < 4096 ? 0.5f * ac.sinal * b.getSample (0, i + ac.avanco) : 0.0f));
+        const auto junto = fx::DoisMicrofones::junta (a, b, 0.5f, sr);
+        auto fino = [&] (const juce::AudioBuffer<float>& r)   // graves contra presença, em relação aos dois
+        {
+            auto db = [&] (double de, double ate) { return 10.0 * std::log10 (banda (r, de, ate) / (0.5 * banda (a, de, ate) + 0.5 * banda (b, de, ate))); };
+            return db (120.0, 330.0) - db (1400.0, 4000.0);
+        };
+        std::printf ("      Dois microfones com os graves virados, graves contra presença: só alinhados %+.1f dB, agora %+.1f\n", fino (cru), fino (junto));
+        verifica (std::abs (fino (cru)) > 1.5 && std::abs (fino (junto)) < 0.5, "coluna (v1.29): dois microfones já não se tiram nada um ao outro (o som não fica mais fino)");
+    }
 }

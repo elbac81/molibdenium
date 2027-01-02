@@ -71,7 +71,7 @@ namespace fx
             float* d = r.getWritePointer (0);
             const float* pa = a.getReadPointer (0);
             const float* pb = b.getReadPointer (0);
-            double ea = 0.0, er = 0.0;
+            double ea = 0.0, er = 0.0;   // (er: sem a reposição, para a mistura toda no 2.º)
             for (int i = 0; i < n; ++i)
             {
                 const float va = i < a.getNumSamples() ? pa[i] : 0.0f;
@@ -82,9 +82,86 @@ namespace fx
                 ea += (double) va * va;
                 er += (double) d[i] * d[i];
             }
+            if (mistura < 1.0f)
+                er = repoe (r, a, b, mistura, taxa);
             if (er > 1.0e-12)
                 r.applyGain ((float) std::sqrt (ea / er));
             return r;
+        }
+        // (v1.29) O que os dois cancelam. Mesmo alinhados, há zonas largas (os graves, sobretudo) em que um tira ao outro, e o som ficava fino. Em
+        // cada terço de oitava a mistura fica com a média das energias dos dois, pela posição do botão (um microfone magro não leva os graves do outro): o que falta (até 9 dB) repõe-se com um filtro de fase
+        // mínima. Os dentes estreitos ficam: são o timbre de dois microfones. Devolve a energia do resultado.
+        static double repoe (juce::AudioBuffer<float>& r, const juce::AudioBuffer<float>& a, const juce::AudioBuffer<float>& b, float mistura, double taxa)
+        {
+            constexpr int ordem = 13, N = 1 << ordem, meio = N / 2, taps = 2048;
+            juce::dsp::FFT fft (ordem);
+            auto energias = [&] (const juce::AudioBuffer<float>& x)
+            {
+                std::vector<float> h ((size_t) 2 * N, 0.0f);
+                std::copy_n (x.getReadPointer (0), juce::jmin (N, x.getNumSamples()), h.begin());
+                fft.performRealOnlyForwardTransform (h.data(), true);
+                std::vector<double> e ((size_t) meio + 2, 0.0);   // somada, para as médias por banda
+                for (int k = 0; k <= meio; ++k)
+                    e[(size_t) k + 1] = e[(size_t) k] + (double) h[(size_t) (2 * k)] * h[(size_t) (2 * k)] + (double) h[(size_t) (2 * k + 1)] * h[(size_t) (2 * k + 1)];
+                return e;
+            };
+            const auto ea = energias (a), eb = energias (b), er = energias (r);
+            // O ganho, em logaritmo, por banda de um terço de oitava à volta de cada frequência.
+            std::vector<float> c ((size_t) 2 * N, 0.0f);
+            bool falta = false;
+            const double passo = taxa / N, teto = 9.0 * std::log (10.0) / 20.0;
+            for (int k = 0; k <= meio; ++k)
+            {
+                const double hz = juce::jlimit (50.0, 12000.0, k * passo);
+                const int de = juce::jlimit (1, meio, (int) std::floor (hz * 0.891 / passo)), ate = juce::jlimit (de + 1, meio + 1, (int) std::ceil (hz * 1.122 / passo) + 1);
+                auto banda = [&] (const std::vector<double>& e) { return e[(size_t) ate] - e[(size_t) de]; };
+                const double quer = (1.0 - mistura) * banda (ea) + mistura * banda (eb), ha = banda (er);
+                const double g = quer > 0.0 ? juce::jlimit (0.0, teto, 0.5 * std::log ((quer + 1.0e-20) / (ha + 1.0e-20))) : 0.0;
+                falta = falta || g > 0.03;
+                c[(size_t) (2 * k)] = (float) g;
+                if (k > 0 && k < meio)
+                    c[(size_t) (2 * (N - k))] = (float) g;
+            }
+            auto energia = [] (const juce::AudioBuffer<float>& x) { double e = 0.0; for (int i = 0; i < x.getNumSamples(); ++i) e += (double) x.getSample (0, i) * x.getSample (0, i); return e; };
+            if (! falta)
+                return energia (r);
+            // Fase mínima, pelo cepstro: dobra-se a metade de trás para a da frente.
+            using Cx = juce::dsp::Complex<float>;
+            std::vector<Cx> u ((size_t) N), v ((size_t) N);
+            for (int k = 0; k < N; ++k)
+                u[(size_t) k] = { c[(size_t) (2 * k)], 0.0f };
+            fft.perform (u.data(), v.data(), true);
+            for (int k = 1; k < meio; ++k)
+            {
+                v[(size_t) k] *= 2.0f;
+                v[(size_t) (N - k)] = {};
+            }
+            fft.perform (v.data(), u.data(), false);
+            for (auto& x : u)
+                x = std::exp (x);
+            fft.perform (u.data(), v.data(), true);
+            // O filtro na IR, pelas FFT (uma IR pode ter 2 s).
+            int grande = ordem;
+            while ((1 << grande) < r.getNumSamples() + taps)
+                ++grande;
+            juce::dsp::FFT f2 (grande);
+            std::vector<float> x ((size_t) 2 << grande, 0.0f), h ((size_t) 2 << grande, 0.0f);
+            std::copy_n (r.getReadPointer (0), r.getNumSamples(), x.begin());
+            for (int i = 0; i < taps; ++i)
+                h[(size_t) i] = v[(size_t) i].real() * (i < taps / 2 ? 1.0f : 0.5f + 0.5f * std::cos (juce::MathConstants<float>::pi * (float) (i - taps / 2) / (float) (taps / 2)));
+            f2.performRealOnlyForwardTransform (x.data());
+            f2.performRealOnlyForwardTransform (h.data());
+            for (size_t k = 0; k < (size_t) 1 << grande; ++k)
+            {
+                const float re = x[2 * k] * h[2 * k] - x[2 * k + 1] * h[2 * k + 1], im = x[2 * k] * h[2 * k + 1] + x[2 * k + 1] * h[2 * k];
+                x[2 * k] = re;
+                x[2 * k + 1] = im;
+            }
+            f2.performRealOnlyInverseTransform (x.data());
+            const int n = juce::jmin (r.getNumSamples() + taps, (int) (taxa * 2.0) + taps);
+            r.setSize (1, n);
+            std::copy_n (x.begin(), n, r.getWritePointer (0));
+            return energia (r);
         }
     };
 

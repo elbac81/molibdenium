@@ -19,6 +19,9 @@ histórico do git. Ficam no programa de testes as opções que ele usava (`--map
   - Ficam sempre à vista: o amp, as Opções, «Este modelo tem cabine?» (para não haver duas colunas), o outboard, o EQ gráfico, o pedal NAM e o Looper.
   - Uma instalação nova começa nos simples; quem já usava o programa continua a ver tudo.
   - Teste: `--simples` (`Testes/TesteSimples.h`); `--captura … --simples`.
+- **Dois microfones sem afinar o som** (queixa do utilizador: «a coluna de 2 IR pode tornar o som mais fino»). Alinhados (v1.28), havia pares que ainda se tiravam os graves.
+  `DoisMicrofones::repoe`: em cada terço de oitava a mistura fica com a média das energias dos dois, e o que falta (até 9 dB) repõe-se com um filtro de fase mínima. Em 210 pares
+  de IR livres, a pior perda de graves contra a presença passa de 3,0 para 0,2 dB. Muda também os sons já feitos com dois microfones (só os que perdiam).
 - **Synth, a mesma corda repetida depressa**: treinaram-se mais duas redes (com as janelas exatas do programa; e a dar mais peso às repetições). Nenhuma é melhor do que a da 1.28: a
   segunda inventava 25 disparos por 100 em vez de 9. Fica a da 1.28.
 
