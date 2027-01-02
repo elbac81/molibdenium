@@ -19,6 +19,9 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "1.30", {
+                { "Overdrive na qualidade Leve (a que o programa usa quando poupa processador): as nove distorções ficam muito mais limpas e com os agudos menos ásperos.",
+                  "Overdrive in Light quality (the one used when saving CPU): the nine distortion voices are much cleaner, with less harsh highs." } } },
             { "1.29", {
                 { "Parâmetros simples ou completos: cada pedal tem no canto da gaveta um botão «Completo». Apagado, só se vê o que se mexe a tocar; aceso, vê-se tudo. Em Opções escolhes para todos de uma vez. O som não muda.",
                   "Simple or full parameters: each pedal has a Full button in the corner of its drawer. Off, you only see what you reach for while playing; on, you see everything. Options sets them all at once. The sound doesn't change." },

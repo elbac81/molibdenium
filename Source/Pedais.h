@@ -739,6 +739,8 @@ namespace fx
         QualityDelay dryDelay;
         std::vector<float> pre, molhado, seco;
         int lastQuality = 0;
+        bool dentroNaLeve = false;
+        std::array<float, 2> secoAntes {};
     };
 
     // Tremolo: ganho = 1 - profundidade x onda, com a onda de 0 a 1 e a fase a rodar à Velocidade.

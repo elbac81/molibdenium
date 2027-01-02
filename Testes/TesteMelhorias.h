@@ -109,4 +109,24 @@ inline void testaMelhorias (double sr, int bloco)
         std::printf ("      Dois microfones com os graves virados, graves contra presença: só alinhados %+.1f dB, agora %+.1f\n", fino (cru), fino (junto));
         verifica (std::abs (fino (cru)) > 1.5 && std::abs (fino (junto)) < 0.5, "coluna (v1.29): dois microfones já não se tiram nada um ao outro (o som não fica mais fino)");
     }
+    // (v1.30) O Overdrive na Leve (a da poupança de processador): as distorções também com a duplicação de dentro.
+    {
+        double pior = -200.0;
+        juce::String txt;
+        for (int voz = fx::Overdrive::rato; voz <= fx::Overdrive::metal; ++voz)
+        {
+            const double a = aliasingDb ([voz] (BactoneProcessor& p)
+                                         {
+                                             liga (p, "gate_on", 0.0f);
+                                             liga (p, "od_on", 1.0f);
+                                             liga (p, "od_voice", (float) voz);
+                                             liga (p, "od_drive", 7.0f);
+                                             liga (p, "od_quality", 3.0f);
+                                         }, sr, 1244.5, 0.25f, 40);
+            pior = juce::jmax (pior, a);
+            txt << juce::String (a, 0) << " ";
+        }
+        std::printf ("      Distorções na Leve, Drive a 7, aliasing a 1245 Hz: %s\n", txt.toRawUTF8());
+        verifica (pior < -42.0, "overdrive (v1.30): na Leve, as distorções ficam abaixo de -42 dB de aliasing (eram -35)");
+    }
 }

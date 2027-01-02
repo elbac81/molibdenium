@@ -1394,6 +1394,7 @@ void Overdrive::process (float* d, int n, bool on, float drive, float tone, floa
         // O som direto, atrasado como o do pedal.
         std::copy (d + pos, d + pos + k, seco.begin());
         direto (seco.data(), k, voice == captura, quality);
+        dentroNaLeve = quality == 0 && modoNovo (voice);
         if (voice == captura)
             stageCaptura (d + pos, k, ex.captura);
         else if (circ)
@@ -1598,7 +1599,8 @@ void Overdrive::stageCircuito (float* d, int n, int voice, int quality)
     const int fatorFora = quality > 0 ? 1 << quality : 1;
     // v0.91: as distorções, com sobreamostragem, calculam-se ao dobro dessa taxa (a Normal a 8x): o
     // ganho delas faz do amp. op. uma onda quase quadrada, e a 4x sobrava ruído inarmónico.
-    const bool dentro = fatorFora > 1 && modoNovo (voice);
+    // (v1.30: também na Leve, sem a de fora: a 1x ficava a -36 dB de aliasing e com os agudos ásperos)
+    const bool dentro = modoNovo (voice);
     const int fator = dentro ? 2 * fatorFora : fatorFora;
     const double T = 1.0 / (rate * (double) fator);
     const float volts = voltsNow;
@@ -1637,6 +1639,13 @@ void Overdrive::stageCircuito (float* d, int n, int voice, int quality)
             u = up.getChannelPointer (0);
             total = (int) up.getNumSamples();
         }
+    }
+    else if (dentro)
+    {
+        blocoFora = bloco;
+        auto up = osDentro.processSamplesUp (blocoFora);
+        u = up.getChannelPointer (0);
+        total = (int) up.getNumSamples();
     }
     const bool tr = voice == transparente;
     const double linha = linhaDe (lastAlim);
@@ -1821,19 +1830,23 @@ void Overdrive::stageFinal (float* d, int n)
         for (int i = pos; i < pos + k; ++i)
         {
             const float x = seco[(size_t) i];
+            // (v1.30) Para a Mistura e os Graves limpos, atrasado como a duplicação de dentro (2,3 amostras na Leve).
+            const float xm = dentroNaLeve ? secoAntes[1] : x;
+            secoAntes[1] = secoAntes[0];
+            secoAntes[0] = x;
             float wet = w[i];
             if (comMedios)
                 wet = midEq.process (wet);
             if (comLimpo)
             {
                 limpoLpW += limpoCoef * (wet - limpoLpW);
-                limpoLpS += limpoCoef * (x - limpoLpS);
+                limpoLpS += limpoCoef * (xm - limpoLpS);
                 wet += limpoNow.getNextValue() * (limpoLpS - limpoLpW);
             }
             if (comMistura)
             {
                 const float mx = mixNow.getNextValue();
-                wet = wet * mx + x * (1.0f - mx);
+                wet = wet * mx + xm * (1.0f - mx);
             }
             const float b = bypass.next(), m = b * voiceFade.getNextValue();
             const float solo = soloNow.getNextValue();
