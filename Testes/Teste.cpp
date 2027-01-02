@@ -8751,11 +8751,33 @@ int main (int argc, char** argv)
                 const float wet = toneState * outGain.getNextValue();
                 v = e + mix.getNextValue() * (wet - e);
             }
-            float diferenca = 0.0f;
-            for (size_t i = 0; i < novo.size(); ++i)
-                diferenca = std::max (diferenca, std::abs (novo[i] - antigo[i]));
-            std::printf ("      Overdrive Suave com os Graves a 5 contra a conta de antes: maior diferença %.2g\n", diferenca);
-            verifica (diferenca < 1.0e-6f, "overdrive: a voz Suave com os Graves a 5 é o overdrive de antes (os presets antigos soam igual)");
+            // (v1.30) A Leve corre a 2x: já não é igual amostra a amostra, mas em cada oitava (dos 88 Hz aos 5,6 kHz) o som é o mesmo.
+            auto oitavas = [&] (const std::vector<float>& v)
+            {
+                constexpr int ordem = 12, n = 1 << ordem;
+                juce::dsp::FFT fft (ordem);
+                std::array<double, 6> e {};
+                for (size_t de = 0; de + (size_t) n <= v.size(); de += (size_t) n / 2)
+                {
+                    std::vector<float> b ((size_t) 2 * n, 0.0f);
+                    for (int i = 0; i < n; ++i)
+                        b[(size_t) i] = v[de + (size_t) i] * (0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * (float) i / (float) n));
+                    fft.performRealOnlyForwardTransform (b.data());
+                    for (int k = 1; k < n / 2; ++k)
+                    {
+                        const int o = (int) std::floor (std::log2 (k * sr / n / 88.0));
+                        if (o >= 0 && o < 6)
+                            e[(size_t) o] += (double) b[(size_t) (2 * k)] * b[(size_t) (2 * k)] + (double) b[(size_t) (2 * k + 1)] * b[(size_t) (2 * k + 1)];
+                    }
+                }
+                return e;
+            };
+            const auto en = oitavas (novo), ea = oitavas (antigo);
+            double diferenca = 0.0;
+            for (size_t o = 0; o < en.size(); ++o)
+                diferenca = std::max (diferenca, std::abs (10.0 * std::log10 ((en[o] + 1.0e-20) / (ea[o] + 1.0e-20))));
+            std::printf ("      Overdrive Suave com os Graves a 5 contra a conta de antes: a oitava que mais muda, %.2f dB\n", diferenca);
+            verifica (diferenca < 0.5, "overdrive: a voz Suave com os Graves a 5 é o overdrive de antes (os presets antigos soam igual)");
         }
 
         // Harmónicos pares: a voz Suave quase não os tem (corte simétrico); a Médios tem (corte
@@ -9033,7 +9055,7 @@ int main (int argc, char** argv)
             std::printf ("      Overdrive Aperto, 150 Hz contra 2 kHz: Aperto 150 Hz %.1f dB, 1500 Hz %.1f dB\n", ap150, ap1500);
             verifica (ap150 > ap1500 + 6.0, "overdrive: o Aperto escolhe quanto grave entra no corte");
 
-            // Mistura a 0: o som limpo, sem mais nada (passada a rampa).
+            // Mistura a 0: o som limpo, sem mais nada (passada a rampa; na Leve, desde a v1.30, 2 amostras depois).
             {
                 OD::Extras e;
                 e.mistura = 0.0f;
@@ -9041,7 +9063,7 @@ int main (int argc, char** argv)
                 const auto y = corre1 (x, OD::classico, 10.0f, e);
                 float pior = 0.0f;
                 for (size_t i = (size_t) (0.1 * sr); i < x.size(); ++i)
-                    pior = std::max (pior, std::abs (y[i] - x[i]));
+                    pior = std::max (pior, std::abs (y[i] - x[i - 2]));
                 verifica (pior < 1.0e-6f, "overdrive: a Mistura a 0 deixa só o som limpo");
             }
 
