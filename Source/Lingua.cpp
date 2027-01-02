@@ -81,7 +81,7 @@ namespace
         { "Toca num canal para o escolher (não muda o que está a tocar).", "Tap a channel to pick it (it does not change what is playing)." },
 
         
-        { "MAIS", "MORE" }, { "AJUDA", "HELP" }, { "Dicas ao parar o rato", "Tooltips" },
+        { "MAIS", "MORE" }, { "AJUDA", "HELP" }, { "Dicas ao parar o rato", "Tooltips" }, { "BOTÕES À VISTA", "KNOBS SHOWN" }, { "Parâmetros simples", "Simple parameters" }, { "Parâmetros completos", "Full parameters" }, { "COMPLETO", "FULL" },
         { "MUDAR O NOME", "RENAME" },
         { "NO LOOP", "IN THE LOOP" },
         { "NOME (FICAM OS MODELOS, AS IR, OS PEDAIS E A ORDEM)", "NAME (KEEPS THE MODELS, THE IRS, THE PEDALS AND THE ORDER)" },

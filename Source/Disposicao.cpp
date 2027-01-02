@@ -101,6 +101,8 @@ juce::var Disposicao::paraVar() const
     raiz->setProperty ("vistaAmp", vistaAmp);
     raiz->setProperty ("poupanca", poupanca);
     raiz->setProperty ("dicas", dicas);
+    raiz->setProperty ("parametros", simples ? "simples" : "completos");
+    raiz->setProperty ("parametrosAoContrario", simplesExcecoes.joinIntoString (","));
     raiz->setProperty ("qualidadeSugerida", poupancaSugerida);
     raiz->setProperty ("guitarraDaMedida", guitarraDaMedida);
     raiz->setProperty ("youtube", youtube);
@@ -133,6 +135,9 @@ Disposicao Disposicao::deVar (const juce::var& v)
     d.vistaAmp = "longe";
     d.poupanca = (bool) v.getProperty ("poupanca", false);
     d.dicas = (bool) v.getProperty ("dicas", true);
+    d.simples = v.getProperty ("parametros", "completos").toString() == "simples";
+    d.simplesExcecoes.addTokens (v.getProperty ("parametrosAoContrario", "").toString(), ",", "");
+    d.simplesExcecoes.removeEmptyStrings();
     d.poupancaSugerida = (bool) v.getProperty ("qualidadeSugerida", false);
     d.guitarraDaMedida = v.getProperty ("guitarraDaMedida", "").toString();
     d.youtube = v.getProperty ("youtube", "").toString();

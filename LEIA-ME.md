@@ -9,6 +9,19 @@ mandou tirar primeiro o som («Não quero lá isso») e depois a página toda (�
 `distribuir/site/try/`, o botão e a ligação da página inicial, a entrada do sitemap e o gerador `distribuir/try/gerar.py`. Está tudo no
 histórico do git. Ficam no programa de testes as opções que ele usava (`--mapa`, `--faixas`, `--beta`). **Não voltar a propor.**
 
+## Novidades da v1.29 (por lançar)
+
+- **Parâmetros simples ou completos** (pedido do utilizador: «que botões poderiam ficar escondidos… simple parameters, full parameters»; «switch em cada pedal, mas também universal»).
+  Dos cerca de 210 controlos das gavetas ficam à vista uns 80: a lista está em `simplesDoPedal` (Palco.cpp). Cada gaveta tem «Completo» no canto (com a conta dos
+  escondidos que estão mexidos, «Completo · 2»; com um som pronto escolhido não conta); o universal, em Opções › Botões à vista, põe todos iguais e apaga as exceções. Guarda-se no
+  `Palco.json` (`parametros`, `parametrosAoContrario`), não nos patches. Esconder não mexe em nenhum parâmetro.
+  - Na coluna, página «Som»: ficam o Corpo e os cortes. No menu do amp, a calibração, a qualidade e os A2 só nos completos; na barra de baixo, o «Gravar DI» também.
+  - Ficam sempre à vista: o amp, as Opções, «Este modelo tem cabine?» (para não haver duas colunas), o outboard, o EQ gráfico, o pedal NAM e o Looper.
+  - Uma instalação nova começa nos simples; quem já usava o programa continua a ver tudo.
+  - Teste: `--simples` (`Testes/TesteSimples.h`); `--captura … --simples`.
+- **Synth, a mesma corda repetida depressa**: treinaram-se mais duas redes (com as janelas exatas do programa; e a dar mais peso às repetições). Nenhuma é melhor do que a da 1.28: a
+  segunda inventava 25 disparos por 100 em vez de 9. Fica a da 1.28.
+
 ## Novidades da v1.28 (lançada a 1/1/2027)
 
 - **Corpo** (`cab_corpo`, `fx::CorpoColuna`; pedido do utilizador: «o som geral parece-me um pouco fino, anasalado», mesmo só com o NAM). Uma correção geral depois da

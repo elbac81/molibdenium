@@ -69,6 +69,12 @@ PainelColuna::PainelColuna()
     segundaBotoes[2].onClick = [this] { if (! locked && onPassoSegunda != nullptr) onPassoSegunda (-1); };
     segundaBotoes[3].onClick = [this] { if (! locked && onPassoSegunda != nullptr) onPassoSegunda (1); };
     segundaBotoes[2].soToque = segundaBotoes[3].soToque = true;
+    completo.texto = "COMPLETO";
+    completo.botao = true;
+    completo.escolhida = true;
+    completo.setComponentID ("completo:");
+    completo.onClick = [this] { if (onSimples != nullptr) onSimples (! simples); };
+    addChildComponent (completo);
     for (auto& b : abas)
         addChildComponent (b);
     for (auto& b : segundaBotoes)
@@ -104,12 +110,35 @@ void PainelColuna::setSegunda (const juce::String& nome, bool tem)
 
 void PainelColuna::refreshBotoes()
 {
+    // (v1.29) Nos simples, quantos dos escondidos estão mexidos.
+    int mexidos = simples && temSegunda ? 1 : 0;
+    for (auto& b : botoes)
+        if (simples && juce::StringArray { "cab_cone", "cab_sala", "cab_dobra" }.contains (b->getParamId()) && b->getValor() > 0.004f)
+            ++mexidos;
+    const auto texto = T ("COMPLETO") + (mexidos > 0 ? juce::String::fromUTF8 (" · ") + juce::String (mexidos) : juce::String());
+    completo.traduzido = true;
+    if (completo.texto != texto)
+    {
+        completo.texto = texto;
+        resized();
+        completo.repaint();
+    }
     if (pagina == 1)
         for (auto& b : botoes)
         {
             b->locked = locked;
             b->refresh();
         }
+}
+
+void PainelColuna::setSimples (bool s)
+{
+    if (s == simples)
+        return;
+    simples = s;
+    completo.escolhida = ! s;
+    resized();
+    repaint();
 }
 
 void PainelColuna::mostraPagina (int p)
@@ -530,25 +559,41 @@ void PainelColuna::arrumaCaixa()
     }
     mesmaBotao.setVisible (false);
 
+    // (v1.29) Nos simples, o Corpo e os cortes; nos completos, também o 2.º microfone, o Altifalante, a Sala e a Dobra.
+    std::vector<AmpKnob*> vistos;
     for (auto& b : botoes)
-        b->setVisible (pagina == 1);
+    {
+        const bool ve = pagina == 1 && (! simples || juce::StringArray { "cab_corpo", "cab_lowcut", "cab_highcut" }.contains (b->getParamId()));
+        b->setVisible (ve);
+        if (ve)
+            vistos.push_back (b.get());
+    }
     for (auto& b : segundaBotoes)
-        b.setVisible (pagina == 1);
+        b.setVisible (pagina == 1 && ! simples);
+    completo.setVisible (pagina == 1);
+    segundaArea = segundaTexto = {};
     if (pagina == 1)
     {
+        completo.px = juce::jmax (10.5f, 12.0f * k);
+        const float wC = (float) completo.larguraPara() + 12.0f * k, hC = juce::jmax (22.0f, 26.0f * k);
+        completo.setBounds (juce::Rectangle<float> (r.getRight() - 24.0f * k - wC, 5.0f * k, wC, hC).toNearestInt());
         for (auto& c : cartoes)
             c = {};
         irAnterior.setVisible (false);
         irSeguinte.setVisible (false);
         visor = nomeIrArea = escolhidoArea = dica = {};
         auto lado = dentro;
-        segundaArea = lado.removeFromLeft (dentro.getWidth() * 0.27f);
-        lado.removeFromLeft (gap);
+        if (! simples)
+        {
+            segundaArea = lado.removeFromLeft (dentro.getWidth() * 0.27f);
+            lado.removeFromLeft (gap);
+        }
+        lado.removeFromTop (juce::jmax (0.0f, 5.0f * k + hC - lado.getY()));
         auto a = segundaArea.reduced (12.0f * k, 10.0f * k);
         auto baixo = a.removeFromBottom (juce::jmax (26.0f, 36.0f * k));
         segundaTexto = a;
         const float w = (baixo.getWidth() - gap) * 0.5f;
-        segundaBotoes[1].setVisible (temSegunda);
+        segundaBotoes[1].setVisible (temSegunda && ! simples);
         for (int i = 0; i < 2; ++i)
         {
             segundaBotoes[(size_t) i].px = juce::jmax (10.5f, 13.0f * k);
@@ -560,8 +605,8 @@ void PainelColuna::arrumaCaixa()
         segundaBotoes[3].setBounds (cima.removeFromRight (ws).toNearestInt());
         cima.removeFromRight (4.0f * k);
         segundaBotoes[2].setBounds (cima.removeFromRight (ws).toNearestInt());
-        const float wb = lado.getWidth() / (float) juce::jmax ((size_t) 1, botoes.size());
-        for (auto& b : botoes)
+        const float wb = lado.getWidth() / (float) juce::jmax ((size_t) 1, vistos.size());
+        for (auto* b : vistos)
         {
             b->letraNome = juce::jmax (10.5f, 15.0f * k);
             b->letraValor = juce::jmax (9.5f, 12.0f * k);
@@ -611,6 +656,8 @@ void PainelColuna::pintaCaixa (juce::Graphics& g)
     g.drawText (misto (lingua::N ("COLUNA")), titulo.withRight ((float) ligar.getX() - 6.0f), juce::Justification::centredLeft, false);
     if (pagina == 1)
     {
+        if (simples)
+            return;
         // (v1.23) O segundo microfone do canal escolhido; os botões desenham-se a si próprios.
         g.setColour (up);
         g.fillRoundedRectangle (segundaArea, 6.0f * k);

@@ -6625,9 +6625,72 @@ void FilaPatches::mouseUp (const juce::MouseEvent& e)
         onToque (antes);
 }
 
+// (v1.29) O que fica à vista com os parâmetros simples: o que se mexe a tocar. O que aqui não está só aparece nos completos; um pedal que
+// aqui não está mostra sempre tudo.
+static const juce::StringArray* simplesDoPedal (const juce::String& pedal)
+{
+    static const std::map<juce::String, juce::StringArray> lista {
+        { "COMPRESSOR", { "comp_modo", "comp_sustain", "comp_level", "comp_mix" } },
+        { "OCTAVER", { "oct_mode", "oct_level", "oct_up_mix", "oct_dry" } },
+        { "BOOST", { "boost_voz", "boost_level", "boost_graves", "boost_treble" } },
+        { "OVERDRIVE", { "od_voice", "od_drive", "od_tone", "od_level" } },
+        { "PHASER", { "phaser_sync", "phaser_rate", "phaser_depth", "phaser_fb" } },
+        { "UNIVIBE", { "univibe_mode", "univibe_sync", "univibe_rate", "univibe_depth", "univibe_level" } },
+        { "AUTO-WAH", { "awah_sens", "awah_freq", "awah_q", "awah_level" } },
+        { "SLICER", { "slicer_div", "slicer_depth", "slicer_filtro", "slicer_balanco" } },
+        { "PARAM EQ", { "peq_low_gain", "peq_mid_gain", "peq_mid2_gain", "peq_high_gain", "peq_level" } },
+        { "TREMOLO", { "trem_wave", "trem_sync", "trem_rate", "trem_depth" } },
+        { "DELAY", { "delay_sync", "delay_tipo", "delay_time", "delay_fb", "delay_mix" } },
+        // (a Tensão e o Shimmer só aparecem nos modos deles, e aí são o que mais conta)
+        { "REVERB", { "reverb_mode", "reverb_size", "reverb_mix", "reverb_tom", "reverb_tensao", "reverb_oitava" } },
+        { "CHORUS", { "chorus_modo", "chorus_sync", "chorus_rate", "chorus_depth", "chorus_mix" } },
+        // (os dois motores: o polifónico e o antigo)
+        { "SINTETIZADOR", { "synth_mix", "synth_nivel", "synth_brilho", "synth_espaco", "synth_sustain", "synth_novo", "synth_filter", "synth_env", "synth_reso" } },
+        { "ARPEJO", { "arp_division", "arp_oitavas", "arp_tone", "arp_mix" } },
+        { "GATE", { "gate_thresh", "gate_auto", "hum" } } };
+    const auto it = lista.find (pedal);
+    return it != lista.end() ? &it->second : nullptr;
+}
+
+bool PainelPropriedades::temSimples (const juce::String& pedal) { return simplesDoPedal (pedal) != nullptr; }
+
+bool PainelPropriedades::parametroSimples (const juce::String& pedal, const juce::String& pid)
+{
+    const auto* l = simplesDoPedal (pedal);
+    return l == nullptr || l->contains (pid);
+}
+
+void PainelPropriedades::setSimples (bool universal, const juce::StringArray& excecoes)
+{
+    const bool antes = modoSimples();
+    simplesUniversal = universal;
+    simplesExcecoes = excecoes;
+    if (id.isNotEmpty() && modoSimples() != antes)
+    {
+        mostra (id);
+        resized();
+        repaint();
+    }
+}
+
+int PainelPropriedades::escondidosMexidos() const
+{
+    // Com um som pronto escolhido, os escondidos são dele: não há nada a avisar.
+    const int pronto = id == "AUTO-WAH" ? proc.somWahAgora() : id == "ARPEJO" ? proc.somArpAgora() : id == "SLICER" ? proc.somSlicerAgora() : id == "PARAM EQ" ? proc.somEqAgora()
+                     : ! BactoneProcessor::sonsDoPedal (id).empty() ? proc.somDoPedalAgora (id) : -1;
+    int n = 0;
+    if (pronto < 0)
+        for (const auto& pid : escondidos)
+            if (auto* p = proc.params.getParameter (pid))
+                n += std::abs (p->getValue() - p->getDefaultValue()) > 0.004f ? 1 : 0;
+    return n;
+}
+
 void PainelPropriedades::mostra (const juce::String& novo)
 {
     id = novo;
+    escondidos.clear();
+    completo.reset();
     eqModo = proc.eqModo();
     auto e = especDoPainel (id, eqModo);
     const bool canal = id == "CLEAN" || id == "CRUNCH" || id == "LEAD";
@@ -6652,12 +6715,30 @@ void PainelPropriedades::mostra (const juce::String& novo)
     prontos.reset();
     visorNam.reset();
     ruido = {};
-    if (id == "ARPEJO")
+    // (v1.29) O interruptor da gaveta: aceso com todos os parâmetros, apagado só com os simples.
+    if (temSimples (id))
+    {
+        completo = std::make_unique<PilulaTexto> ("COMPLETO");
+        completo->botao = true;
+        completo->setComponentID ("completo:");
+        completo->escolhida = ! modoSimples();
+        completo->onClick = [this]
+        {
+            // (a gaveta refaz-se e este botão com ela: fica para depois do clique)
+            juce::MessageManager::callAsync ([eu = juce::Component::SafePointer<PainelPropriedades> (this), pedal = id, s = ! modoSimples()]
+            {
+                if (eu != nullptr && eu->onSimples != nullptr)
+                    eu->onSimples (pedal, s);
+            });
+        };
+        addAndMakeVisible (*completo);
+    }
+    if (id == "ARPEJO" && ! modoSimples())
     {
         passosArp = std::make_unique<PassosArpejo> (proc);
         addAndMakeVisible (*passosArp);
     }
-    if (id == "SLICER")
+    if (id == "SLICER" && ! modoSimples())
     {
         passosSlicer = std::make_unique<PassosSlicer> (proc);
         addAndMakeVisible (*passosSlicer);
@@ -6672,7 +6753,7 @@ void PainelPropriedades::mostra (const juce::String& novo)
         curvaViva = std::make_unique<CurvaViva> (proc);
         addAndMakeVisible (*curvaViva);
     }
-    if (id == "ARPEJO" || id == "DELAY" || id == "REVERB" || id == "AUTO-WAH" || id == "PARAM EQ" || id == "SINTETIZADOR" || id == "SLICER")
+    if (! modoSimples() && (id == "ARPEJO" || id == "DELAY" || id == "REVERB" || id == "AUTO-WAH" || id == "PARAM EQ" || id == "SINTETIZADOR" || id == "SLICER"))
     {
         // (v1.22: também o Delay) Se os botões não chegam aos 44 px, vão a duas páginas e este botão troca de uma para a outra.
         paginaArp = std::make_unique<PilulaTexto> (juce::String::fromUTF8 ("MAIS ›"));
@@ -6706,6 +6787,11 @@ void PainelPropriedades::mostra (const juce::String& novo)
             || (id == "SINTETIZADOR" && ! synthMostra (pid)))   // (v1.12) o Equilíbrio só com um 2.º modo
             return;
         feitos.add (pid);
+        if (escondeNoSimples (pid))
+        {
+            escondidos.add (pid);
+            return;
+        }
         if (dynamic_cast<juce::AudioParameterBool*> (par) != nullptr)
         {
             // Um interruptor: uma pílula que se liga (acesa com o parâmetro ligado).
@@ -6834,8 +6920,13 @@ void PainelPropriedades::mostra (const juce::String& novo)
         {
             proc.setArpPos (((int) proc.params.getRawParameterValue ("arp_pos")->load() + 1) % 3);
         };
-        addAndMakeVisible (*b);
-        acoes.push_back (std::move (b));
+        if (modoSimples())
+            escondidos.add ("arp_pos");
+        else
+        {
+            addAndMakeVisible (*b);
+            acoes.push_back (std::move (b));
+        }
     }
     if (id == "PHASER")
     {
@@ -7353,15 +7444,28 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
     }
     if (id == "REVERB")
         if (const auto ids = getKnobIds(); ids.contains ("reverb_tensao") != reverbNoModo (3) || ids.contains ("reverb_oitava") != reverbNoModo (5)
-                                         || ids.contains ("reverb_bal") != reverbComDois())
+                                         || (ids.contains ("reverb_bal") != reverbComDois() && ! escondeNoSimples ("reverb_bal")))
         {
             mostra (id);   // a Tensão aparece com a Mola e o Shimmer com o modo dele
             return;
         }
-    if (id == "CHORUS" && getKnobIds().contains ("chorus_cor") != chorusLargo())
+    if (id == "CHORUS" && getKnobIds().contains ("chorus_cor") != chorusLargo() && ! escondeNoSimples ("chorus_cor"))
     {
         mostra (id);   // a Cor é só do Largo
         return;
+    }
+    if (completo != nullptr)
+    {
+        // Nos simples, quantos dos escondidos estão mexidos: «COMPLETO · 3».
+        const int mexidos = modoSimples() ? escondidosMexidos() : 0;
+        const auto texto = T ("COMPLETO") + (mexidos > 0 ? juce::String::fromUTF8 (" · ") + juce::String (mexidos) : juce::String());
+        completo->traduzido = true;
+        if (completo->texto != texto)
+        {
+            completo->texto = texto;
+            resized();
+            completo->repaint();
+        }
     }
     if (visorNam != nullptr)
     {
@@ -7910,7 +8014,7 @@ void PainelPropriedades::resized()
         // (13/12/2026) Com dois seletores lado a lado, a coluna alarga para os nomes caberem.
         // (v1.12) Com muitos botões (os nove do Delay) os dois seletores ficam um por cima do outro e a coluna não alarga: os botões
         // não podem encolher abaixo dos 44 px.
-        if ((seletor2 != nullptr && ! seletoresEmpilhados()) || visorNam != nullptr)
+        if ((seletor2 != nullptr && ! seletoresEmpilhados()) || visorNam != nullptr || id == "OVERDRIVE")
             divisoria = juce::jmax (divisoria, juce::jmin (juce::roundToInt (500.0f * k), juce::roundToInt ((float) r.getWidth() * 0.4f)));
         // (v1.13) Muitos botões e nada na coluna da esquerda além do nome (o EQ paramétrico, com doze): a coluna encolhe até ao nome,
         // para os botões não ficarem pequenos na janela pequena.
@@ -7974,16 +8078,20 @@ void PainelPropriedades::resized()
         }
         return y + hVoz;
     };
-    if (id == "OVERDRIVE" && seletor != nullptr && seletor2 != nullptr)
+    if (id == "OVERDRIVE" && seletor != nullptr)
     {
         // (v1.06) Duas filas de dois, com os nomes inteiros: os menus Modo e Díodos, e por baixo as Receitas e Igualar volume.
         const int gap = juce::roundToInt (12.0f * k), w = (divisoria - 2 * x0 - gap) / 2, y = juce::roundToInt (62.0f * k);
         const int resto = r.getHeight() - y - juce::roundToInt (18.0f * k) - gap;
         const int hCaixa = juce::jmin (juce::roundToInt (56.0f * k), juce::roundToInt ((float) resto * 0.6f)), hBt = juce::jmin (juce::roundToInt (36.0f * k), resto - hCaixa);
-        seletor->k = seletor2->k = k;
+        seletor->k = k;
         const int m = juce::roundToInt (2.0f * k);   // (a caixa do menu pinta-se 2 px para dentro)
-        seletor->setBounds (x0 - m, y, w + 2 * m, hCaixa);
-        seletor2->setBounds (x0 + w + gap - m, y, w + 2 * m, hCaixa);
+        seletor->setBounds (x0 - m, y, (seletor2 != nullptr ? w : 2 * w + gap) + 2 * m, hCaixa);   // (v1.29: nos simples não há os Díodos)
+        if (seletor2 != nullptr)
+        {
+            seletor2->k = k;
+            seletor2->setBounds (x0 + w + gap - m, y, w + 2 * m, hCaixa);
+        }
         for (size_t i = 0; i < acoes.size(); ++i)
         {
             acoes[i]->px = 13.0f * k;
@@ -8208,19 +8316,28 @@ void PainelPropriedades::resized()
     }
     else if (! knobs.empty())
     {
+        // (v1.29) O «Completo» no canto de cima, à direita; o que lá estava (a faixa dos passos, o «Mais») fica à esquerda dele.
+        int fimDeCima = direita.getRight(), fimDaFaixa = r.getRight() - juce::roundToInt (20.0f * k);
+        if (completo != nullptr)
+        {
+            completo->px = 12.0f * k;
+            const int wC = completo->larguraPara() + juce::roundToInt (12.0f * k);
+            completo->setBounds (direita.getRight() - wC, juce::roundToInt ((passosArp != nullptr || passosSlicer != nullptr ? 11.0f : 5.0f) * k), wC, juce::roundToInt (26.0f * k));
+            fimDeCima = fimDaFaixa = completo->getX() - juce::roundToInt (8.0f * k);
+        }
         auto a = direita.withTrimmedTop (juce::roundToInt ((passosArp != nullptr || passosSlicer != nullptr ? 42.0f : 34.0f) * k)).withTrimmedBottom (juce::roundToInt (10.0f * k));
         if (passosSlicer != nullptr)
         {
             passosSlicer->k = k;
             passosSlicer->setBounds (juce::Rectangle<int>::leftTopRightBottom (direita.getX(), juce::roundToInt (10.0f * k),
-                                                                               r.getRight() - juce::roundToInt (20.0f * k), juce::roundToInt (38.0f * k)));
+                                                                               fimDaFaixa, juce::roundToInt (38.0f * k)));
         }
         if (passosArp != nullptr)
         {
             // (v0.76) O sequenciador na faixa de cima, até à direita (os botões ficam do tamanho de sempre).
             passosArp->k = k;
             passosArp->setBounds (juce::Rectangle<int>::leftTopRightBottom (direita.getX(), juce::roundToInt (10.0f * k),
-                                                                            r.getRight() - juce::roundToInt (20.0f * k), juce::roundToInt (38.0f * k)));
+                                                                            fimDaFaixa, juce::roundToInt (38.0f * k)));
         }
         // (v1.13) Muitos botões sem nada na coluna da esquerda (o EQ paramétrico, com doze): se não chegam aos 44 px, a gaveta deixa de
         // ter coluna — o nome fica por cima e os botões ocupam a largura toda.
@@ -8271,7 +8388,7 @@ void PainelPropriedades::resized()
                     passosSlicer->setBounds (faixa);
                 }
                 else   // (o Delay: no canto de cima, à direita, por cima dos botões)
-                    paginaArp->setBounds (direita.getRight() - wP, juce::roundToInt (5.0f * k), wP, juce::roundToInt (26.0f * k));
+                    paginaArp->setBounds (fimDeCima - wP, juce::roundToInt (5.0f * k), wP, juce::roundToInt (26.0f * k));
                 if (curvaViva != nullptr)
                 {
                     // A curva ocupa o que os quatro botões não precisam; nas outras páginas são só botões.
@@ -8295,6 +8412,21 @@ void PainelPropriedades::resized()
             else
                 for (auto& kn : knobs)
                     kn->setVisible (true);
+        }
+        else if (modoSimples() && curvaViva != nullptr)
+        {
+            // Nos simples, uma só página: a curva e os botões dela.
+            const int wB = juce::roundToInt ((float) vistos.size() * juce::jmax (67.0f, 78.0f * k));
+            curvaViva->k = k;
+            curvaViva->setBounds (juce::Rectangle<int>::leftTopRightBottom (direita.getX() - juce::roundToInt (8.0f * k), juce::roundToInt (12.0f * k),
+                                                                           a.getRight() - wB - juce::roundToInt (8.0f * k), r.getHeight() - juce::roundToInt (12.0f * k)));
+            a = a.removeFromRight (wB);
+        }
+        else if (modoSimples() && barraWah != nullptr)
+        {
+            barraWah->k = k;
+            barraWah->setBounds (juce::Rectangle<int>::leftTopRightBottom (direita.getX() + juce::roundToInt (12.0f * k), completo->getY(),
+                                                                           completo->getX() - juce::roundToInt (16.0f * k), completo->getBottom()));
         }
         const int n = (int) vistos.size();
         const int w = juce::jmin (juce::roundToInt (130.0f * k), a.getWidth() / n);
@@ -8708,6 +8840,8 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     addChildComponent (*colunaPill);   // (v0.83: a coluna passou a ser a caixa à direita das filas)
 
     // O painel de propriedades.
+    propriedades.onSimples = [this] (const juce::String& pedal, bool s) { setSimplesDoPedal (pedal, s); };
+    painelColuna.onSimples = [this] (bool s) { setSimplesDoPedal ("COLUNA", s); };
     propriedades.onTirar = [this] (const juce::String& id) { removePedal (id); };
     propriedades.onTodos = [this] (const juce::String& id) { openPanel (id); };
     addAndMakeVisible (propriedades);
@@ -8914,7 +9048,16 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     addChildComponent (avisoPlaca);
 
     layout = disposicao::Disposicao::le (layoutFile);
+    // (v1.29) Uma instalação nova começa com os parâmetros simples; quem já usava o programa continua a ver tudo. (O Palco.json só nasce ao
+    // mudar uma opção: quem já o abriu tem a marca da primeira vez ou a das novidades.) Fica logo escrito.
+    if (novosEmSimples && ! layoutFile.existsAsFile() && ! pastaUtilizador().getChildFile ("PrimeiraVez.txt").existsAsFile()
+        && ! pastaUtilizador().getChildFile ("Novidades.txt").existsAsFile())
+    {
+        layout.simples = true;
+        layout.grava (layoutFile);
+    }
     aplicaLayout (false);
+    aplicaSimples();
     abrePropriedades ("DELAY");
 }
 
@@ -9241,6 +9384,7 @@ void StageView::setLayoutFile (const juce::File& f)
     layoutFile = f;
     layout = disposicao::Disposicao::le (f);
     aplicaLayout (false);
+    aplicaSimples();
 }
 
 void StageView::setAmbiente (const juce::String& id)
@@ -9269,6 +9413,33 @@ void StageView::setPoupanca (bool on)
     layout.poupanca = on;
     proc.setPoupanca (on);
     layout.grava (layoutFile);
+    repaint();
+}
+
+void StageView::setSimples (bool universal)
+{
+    // O universal põe todos os pedais iguais: os que estavam ao contrário deixam de estar.
+    layout.simples = universal;
+    layout.simplesExcecoes.clear();
+    layout.grava (layoutFile);
+    aplicaSimples();
+}
+
+void StageView::setSimplesDoPedal (const juce::String& pedal, bool simples)
+{
+    layout.simplesExcecoes.removeString (pedal);
+    if (simples != layout.simples)
+        layout.simplesExcecoes.add (pedal);
+    layout.grava (layoutFile);
+    aplicaSimples();
+}
+
+void StageView::aplicaSimples()
+{
+    propriedades.setSimples (layout.simples, layout.simplesExcecoes);
+    painelColuna.setSimples (simplesNoPedal ("COLUNA"));
+    recordButton.setVisible (! layout.simples || proc.recorder.isRecording());
+    resized();
     repaint();
 }
 
@@ -11278,6 +11449,10 @@ StageView::Menu StageView::styleMenu()
             menu.addItem (idDaLingua + (int) l, lingua::nome (l), true, lingua::atual() == l);
         juntaInterruptor (menu, idDosNomes, T ("Pedais e parâmetros em português"), lingua::nomesEmPortugues());
     }
+    // (v1.29, pedido do utilizador) O universal; cada gaveta tem também o seu.
+    menu.addSectionHeader (T ("BOTÕES À VISTA"));
+    menu.addItem (idDosSimples, T ("Parâmetros simples"), true, layout.simples);
+    menu.addItem (idDosSimples + 1, T ("Parâmetros completos"), true, ! layout.simples);
     // (v1.16, pedido do utilizador: «adiciona uma opção para que estes ajudantes possam ser ligados/desligados»)
     menu.addSectionHeader (T ("AJUDA"));
     juntaInterruptor (menu, idDasDicas, T ("Dicas ao parar o rato"), layout.dicas);
@@ -11310,6 +11485,8 @@ StageView::Menu StageView::styleMenu()
             menuDaQualidade().escolhe (escolha);
         else if (escolha == idDasDicas)
             setDicas (! layout.dicas);
+        else if (escolha == idDosSimples || escolha == idDosSimples + 1)
+            setSimples (escolha == idDosSimples);
         else if (escolha == idDoBotao || escolha == idDoBotao + 1)
         {
             const juce::String id (escolha == idDoBotao ? "aparelho" : "arco");
@@ -14260,8 +14437,10 @@ StageView::Menu StageView::ampMenu (int amp, bool soOpcoes)
     else
     {
         menu.addItem (11, T ("Abrir a pasta dos modelos"));
-        menu.addSectionHeader (T ("NOS TRÊS CANAIS"));
+        if (! layout.simples)
+            menu.addSectionHeader (T ("NOS TRÊS CANAIS"));
     }
+    if (! layout.simples)   // (v1.29: a calibração, a qualidade e os A2 só com os parâmetros completos)
     {
         // Calibração da entrada: vale para todos os canais (é da placa de som, não do canal).
         auto db = [] (double v, int casas)
@@ -14293,6 +14472,7 @@ StageView::Menu StageView::ampMenu (int amp, bool soOpcoes)
         junta (T ("Calibrar a entrada"), ligada ? db (placa, 0) + " dBu" : T ("desligada"), ligada ? T ("Calibrar a entrada (todos os canais): placa a {nivel} dBu").replace ("{nivel}", db (placa, 0))
                                 : T ("Calibrar a entrada (todos os canais): desligada"), cal);
     }
+    if (! layout.simples)
     {
         // Qualidade (sobreamostragem): vale para todos os canais, é do PC (o CPU que gasta).
         const int q = proc.getNamQuality();
